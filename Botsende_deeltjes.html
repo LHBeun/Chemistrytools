@@ -409,8 +409,8 @@ body.beamer table.b45{font-size:15px}
     </div>
   </div>
   <div class="legend">
-    <span><span class="dot" style="background:#c1652f;"></span> deeltje A</span>
-    <span><span class="dot" style="background:#2f8a78;"></span> deeltje B</span>
+    <span><span class="dot" id="dotA" style="background:#c1652f;"></span> deeltje A</span>
+    <span><span class="dot" id="dotB" style="background:#2f8a78;"></span> deeltje B</span>
     <span id="legend-product" style="display:none;"><span class="dot" style="background:#9a958a;"></span> product AB</span>
     <span class="sh-deel" data-deel="kat"><span class="dot" style="background:#8a5bd6;"></span> katalysatordeeltje</span>
     <span>dieper van kleur = sneller</span>
@@ -631,20 +631,27 @@ function heatOf(p, refSpeed){
   return Math.max(0, Math.min(1, kineticEnergy/refEnergy));
 }
 
+// kleurpaar voor A en B: bij elke start willekeurig een van de vier
+const PALETTEN = [
+  {A:[214,69,69],  B:[59,111,214]},   // rood en blauw
+  {A:[123,79,208], B:[224,168,46]},   // paars en goud
+  {A:[47,163,107], B:[192,74,160]},   // groen en magenta
+  {A:[232,96,111], B:[39,76,140]},    // koraal en inktblauw
+];
+const PALET = PALETTEN[Math.floor(Math.random()*PALETTEN.length)];
+const hexVan = c => '#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+const KLEUR_A = hexVan(PALET.A), KLEUR_B = hexVan(PALET.B);
+const grijsMix = c => hexVan(c.map(v=>v+(160-v)*0.5)); // product: gedempte tint van A en B
 function colorForParticle(p, heat){
   // A: orange family (cool -> warm), B: teal family (cool -> warm), E: fixed purple regardless
   // of speed (the enzyme's own kinetic energy isn't the point being taught here).
   if(p.type === 'E') return '#8a5bd6';
   const lerp = (a,b,t)=> Math.round(a+(b-a)*t);
-  if(p.type === 'A'){
-    // cool: pale tan-orange -> hot: deep saturated orange-red (darker = more energetic, for legibility on white)
-    const r = lerp(0xc8,0xb8,heat), g = lerp(0x8a,0x40,heat), b = lerp(0x5a,0x14,heat);
-    return `rgb(${r},${g},${b})`;
-  } else {
-    // cool: pale teal -> hot: deep saturated teal
-    const r = lerp(0x7a,0x0f,heat), g = lerp(0xb8,0x7a,heat), b = lerp(0xa6,0x5e,heat);
-    return `rgb(${r},${g},${b})`;
-  }
+  // langzaam: lichte tint, snel: volle, iets donkerdere kleur
+  const c = p.type === 'A' ? PALET.A : PALET.B;
+  const k = 0.5 + 0.5*heat, d = 1 - 0.12*heat;
+  const [r,g,b] = c.map(v => lerp(255, v, k) * d);
+  return `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
 }
 
 // Botsingsenergie: alleen de snelheid LANGS de botsingslijn telt (een schampende botsing is zwak).
@@ -1381,6 +1388,8 @@ function bol(x,y,color,r){ const s=bolSprite(color,r); ctx.drawImage(s.c, x-s.d/
 function quant(color){ // kleuren afronden zodat de cache klein blijft
   const [r,g,b]=hexOrRgb(color), q=v=>Math.round(v/6)*6; return `rgb(${q(r)},${q(g)},${q(b)})`; }
 
+function zetLegenda(){ const a=document.getElementById('dotA'), b=document.getElementById('dotB'); if(a) a.style.background=KLEUR_A; if(b) b.style.background=KLEUR_B; }
+zetLegenda();
 function draw(){
   const b = activeBox();
   ctx.clearRect(0,0,W,H);
@@ -1445,8 +1454,8 @@ function draw(){
     if(p.type === 'P'){
       // product AB: een A-helft en een B-helft aan elkaar, grijs getint
       const ox = Math.cos(p.heading)*R_BODY*0.55, oy = Math.sin(p.heading)*R_BODY*0.55;
-      bol(p.x-ox, p.y-oy, '#b9a698', R_BODY*0.75);
-      bol(p.x+ox, p.y+oy, '#93aaa3', R_BODY*0.75);
+      bol(p.x-ox, p.y-oy, grijsMix(PALET.A), R_BODY*0.75);
+      bol(p.x+ox, p.y+oy, grijsMix(PALET.B), R_BODY*0.75);
       continue;
     }
     if(p.fixed){
@@ -1677,7 +1686,7 @@ function drawCountChart(){
   c2.fillStyle = '#6b6557'; c2.font = '10px monospace';
   c2.textAlign = 'right'; c2.fillText(String(Math.round(nMax)), pad.left-6, pad.top+4); c2.fillText('0', pad.left-6, H2-pad.bottom+2);
   c2.textAlign = 'center'; c2.fillText('0', pad.left, H2-pad.bottom+14); c2.fillText(komma(tMax,0)+' s', W2-pad.right, H2-pad.bottom+14);
-  const series = [['nA','#c1652f','A'],['nB','#2f8a78','B']];
+  const series = [['nA',KLEUR_A,'A'],['nB',KLEUR_B,'B']];
   if(runBox && runBox.showProduct) series.push(['nP','#8a8478','AB']);
   series.forEach(([k,col,naam],si)=>{
     c2.save(); if(k==='nB') c2.setLineDash([7,5]);
