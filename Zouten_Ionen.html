@@ -120,6 +120,13 @@ a.btn{display:inline-block;text-decoration:none}
 .iontab th{font-size:13px;font-weight:600;text-align:left;padding:4px 14px;border-bottom:1px solid var(--rand2)}
 .iontab td{padding:4px 14px}
 .iontab td+td,.iontab th+th{border-left:1px solid var(--rand2)}
+.rooster{border-collapse:collapse;margin:6px 0 10px;font-size:15px}
+.rooster th,.rooster td{border:1px solid var(--rand2);padding:4px 10px;text-align:center}
+.rooster th{font-weight:600;background:rgba(0,0,0,.025)}
+.rooster th small{display:block;font-size:11px;font-weight:400;color:var(--grijs)}
+.rooster td.vast{color:var(--grijs);background:rgba(0,0,0,.035)}
+.rooster td.s{font-weight:700}
+.rooster input.rc{width:34px;text-align:center;font-family:var(--mono);font-size:16px;border:1px solid var(--rand2);border-radius:6px;padding:3px 0;background:#fff}
 .ionmat .erbij{align-self:flex-start;font-size:13px;padding:2px 10px}
 .opties{display:flex;flex-direction:column;gap:6px}
 .optie{border:1.5px solid var(--rand2);background:#fff;border-radius:9px;padding:8px 12px;font-size:14.5px;cursor:pointer;text-align:left;color:var(--inkt)}
@@ -646,6 +653,7 @@ function invoerHTML(st, k){
   if (st.type === 'tekst') return `<div class="rij"><input class="in" id="in${k}" autocomplete="off" spellcheck="false" placeholder="${st.ph || ''}">${knoppen}</div><div class="voorbeeldweergave" id="vw${k}"></div>`;
   if (st.type === 'chips') return `<div class="chips" id="ch${k}">${st.opties.map((x, j) => `<span class="chip" data-j="${j}">${x.html}</span>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   if (st.type === 'ionen') return `<div class="ionmat" id="im${k}">${['pos','neg'].map(c => `<div class="kol" data-c="${c}"><div class="kk">${c === 'pos' ? 'positieve ionen' : 'negatieve ionen'}</div>${ionCel(k, c, 0)}<button class="btn g erbij" data-erbij="${c}">+ ion</button></div>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
+  if (st.type === 'rooster') return `<div id="ro${k}">${roosterHTML(st.rijen, st.kols, (r, a) => st.vast.has(r + '|' + a) ? { vast:'g' } : { open:true }, k)}</div><div class="rij" style="margin-top:4px">${knoppen}</div>`;
   if (st.type === 'keuze') return `<div class="opties" id="op${k}">${st.opties.map((x, j) => `<button class="optie" data-j="${j}">${x.html}</button>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   if (st.type === 'selects') return `<div class="rij">${st.selects.map((s, j) => `<label style="font-size:14px">${s.lab} <select class="sel" id="se${k}_${j}"><option value="">kies…</option>${s.opties.map(x => `<option value="${x.v}">${x.t}</option>`).join('')}</select></label>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   return '';
@@ -653,6 +661,11 @@ function invoerHTML(st, k){
 
 /* statische tabel positieve/negatieve ionen voor uitleg en voorbeelden */
 const ionTabel = (pos, neg) => `<table class="iontab"><tr><th>positieve ionen</th><th>negatieve ionen</th></tr>${Array.from({ length: Math.max(pos.length, neg.length) }, (_, j) => `<tr><td>${pos[j] ? ionHTML(ION[pos[j]]) : ''}</td><td>${neg[j] ? ionHTML(ION[neg[j]]) : ''}</td></tr>`).join('')}</table>`;
+/* rooster: rijen = positieve ionen, kolommen = negatieve ionen; herkomst A/B erbij.
+   cel(kat, an) → { vast:'g' } | { open:true } | { w:'s' } */
+const roosterHTML = (rijen, kols, cel, k) => `<table class="rooster"><tr><th></th>${kols.map(([a, h]) => `<th>${ionHTML(ION[a])}<small>uit ${h}</small></th>`).join('')}</tr>${rijen.map(([r, h]) => `<tr><th>${ionHTML(ION[r])}<small>uit ${h}</small></th>${kols.map(([a]) => { const c = cel(r, a);
+  if (c.open) return `<td><input class="rc" maxlength="1" autocomplete="off" spellcheck="false" data-r="${r}" data-a="${a}"></td>`;
+  return `<td class="${c.vast ? 'vast' : ''} ${(c.vast || c.w) === 's' ? 's' : ''}"${c.vast ? ' title="Dit zout was opgelost: goed oplosbaar."' : ''}>${c.vast || c.w}</td>`; }).join('')}</tr>`).join('')}</table>`;
 const ionCel = (k, c, j) => `<div class="cel"><input class="in" data-c="${c}" autocomplete="off" spellcheck="false" placeholder="${c === 'pos' ? 'bijv. Ti3+' : 'bijv. CrO4 2-'}"><span class="lees"></span></div>`;
 /* één getypt ion lezen: { ion } of { fout } */
 function leesIon(invoer){
@@ -710,6 +723,8 @@ function koppelOpdracht(w, p){
       setTimeout(() => inp.focus({ preventScroll:true }), 30);
     }
     $$(`#ch${k} .chip`).forEach(c => c.onclick = () => c.classList.toggle('aan'));
+    $$(`#ro${k} input.rc`).forEach((x, j, alle) => { x.oninput = () => { x.value = x.value.toLowerCase(); if (x.value && alle[j + 1]) alle[j + 1].focus(); }; x.onkeydown = e => { if (e.key === 'Enter') controleer(w, p, k); }; });
+    if ($(`#ro${k} input.rc`)) setTimeout(() => $(`#ro${k} input.rc`).focus({ preventScroll:true }), 30);
     const im = $('#im' + k);
     if (im){
       const koppelCel = inp => {
@@ -743,6 +758,7 @@ function koppelOpdracht(w, p){
 function invoerTekst(st, v){
   if (st.type === 'tekst') return v;
   if (st.type === 'chips' || st.type === 'keuze') return v.map(j => kaal(st.opties[j].html)).join(' | ');
+  if (st.type === 'rooster') return Object.entries(v).map(([c, x]) => c + '=' + (x || '_')).join(', ');
   if (st.type === 'ionen') return '+: ' + v.pos.filter(x => x.trim()).join(', ') + ' | −: ' + v.neg.filter(x => x.trim()).join(', ');
   if (st.type === 'selects') return v.map((x, j) => { const o = st.selects[j].opties.find(y => String(y.v) === String(x)); return o ? kaal(o.t) : '—'; }).join(' | ');
   return JSON.stringify(v);
@@ -751,6 +767,7 @@ function waardeVan(st, k){
   if (st.type === 'tekst') return $('#in' + k).value;
   if (st.type === 'chips') return $$(`#ch${k} .chip.aan`).map(c => +c.dataset.j);
   if (st.type === 'keuze') return $$(`#op${k} .optie.aan`).map(c => +c.dataset.j);
+  if (st.type === 'rooster') return Object.fromEntries($$(`#ro${k} input.rc`).map(x => [x.dataset.r + '|' + x.dataset.a, x.value.trim().toLowerCase()]));
   if (st.type === 'ionen') return { pos: $$(`#im${k} input[data-c="pos"]`).map(x => x.value), neg: $$(`#im${k} input[data-c="neg"]`).map(x => x.value) };
   if (st.type === 'selects') return st.selects.map((x, j) => $(`#se${k}_${j}`).value);
 }
@@ -1431,14 +1448,14 @@ WPS.push({
     <p>Meng je twee zoutoplossingen, dan zitten er vier soorten ionen door elkaar. Vormen een positief en een negatief ion samen een <b>slecht oplosbaar zout</b>, dan slaat dat zout neer: er ontstaat een <b>neerslag</b>.</p>
     <div class="kader binas">Of een zout goed of slecht oplosbaar is, zoek je op in <b>Binas tabel 45A</b>: <b>g</b> = goed, <b>m</b> = matig, <b>s</b> = slecht oplosbaar. Rechts staat een uitsnede van die tabel.</div>
     <h3>Stappenplan</h3>
-    <ul><li><b>1.</b> Noteer in een tabel met positieve en negatieve ionen welke ionen in de twee oplossingen samen zitten.</li><li><b>2.</b> Combineer elk positief ion met het negatieve ion uit de <i>andere</i> oplossing. Zoek deze nieuwe combinaties op in tabel 45A. Is er één slecht oplosbaar (s)? Dan ontstaat er een neerslag.</li><li><b>3.</b> Geef de vergelijking van de neerslagreactie: voor de pijl uitsluitend de ionen die reageren, met (aq); na de pijl het neergeslagen zout, met (s).</li></ul>
+    <ul><li><b>1.</b> Noteer in een tabel met positieve en negatieve ionen welke ionen in de twee oplossingen samen zitten.</li><li><b>2.</b> Zet de ionen in een rooster: positieve ionen in de rijen, negatieve ionen in de kolommen. Bij de zouten waarmee je begon, staat g: die waren opgelost. Zoek de nieuwe combinaties op in tabel 45A. Is er één slecht oplosbaar (s)? Dan ontstaat er een neerslag.</li><li><b>3.</b> Geef de vergelijking van de neerslagreactie: voor de pijl uitsluitend de ionen die reageren, met (aq); na de pijl het neergeslagen zout, met (s).</li></ul>
     <p>De ionen die niet reageren, blijven gewoon in de oplossing. Dat zijn <b>tribune-ionen</b>: die schrijf je niet in de vergelijking.</p>
     <p style="font-size:13.5px;color:var(--grijs)">Combinaties met m (matig), r (reageert met water) en i (instabiel) komen in de opdrachten van deze werkplaats niet voor.</p>`,
   voorbeeld: {
     vraag: 'Je mengt een zilvernitraat-oplossing met een natriumchloride-oplossing. Geef de vergelijking van de reactie die optreedt.',
     stappen: [
       `Aanwezige ionen in de twee oplossingen samen:${ionTabel(['Ag','Na'], ['NO3','Cl'])}`,
-      `Nieuwe combinaties in tabel 45A: zilverchloride is <b>s</b>, natriumnitraat is <b>g</b>. Er slaat dus zilverchloride neer. Klik rechts op <b>Meng</b> en neem de neerslag waar.`,
+      `Rooster met de nieuwe combinaties uit tabel 45A:${roosterHTML([['Ag','A'], ['Na','B']], [['NO3','A'], ['Cl','B']], (r, a) => (r === 'Ag') === (a === 'NO3') ? { vast:'g' } : { w: opl(r, a) })}Zilverchloride is <b>s</b>: er slaat zilverchloride neer. Klik rechts op <b>Meng</b> en neem de neerslag waar.`,
       `${ionHTML(ION.Na)} en ${ionHTML(ION.NO3)} reageren niet: tribune-ionen. Vergelijking: <b>${vglHTML(neerVgl(zout(ION.Ag, ION.Cl)))}</b>`
     ],
     bijStap(n){ if (n === 1) SIM3.kies(['Ag','NO3'], ['Na','Cl']); if (n === 2){ SIM3.licht = { k:'Ag', a:'Cl' }; SIM3.stat(); } }
@@ -1463,17 +1480,17 @@ WPS.push({
       const ionen = [p.A[0], p.A[1], p.B[0], p.B[1]];
       const stap1 = { type:'ionen', vr:'Noteer in de tabel alle ionen die in de twee oplossingen samen aanwezig zijn.',
         check: v => checkIonen(v, ionen), antwoord: () => ionenAntw(ionen), hint:'Welke ionen zitten in het zout van oplossing A, en welke in het zout van oplossing B?' };
-      const kand = [[p.A[0], p.B[1]], [p.B[0], p.A[1]], p.A, p.B];
-      const kOpt = schud(kand).map(q => ({ html: zoutVan(q).html + ' (' + zoutVan(q).naam + ')', p:q })).concat([{ html:'Er ontstaat geen neerslag.', p:null }]);
-      const stap2 = { type:'keuze', meer:true, vr:'Welk zout slaat neer? Gebruik tabel 45A. Kies alles wat van toepassing is.', opties: kOpt,
-        check: v => { if (!v.length) return { ok:false, msg:'Kies een antwoord.' };
-          const sel = v.map(j => kOpt[j].p);
-          const goed = neerP ? sel.length === 1 && sel[0] && sel[0].join() === neerP.join() : sel.length === 1 && sel[0] === null;
-          if (goed) return { ok:true, msg: 'Goed voorspeld! Controleer je voorspelling met de proef: klik rechts op <b>Meng</b>.' };
-          if (sel.some(q => q && (q.join() === p.A.join() || q.join() === p.B.join()))) return { ok:false, msg:'Die zouten zaten al opgelost in de oplossingen waarmee je begon. Kijk naar de nieuwe combinaties.' };
-          if (sel.includes(null) && sel.length > 1) return { ok:false, msg:'Je antwoord spreekt zichzelf tegen.' };
-          return { ok:false, msg:'Nog niet goed. Zoek beide nieuwe combinaties op in tabel 45A.' }; },
-        goed: () => [kOpt.findIndex(x => neerP ? x.p && x.p.join() === neerP.join() : x.p === null)], antwoord: () => neerP ? zoutVan(neerP).html + ' slaat neer' : 'Er ontstaat geen neerslag.', hint:'Er zijn twee nieuwe combinaties: het positieve ion van A met het negatieve ion van B, en andersom.' };
+      const rijen = [[p.A[0], 'A'], [p.B[0], 'B']], kols = [[p.A[1], 'A'], [p.B[1], 'B']];
+      const vast = new Set([p.A.join('|'), p.B.join('|')]);
+      const stap2 = { type:'rooster', vr:'Zet de ionen in een rooster. Vul bij elke nieuwe combinatie in of het zout goed (g), matig (m) of slecht (s) oplosbaar is. Gebruik tabel 45A.', rijen, kols, vast,
+        check: v => { const w = Object.entries(v);
+          if (w.some(([, x]) => !x)) return { ok:false, msg:'Vul alle lege vakjes in.' };
+          if (w.some(([, x]) => !'gms'.includes(x))) return { ok:false, msg:'Vul in elk vakje g, m of s in.' };
+          const fout = w.filter(([c, x]) => opl(...c.split('|')) !== x).length;
+          if (fout) return { ok:false, msg: fout > 1 ? 'Er kloppen nog ' + fout + ' vakjes niet. Zoek elke combinatie op in tabel 45A: positief ion in de rij, negatief ion in de kolom.' : 'Er klopt nog één vakje niet. Zoek elke combinatie op in tabel 45A: positief ion in de rij, negatief ion in de kolom.' };
+          return { ok:true, msg: neerP ? 'Goed. Een nieuwe combinatie is slecht oplosbaar: er ontstaat een neerslag. Controleer je voorspelling met de proef: klik rechts op <b>Meng</b>.' : 'Goed. Geen enkele nieuwe combinatie is slecht oplosbaar: er ontstaat geen neerslag. Controleer je voorspelling met de proef: klik rechts op <b>Meng</b>.' }; },
+        goed: () => null, antwoord: () => roosterHTML(rijen, kols, (r, a) => vast.has(r + '|' + a) ? { vast:'g' } : { w: opl(r, a) }),
+        hint:'De zouten waarmee je begon, waren opgelost: daar staat al g. Zoek de twee nieuwe combinaties op in tabel 45A.' };
       const o = { titel: neerP ? 'Neerslagreactie' : 'Neerslag of niet?', mengsel:[p.A, p.B], neerP,
         vraag:`Je mengt een <b>${zA.naam}</b>-oplossing met een <b>${zB.naam}</b>-oplossing.`, stappen:[stap1, stap2] };
       if (neerP){
