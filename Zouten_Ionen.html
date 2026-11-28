@@ -1271,7 +1271,7 @@ const SIM3 = {
   },
   zet(){
     $('#s3a').value = this.A.join('|'); $('#s3b').value = this.B.join('|');
-    this.fase = 'apart'; this.klok = 0; this.troebel = 0; this.heap = [];
+    this.fase = 'apart'; this.klok = 0; this.troebel = 0; this.heap = []; this.volgende = 0;
     /* aantallen zo kiezen dat de ionen van een eventuele neerslag in de juiste verhouding aanwezig zijn */
     const zA = zoutVan(this.A), zB = zoutVan(this.B), an = this.A.join() !== this.B.join() ? mengAnalyse(this.A, this.B) : { neer:[] };
     let nA = Math.max(1, Math.round(8 / (zA.nk + zA.na))), nB = Math.max(1, Math.round(8 / (zB.nk + zB.na)));
@@ -1294,8 +1294,8 @@ const SIM3 = {
   meng(){
     if (this.fase !== 'apart' || this.geslotenVoor()) return;
     if (this.A.join() === this.B.join()){ $('#s3w').innerHTML = 'Kies twee verschillende oplossingen.'; return; }
-    this.fase = 'gieten'; this.klok = 0;
-    this.ionen.forEach((i, k) => { i.tx = rnd(266 + i.r, 554 - i.r); i.ty = rnd(160 + i.r, 330); i.vertraging = k * 0.05; });
+    this.fase = 'gieten'; this.klok = 0; this.volgende = 0;
+    this.ionen.forEach((i, k) => { i.tx = rnd(266 + i.r, 554 - i.r); i.ty = rnd(160 + i.r, 330); i.vertraging = k * 0.03; });
     this.an = mengAnalyse(this.A, this.B); this.stat();
   },
   stat(){
@@ -1333,13 +1333,13 @@ const SIM3 = {
         const k = 1 - Math.pow(0.004, dt); i.x = lerp(i.x, i.tx, k); i.y = lerp(i.y, i.ty, k) - Math.sin(Math.min(1, (this.klok - i.vertraging)) * Math.PI) * 2;
         if (Math.hypot(i.x - i.tx, i.y - i.ty) > 6) klaar = false; }
       for (const m of this.water) m.a = Math.min(1, m.a + dt);
-      if (klaar){ this.fase = 'gemengd'; this.klok = 0; this.stat(); }
+      if (klaar || this.klok > 2.5){ this.fase = 'gemengd'; this.klok = 0; this.volgende = 0; this.stat(); }
     }
     if (this.fase === 'gemengd' && !this.an.raar){
       /* vorm formule-eenheden van het slecht (of matig) oplosbare zout */
       const doelen = this.an.neer.length ? this.an.neer : this.an.matig;
-      if (this.klok > 0.6 && doelen.length && (this.volgende || 0) < this.klok){
-        this.volgende = this.klok + 0.45;
+      if (this.klok > 0.4 && doelen.length && (this.volgende || 0) < this.klok){
+        this.volgende = this.klok + 0.3;
         for (const p of doelen){
           const z = zoutVan(p);
           const vk = this.ionen.filter(i => !i.vast && i.ion.id === p[0]), va = this.ionen.filter(i => !i.vast && i.ion.id === p[1]);
