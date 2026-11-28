@@ -1,1249 +1,1205 @@
 <!DOCTYPE html>
 <html lang="nl">
 <head>
-<meta charset="UTF-8">
-<title>Reactiemodellering — van snelheid tot evenwicht</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reacties modelleren</title>
 <style>
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; font-family: 'Georgia', serif; background: #1a1a2e; color: #eee; overflow: hidden; }
-body { display: flex; flex-direction: column; }
-
-header {
-  background: #16213e;
-  border-bottom: 1px solid #2a2a4a;
-  padding: 8px 16px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
+:root{
+  --papier:#f3efe6; --vel:#fffdf8; --rand:#e3dccb; --rand2:#d6cdb8;
+  --inkt:#2b2a27; --inkt2:#3e3b35; --grijs:#7a756b; --goud:#a0701f; --goud2:#e2a84b;
+  --nacht:#24323f; --nacht2:#33475a; --nachttekst:#cfd9e2;
+  --goed:#3f8f63; --goedbg:#e5f2ea; --fout:#b4473a; --foutbg:#f8e6e2; --hint:#fbf1da;
+  --serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+  --sans: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Consolas, 'Liberation Mono', monospace;
 }
-h1 { font-size: 1rem; color: #c9a84c; letter-spacing: 2px; white-space: nowrap; }
-header button {
-  padding: 5px 12px; border-radius: 5px; border: 1px solid #444;
-  background: #2a2a4a; color: #bbb; font-size: 0.78rem; cursor: pointer;
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--sans);background:var(--papier);color:var(--inkt);font-size:15px;line-height:1.6}
+sub,sup{font-size:.72em;line-height:0}
+button{font-family:inherit}
+.app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+
+/* ---------- zijbalk ---------- */
+aside{background:var(--nacht);color:var(--nachttekst);padding:26px 18px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
+aside h1{font-family:var(--serif);font-size:23px;color:#fff;font-weight:600;line-height:1.2}
+aside .sub{font-size:12.5px;color:#8aa0b3;margin:4px 0 26px}
+aside nav a{display:flex;gap:12px;align-items:center;padding:10px 10px;border-radius:9px;font-size:14.5px;margin-bottom:4px;color:#b9c7d3;cursor:pointer;user-select:none;line-height:1.3}
+aside nav a:hover{background:#2c3d4d}
+aside nav a i{font-style:normal;flex:none;width:27px;height:27px;border-radius:50%;display:grid;place-items:center;border:1.5px solid #5d7387;font-size:12.5px;font-weight:700}
+aside nav a.on{background:var(--nacht2);color:#fff}
+aside nav a.on i{background:var(--goud2);border-color:var(--goud2);color:var(--nacht)}
+aside nav a.klaar i{background:#5aa37c;border-color:#5aa37c;color:#fff}
+aside nav a small{display:block;font-size:11.5px;color:#8aa0b3}
+aside .voet{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+aside .voet button{background:transparent;border:1px solid #4b6074;color:#cfd9e2;border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer;text-align:left}
+aside .voet button:hover{background:#2c3d4d}
+aside .voet .klein{font-size:11.5px;color:#6f859a}
+aside .kc{display:flex;gap:6px}aside .kc input{flex:1;min-width:0;background:#1b2731;border:1px solid #4b6074;color:#fff;border-radius:8px;padding:7px 9px;font-size:13px;text-transform:uppercase}
+aside .kc button{flex:none}aside .kcinfo{font-size:12px;color:#e2a84b}
+aside .voet button.inlever{border-color:#e2a84b;color:#f3d08f}
+.inleverpaneel textarea{width:100%;min-height:110px;font-family:var(--mono,monospace);font-size:12.5px;border:1px solid var(--rand2);border-radius:8px;padding:8px;background:#fff;word-break:break-all}
+.inleverpaneel .deel{margin:10px 0}.inleverpaneel .deel b{display:block;margin-bottom:4px}
+.exitband{background:#fdf3dc;border:1px solid #e9cf95;border-radius:10px;padding:9px 13px;margin:0 0 12px;font-size:14.5px}
+
+/* ---------- werkplaats ---------- */
+.wp{display:grid;grid-template-columns:minmax(380px,1fr) minmax(540px,640px);min-height:100vh}
+.tekst{padding:34px 38px 60px;max-width:760px}
+.kicker{font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:var(--goud);font-weight:700}
+.tekst h2{font-family:var(--serif);font-size:31px;margin:3px 0 14px;font-weight:600;line-height:1.2}
+.tekst h3{font-family:var(--serif);font-size:19px;margin:22px 0 6px;font-weight:600}
+.tekst p{margin-bottom:10px;color:var(--inkt2)}
+.tekst ul{margin:0 0 10px 20px;color:var(--inkt2)}
+.tekst li{margin-bottom:3px}
+.kader{background:var(--vel);border:1px solid var(--rand);border-left:4px solid var(--goud2);border-radius:8px;padding:10px 14px;margin:10px 0 12px;color:var(--inkt2)}
+.kader.binas{border-left-color:#5d7387}
+.f{white-space:nowrap}
+.tabs{display:flex;gap:4px;margin:20px 0 14px;border-bottom:1px solid var(--rand2)}
+.tabs button{background:none;border:0;padding:9px 14px;font-size:14px;font-weight:600;color:var(--grijs);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--inkt);border-bottom-color:var(--goud2)}
+.tabs button .tel{font-weight:500;font-size:12px;color:var(--grijs);margin-left:4px}
+
+/* voorbeeld */
+.vb{background:var(--vel);border:1px solid var(--rand);border-radius:12px;padding:16px 18px;margin:4px 0 14px}
+.vb .vbkop{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;font-weight:700;color:var(--goud);margin-bottom:4px}
+.vb .vbvraag{font-weight:600;margin-bottom:8px}
+.vbstap{display:flex;gap:12px;padding:8px 0;border-top:1px dashed var(--rand2)}
+.vbstap .n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--inkt);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700;margin-top:1px}
+.vbstap .b{color:var(--inkt2)}
+.vb .verder{margin-top:8px}
+
+/* opdrachten */
+.oknop{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.oknop .dot{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--rand2);background:var(--vel);display:grid;place-items:center;font-size:12.5px;font-weight:700;color:var(--grijs);cursor:pointer}
+.oknop .dot.on{border-color:var(--inkt);color:var(--inkt);box-shadow:0 0 0 2px var(--inkt) inset}
+.oknop .dot.goed{background:var(--goed);border-color:var(--goed);color:#fff}
+.oknop .dot.ster{border-style:dashed}
+.oknop .rechts{margin-left:auto;font-size:13px;color:var(--grijs)}
+.opdkop{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;font-weight:700;color:var(--grijs);margin-bottom:4px}
+.opdkop .st{color:var(--goud)}
+.opdvraag{font-size:16px;margin-bottom:12px;color:var(--inkt)}
+.stap{display:flex;gap:12px;padding:13px 15px;background:var(--vel);border:1px solid var(--rand);border-radius:11px;margin-bottom:10px}
+.stap>.n{flex:none;width:25px;height:25px;border-radius:50%;background:var(--inkt);color:#fff;display:grid;place-items:center;font-size:12.5px;font-weight:700;margin-top:1px}
+.stap.dicht{opacity:.42;pointer-events:none}
+.stap.dicht .inv{display:none}
+.stap.goed{border-color:#bcdcc8;background:#fbfefc}
+.stap.goed>.n{background:var(--goed)}
+.stap .inh{flex:1;min-width:0}
+.stap .vr{margin-bottom:8px}
+.rij{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input.in{font-family:var(--mono);font-size:15px;border:1px solid var(--rand2);border-radius:8px;padding:8px 10px;background:#fff;min-width:0;flex:1 1 100%}
+input.in:focus{outline:2px solid var(--goud2);outline-offset:0;border-color:var(--goud2)}
+.voorbeeldweergave{font-size:13px;color:var(--grijs);min-height:20px;margin-top:4px}
+.voorbeeldweergave b{color:var(--inkt);font-weight:600;font-size:15px}
+select.sel{border:1px solid var(--rand2);border-radius:8px;padding:7px 9px;font-size:14px;background:#fff;color:var(--inkt);font-family:inherit}
+.btn{border:0;border-radius:8px;padding:8px 15px;font-weight:600;font-size:14px;cursor:pointer;background:var(--inkt);color:#fff}
+a.btn{display:inline-block;text-decoration:none}
+.btn:hover{background:#45433e}
+.btn.g{background:#ebe4d4;color:var(--inkt)}
+.btn.g:hover{background:#e0d7c3}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.klein{padding:5px 11px;font-size:13px}
+.fb{margin-top:8px;padding:8px 11px;border-radius:8px;font-size:14px;display:none}
+.fb.toon{display:block}
+.fb.goed{background:var(--goedbg);color:#255c3d}
+.fb.fout{background:var(--foutbg);color:#7c2c22}
+.fb.hint{background:var(--hint);color:#6b4d12}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1.5px solid var(--rand2);background:#fff;border-radius:999px;padding:4px 12px;font-size:14px;cursor:pointer;user-select:none;color:var(--inkt)}
+.chip:hover{border-color:#b9ad93}
+.chip.aan{background:var(--nacht);border-color:var(--nacht);color:#fff}
+.opties{display:flex;flex-direction:column;gap:6px}
+.optie{border:1.5px solid var(--rand2);background:#fff;border-radius:9px;padding:8px 12px;font-size:14.5px;cursor:pointer;text-align:left;color:var(--inkt)}
+.optie:hover{border-color:#b9ad93}
+.optie.aan{border-color:var(--nacht);background:#eef2f6}
+.typtip{font-size:12.5px;color:var(--grijs);margin-top:14px;line-height:1.5}
+.typtip code{font-family:var(--mono);background:#ebe4d4;border-radius:4px;padding:0 4px;font-size:12px}
+.klaarbanner{background:var(--goedbg);border:1px solid #bcdcc8;color:#255c3d;border-radius:11px;padding:12px 15px;margin:4px 0 12px}
+
+/* ---------- simulatiekolom ---------- */
+.simkol{background:var(--vel);border-left:1px solid var(--rand);padding:22px 22px 30px;display:flex;flex-direction:column;gap:12px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.simkol>*{flex-shrink:0}
+.simkop{display:flex;justify-content:space-between;align-items:baseline}
+.simkop b{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:var(--goud)}
+.simkop span{font-size:12.5px;color:var(--grijs)}
+.ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ctrl label{font-size:13.5px;color:var(--inkt2);display:flex;gap:6px;align-items:center}
+.doek{border:1px solid var(--rand);border-radius:12px;background:#fbf8f1;position:relative;overflow:hidden}
+.doek canvas{display:block;width:100%;height:auto}
+.waarneming{font-size:14px;color:var(--inkt2);min-height:22px}
+.waarneming b{color:var(--inkt)}
+.vgl{font-family:var(--serif);font-size:19px;text-align:center;min-height:30px;color:var(--inkt)}
+.tabelkop{font-size:12px;font-weight:700;letter-spacing:1.2px;color:var(--goud);margin-bottom:6px;text-transform:uppercase}
+table.b45{border-collapse:collapse;font-size:13px;background:#fff;color:var(--inkt)}
+table.b45 th,table.b45 td{border:1px solid #6d6a62;padding:2px 0;text-align:center;width:38px}
+table.b45 th{font-weight:600;background:#fff}
+table.b45 th.hoek{width:46px;font-size:10px;font-weight:400;color:var(--grijs)}
+table.b45 td.licht{background:#f6e3bf;font-weight:700}
+table.b45 tr.licht th, table.b45 th.licht{background:#f3ead6}
+.legenda{font-size:12px;color:var(--grijs);margin-top:6px;line-height:1.45}
+.balk{display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.balk .lijn{display:flex;align-items:center;gap:8px}
+.balk .lijn span.lab{width:120px;color:var(--inkt2)}
+.balk .vak{display:flex;gap:3px;flex-wrap:wrap}
+.balk .q{width:18px;height:18px;border-radius:4px;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff}
+.balk .q.p{background:#c4822b}.balk .q.m{background:#3b6fa8}
+.uitkomst{background:#fff;border:1px solid var(--rand);border-radius:10px;padding:10px 14px;font-size:14.5px}
+.uitkomst .groot{font-family:var(--serif);font-size:22px}
+.buislog{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:12px}
+.buislog div{background:#fff;border:1px solid var(--rand);border-radius:8px;padding:5px 7px;line-height:1.35}
+.buislog div b{display:block;font-size:12.5px}
+
+/* beamerstand */
+body.beamer{font-size:18px}
+body.beamer .tekst h2{font-size:36px}
+body.beamer .opdvraag{font-size:19px}
+body.beamer input.in{font-size:18px}
+body.beamer .optie, body.beamer .chip{font-size:17px}
+body.beamer table.b45{font-size:15px}
+
+@media (max-width:1180px){
+  .wp{grid-template-columns:1fr}
+  .simkol{position:static;height:auto;border-left:0;border-top:1px solid var(--rand)}
 }
-header button:hover { border-color: #c9a84c; color: #c9a84c; }
-#btn-example { border-style: dashed; }
-
-.main { flex: 1; display: grid; grid-template-columns: 305px 1fr 195px; overflow: hidden; }
-
-.panel { overflow-y: auto; padding: 10px; border-right: 1px solid #2a2a4a; scrollbar-width: thin; scrollbar-color: #333 transparent; }
-.panel::-webkit-scrollbar { width: 4px; }
-.panel::-webkit-scrollbar-thumb { background: #333; }
-.panel-right { border-left: 1px solid #2a2a4a; border-right: none; }
-
-.sec { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 2px; color: #555;
-       border-bottom: 1px solid #2a2a4a; padding-bottom: 4px; margin: 12px 0 8px; }
-.sec:first-child { margin-top: 0; }
-
-/* ── Param inputs ── */
-.field-row { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; font-size: 0.8rem; }
-.field-row label { color: #999; min-width: 108px; }
-.field-row input[type=number], .field-row input[type=text] {
-  width: 76px; background: #2a2a4a; border: 1px solid #444;
-  border-radius: 5px; color: #eee; padding: 4px 7px; font-size: 0.8rem; outline: none;
+@media (max-width:760px){
+  .app{grid-template-columns:1fr}
+  aside{position:static;height:auto}
 }
-.field-row input:focus { border-color: #c9a84c; }
-.field-row .unit { color: #555; font-size: 0.73rem; }
+@media print{aside,.simkol{display:none}.wp{display:block}}
 
-/* ── Species table ── */
-#species-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; margin-bottom: 6px; }
-#species-table th { color: #555; font-weight: normal; font-size: 0.66rem; text-align: left; padding: 2px 3px; }
-#species-table td { padding: 3px 2px; vertical-align: middle; }
-.spc-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-.spc-inp {
-  background: #2a2a4a; border: 1px solid #3a3a5a; border-radius: 4px;
-  color: #eee; padding: 3px 5px; font-size: 0.76rem; outline: none;
-}
-.spc-inp:focus { border-color: #c9a84c; }
-.spc-name  { width: 48px; }
-.spc-coeff { width: 34px; }
-.spc-n0    { width: 54px; }
-.spc-role  { background: #2a2a4a; border: 1px solid #3a3a5a; border-radius: 4px; color: #eee; padding: 2px 3px; font-size: 0.73rem; outline: none; cursor: pointer; }
-.spc-del   { background: none; border: none; color: #444; cursor: pointer; font-size: 0.88rem; padding: 0 2px; }
-.spc-del:hover { color: #e06060; }
-#btn-add-spc { font-size: 0.73rem; padding: 4px 10px; border-radius: 5px; border: 1px dashed #444; background: none; color: #777; cursor: pointer; margin-top: 2px; }
-#btn-add-spc:hover { border-color: #c9a84c; color: #c9a84c; }
+/* ---------- reacties modelleren ---------- */
+.br{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.1;font-size:.86em;margin:0 2px}
+.br>span:first-child{border-bottom:1px solid currentColor;padding:0 2px}
+.br>span:last-child{padding:0 2px}
+.kader.formule{font-family:var(--serif);font-size:18px;text-align:center;border-left-color:var(--nacht);padding:12px 14px}
+.schuiven{display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid var(--rand);border-radius:10px;padding:10px 12px}
+.schuiven:empty{display:none}
+.schuif{display:grid;grid-template-columns:150px 1fr 118px;gap:10px;align-items:center;font-size:13.5px;color:var(--inkt2)}
+.schuif.vink{display:flex;gap:8px}
+.schuif input[type=range]{width:100%;accent-color:var(--nacht)}
+.schuif input[type=range]:disabled{opacity:.45}
+.schuif .sw{font-variant-numeric:tabular-nums;color:var(--inkt);font-weight:600;white-space:nowrap}
+.schuif select{max-width:90px}
+table.uit{border-collapse:collapse;font-size:13.5px;background:#fff;border:1px solid var(--rand);border-radius:10px;width:100%}
+table.uit th{text-align:left;font-weight:500;color:var(--inkt2);padding:5px 12px;border-bottom:1px solid #f0ebe0;white-space:nowrap}
+table.uit td{text-align:right;padding:5px 12px;border-bottom:1px solid #f0ebe0;font-variant-numeric:tabular-nums;font-weight:600;color:var(--inkt)}
+table.uit i.kl{display:inline-block;width:12px;height:3px;margin-right:7px;vertical-align:middle}
+table.meet{border-collapse:collapse;font-size:13.5px;background:#fff;margin:8px 0}
+table.meet th,table.meet td{border:1px solid var(--rand2);padding:4px 10px;text-align:center}
+table.meet th{background:#f8f4ea;font-weight:600}
+table.meet.klein{font-size:13px}
+.opdnoot{font-size:12.5px;color:var(--goud);min-height:0}
+.opdnoot.flits{animation:flits .9s}
+@keyframes flits{0%{background:#fbf1da}100%{background:transparent}}
+.gaskleur{display:inline-block;width:70px;height:16px;border-radius:4px;border:1px solid var(--rand2);vertical-align:middle}
+.ingrepen{background:#fff;border:1px solid var(--rand);border-radius:10px;padding:10px 12px}
+.ingrepen .ctrl{gap:6px}
 
-/* ── Formula inputs (v_heen, v_terug, DEs) ── */
-.formula-row { margin-bottom: 10px; }
-.formula-lbl { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #aaa; margin-bottom: 3px; }
-.formula-lbl .hi { color: #c9a84c; font-family: monospace; }
-.f-status { width: 7px; height: 7px; border-radius: 50%; background: #333; flex-shrink: 0; }
-.f-status.ok { background: #2ecc71; }
-.f-status.err { background: #e74c3c; }
-.f-status.warn { background: #e67e22; }
-.de-check { font-size:0.72rem; color:#e67e22; margin:-4px 0 8px; line-height:1.4; }
-.ex-note { font-size:0.74rem; line-height:1.45; color:#aaa; background:#12122a; border:1px solid #2a2a4a; border-left:3px solid #c9a84c; border-radius:5px; padding:6px 8px; margin-bottom:8px; display:none; }
-details.adv { margin:4px 0 8px; } details.adv summary { font-size:0.72rem; color:#777; cursor:pointer; margin-bottom:6px; }
-header select { padding:5px 8px; border-radius:5px; border:1px solid #444; background:#2a2a4a; color:#bbb; font-size:0.78rem; cursor:pointer; }
-
-.formula-inp {
-  width: 100%; background: #12122a; border: 1px solid #2a2a4a;
-  border-radius: 5px; color: #ddd; padding: 5px 8px;
-  font-size: 0.78rem; font-family: monospace; outline: none;
-}
-.formula-inp:focus { border-color: #c9a84c; }
-
-/* Insert chips */
-.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.chip {
-  font-size: 0.68rem; font-family: monospace; padding: 2px 7px;
-  border-radius: 10px; border: 1px solid #3a3a5a; background: #2a2a4a;
-  color: #aaa; cursor: pointer; user-select: none;
-}
-.chip:hover { border-color: #c9a84c; color: #c9a84c; }
-.chip.v { border-color: #555; color: #888; }
-.chip.v:hover { border-color: #c9a84c; color: #c9a84c; }
-
-/* ── Graph ── */
-.graph-area { position: relative; background: #1a1a2e; }
-#graph { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
-#tooltip {
-  position: absolute; background: rgba(22,33,62,0.96); border: 1px solid #444;
-  border-radius: 6px; padding: 8px 12px; font-size: 0.74rem; font-family: monospace;
-  pointer-events: none; display: none; z-index: 10; min-width: 130px; line-height: 1.9;
-}
-.tt-row { display: flex; justify-content: space-between; gap: 16px; }
-.tt-key { color: #666; }
-.tt-val { color: #c9a84c; }
-
-/* ── Right panel ── */
-.plot-item { display: flex; align-items: center; gap: 7px; font-size: 0.78rem; margin-bottom: 6px; }
-.plot-item input[type=checkbox] { accent-color: #c9a84c; cursor: pointer; width: 13px; height: 13px; }
-.plot-item label { cursor: pointer; }
-.plot-dash { width: 14px; height: 3px; border-radius: 2px; flex-shrink: 0; }
-
-.kv { display: flex; justify-content: space-between; font-size: 0.77rem; padding: 4px 0; border-bottom: 1px solid #1a1a2e; }
-.kv .k { color: #666; }
-.kv .v { color: #c9a84c; font-family: monospace; font-size: 0.74rem; }
-.log-toggle { display: flex; align-items: center; gap: 6px; font-size: 0.76rem; color: #555; margin-top: 8px; cursor: pointer; }
-.log-toggle input { accent-color: #c9a84c; cursor: pointer; }
-
-/* ── Footer ── */
-footer {
-  background: #16213e; border-top: 1px solid #2a2a4a;
-  padding: 7px 16px; display: flex; gap: 10px; align-items: center; flex-shrink: 0;
-}
-footer button { padding: 6px 16px; border: none; border-radius: 6px; font-size: 0.85rem; font-weight: bold; cursor: pointer; }
-footer button:disabled { opacity: 0.3; cursor: default; }
-#btn-run      { background: #2ecc71; color: #111; }
-#btn-pause    { background: #e67e22; color: #111; }
-#btn-reset    { background: #2a2a4a; color: #aaa; border: 1px solid #444; }
-#btn-snapshot { background: #2a2a4a; color: #888; border: 1px solid #444; font-size: 0.75rem; padding: 5px 10px; }
-#btn-snapshot:hover { border-color: #c9a84c; color: #c9a84c; }
-#btn-clear-snap { background: none; color: #555; border: 1px solid #333; font-size: 0.75rem; padding: 5px 10px; }
-#btn-clear-snap:hover { border-color: #e06060; color: #e06060; }
-.speed-ctrl { display: flex; align-items: center; gap: 7px; font-size: 0.76rem; color: #555; margin-left: 14px; }
-.speed-ctrl input[type=range] { width: 76px; accent-color: #c9a84c; }
-.speed-ctrl .sv { color: #aaa; min-width: 80px; }
-.t-disp { font-size: 0.76rem; color: #444; margin-left: auto; }
-.t-disp span { color: #888; font-family: monospace; }
-.warn { font-size: 0.71rem; color: #e06060; margin-left: 6px; }
-
-/* ── Licht thema (screenshots/handleiding) ── */
-body.light { background: #ffffff; color: #222; }
-body.light header { background: #f2f2f7; border-bottom-color: #d8d8e0; }
-body.light h1 { color: #8a6d1f; }
-body.light header button { background: #ffffff; border-color: #c8c8d0; color: #555; }
-body.light header button:hover { border-color: #8a6d1f; color: #8a6d1f; }
-body.light .panel { border-right-color: #e0e0e8; scrollbar-color: #ccc transparent; }
-body.light .panel::-webkit-scrollbar-thumb { background: #ccc; }
-body.light .panel-right { border-left-color: #e0e0e8; }
-body.light .sec { color: #888; border-bottom-color: #e0e0e8; }
-body.light .field-row label { color: #555; }
-body.light .field-row input { background: #ffffff; border-color: #c8c8d0; color: #222; }
-body.light .field-row input:focus { border-color: #8a6d1f; }
-body.light .field-row .unit { color: #888; }
-body.light #species-table th { color: #888; }
-body.light .spc-inp, body.light .spc-role { background: #ffffff; border-color: #c8c8d0; color: #222; }
-body.light .spc-inp:focus { border-color: #8a6d1f; }
-body.light .spc-del { color: #bbb; }
-body.light .spc-del:hover { color: #c0392b; }
-body.light #btn-add-spc { border-color: #c8c8d0; color: #777; }
-body.light #btn-add-spc:hover { border-color: #8a6d1f; color: #8a6d1f; }
-body.light .formula-lbl { color: #555; }
-body.light .formula-lbl .hi { color: #8a6d1f; }
-body.light .f-status { background: #ccc; }
-body.light .f-status.ok { background: #1e8449; } body.light .f-status.err { background: #c0392b; } body.light .f-status.warn { background: #ca6f1e; }
-body.light .de-check { color: #ca6f1e; }
-body.light .formula-inp { background: #ffffff; border-color: #c8c8d0; color: #222; }
-body.light .formula-inp:focus { border-color: #8a6d1f; }
-body.light .chip { background: #f4f4f8; border-color: #c8c8d0; color: #555; }
-body.light .chip:hover, body.light .chip.v:hover { border-color: #8a6d1f; color: #8a6d1f; }
-body.light .chip.v { border-color: #bbb; color: #777; }
-body.light .graph-area { background: #ffffff; }
-body.light #tooltip { background: rgba(255,255,255,0.97); border-color: #bbb; color: #333; box-shadow: 0 2px 10px rgba(0,0,0,0.15); }
-body.light .tt-key { color: #888; }
-body.light .tt-val { color: #8a6d1f; }
-body.light .kv { border-bottom-color: #ececf2; }
-body.light .kv .k { color: #777; }
-body.light .kv .v { color: #8a6d1f; }
-body.light .log-toggle { color: #777; }
-body.light footer { background: #f2f2f7; border-top-color: #d8d8e0; }
-body.light #btn-reset { background: #ffffff; color: #555; border-color: #c8c8d0; }
-body.light #btn-snapshot { background: #ffffff; color: #666; border-color: #c8c8d0; }
-body.light #btn-snapshot:hover { border-color: #8a6d1f; color: #8a6d1f; }
-body.light #btn-clear-snap { color: #999; border-color: #ccc; }
-body.light #btn-clear-snap:hover { border-color: #c0392b; color: #c0392b; }
-body.light .speed-ctrl { color: #777; }
-body.light .speed-ctrl .sv { color: #555; }
-body.light .t-disp { color: #999; }
-body.light .t-disp span { color: #555; }
-body.light .warn { color: #c0392b; }
-body.light .ex-note { background:#fbf8ef; border-color:#e0d8bf; border-left-color:#8a6d1f; color:#444; }
-body.light header select { background:#fff; border-color:#c8c8d0; color:#555; }
-body.light details.adv summary { color:#888; }
 </style>
 </head>
 <body>
-
-<header>
-  <h1>Reactiemodellering — van snelheid tot evenwicht</h1>
-  <select id="sel-example"><option value="">Voorbeeld laden…</option><option value="hi">H₂ + I₂ ⇌ 2 HI</option><option value="no2">N₂O₄ ⇌ 2 NO₂</option><option value="haber">★ Haber-Bosch (model Temkin–Pyzhev)</option></select>
-  <button id="btn-clear-all">Alles leegmaken</button>
-  <button id="btn-theme">🖨 Licht thema</button>
-</header>
-
-<div class="main">
-
-  <!-- LEFT PANEL -->
-  <div class="panel">
-
-    <div class="ex-note" id="ex-note"></div>
-    <div class="sec">Stoffen in de reactie</div>
-    <table id="species-table">
-      <thead><tr>
-        <th></th><th>Naam</th><th>Coëff</th><th>Rol</th><th>n₀ (mol)</th><th></th>
-      </tr></thead>
-      <tbody id="species-tbody"></tbody>
-    </table>
-    <button id="btn-add-spc">+ Stof toevoegen</button>
-
-    <div class="sec">Parameters</div>
-    <div class="field-row"><label>Temperatuur <i>T</i></label>
-      <input type="number" id="inp-T" min="100" max="2000" step="10" placeholder="bijv. 700"><span class="unit">K</span></div>
-    <div class="field-row"><label><i>E</i><sub>a,heen</sub></label>
-      <input type="number" id="inp-Ea1" min="0" max="500" step="1" placeholder="bijv. 80"><span class="unit">kJ/mol</span></div>
-    <div class="field-row"><label><i>E</i><sub>a,terug</sub></label>
-      <input type="number" id="inp-Ea2" min="0" max="500" step="1" placeholder="bijv. 172"><span class="unit">kJ/mol</span></div>
-    <details class="adv" id="adv"><summary>Geavanceerd (k direct, A-factoren, tolerantie)</summary>
-    <div class="field-row"><label><i>k</i><sub>heen</sub> direct</label>
-      <input type="text" inputmode="decimal" id="inp-k1" placeholder="leeg = Arrhenius"><span class="unit">gaat vóór Ea/A</span></div>
-    <div class="field-row"><label><i>k</i><sub>terug</sub> direct</label>
-      <input type="text" inputmode="decimal" id="inp-k2" placeholder="leeg = Arrhenius"><span class="unit">0 = aflopend</span></div>
-    <div class="field-row"><label><i>A</i><sub>heen</sub></label>
-      <input type="number" id="inp-A1" min="0" step="any" placeholder="automatisch"><span class="unit">optioneel</span></div>
-    <div class="field-row"><label><i>A</i><sub>terug</sub></label>
-      <input type="number" id="inp-A2" min="0" step="any" placeholder="automatisch"><span class="unit">optioneel</span></div>
-    <div class="field-row" style="font-size:0.70rem;color:#444;margin-top:-4px;margin-left:114px" id="lbl-Afactor">A-factor: automatisch</div>
-    <div class="field-row"><label>Tolerantie</label>
-      <input type="number" id="inp-tol" min="1e-12" max="0.1" step="any" placeholder="bijv. 1e-6"><span class="unit">(relatief)</span></div>
-    <div class="field-row" style="font-size:0.72rem;color:#444;margin-top:-4px;margin-left:114px">Laat leeg → 10⁻⁶</div>
-    </details>
-    <div class="field-row"><label>Stop bij <i>t</i></label>
-      <input type="text" inputmode="decimal" id="inp-tend" placeholder="leeg = bij evenwicht"><span class="unit">s</span></div>
-    <div class="field-row"><label>Volume <i>V</i></label>
-      <input type="number" id="inp-V" min="0.001" max="1000" step="0.1" placeholder="bijv. 1.0"><span class="unit">L</span></div>
-
-    <div class="sec">Reactiesnelheden</div>
-
-    <div class="formula-row">
-      <div class="formula-lbl"><div class="f-status" id="fs-vheen"></div><span><span class="hi">v<sub>heen</sub></span> =</span></div>
-      <input class="formula-inp" id="inp-vheen" placeholder="bijv. k_heen * [A] * [B]^2">
-      <div class="chips" id="chips-vheen"></div>
+<div class="app">
+  <aside>
+    <h1>Reacties modelleren</h1>
+    <div class="sub">5 en 6 vwo · van snelheid tot evenwicht</div>
+    <nav id="nav"></nav>
+    <div class="voet">
+      <div class="kc"><input id="kcin" placeholder="klascode (optioneel)" autocomplete="off"><button id="kcknop">Gebruik</button></div>
+      <div class="kcinfo" id="kcinfo"></div>
+      <button id="inleverknop" class="inlever">Inleveren: maak je code</button>
+      <button id="beamerknop">Beamerstand</button>
+      <button id="resetknop">Voortgang wissen</button>
+      <div class="klein">De simulaties rekenen het model stap voor stap door (numerieke integratie). Modelwaarden, geen meetwaarden.</div>
     </div>
-
-    <div class="formula-row">
-      <div class="formula-lbl"><div class="f-status" id="fs-vterug"></div><span><span class="hi">v<sub>terug</sub></span> =</span></div>
-      <input class="formula-inp" id="inp-vterug" placeholder="bijv. k_terug * [C]">
-      <div class="chips" id="chips-vterug"></div>
-    </div>
-
-    <div class="sec">Reactiequotiënt</div>
-
-    <div class="formula-row">
-      <div class="formula-lbl"><div class="f-status" id="fs-Q"></div><span><span class="hi">Q</span> =</span></div>
-      <input class="formula-inp" id="inp-Q" placeholder="bijv. [C]^2 / ([A] * [B]^3)">
-      <div class="chips" id="chips-Q"></div>
-    </div>
-
-    <div class="sec">Differentiaalvergelijkingen</div>
-    <div id="de-fields"></div>
-    <div class="de-check" id="de-check"></div>
-
-  </div>
-
-  <!-- GRAPH -->
-  <div class="graph-area">
-    <canvas id="graph"></canvas>
-    <div id="tooltip"></div>
-  </div>
-
-  <!-- RIGHT PANEL -->
-  <div class="panel panel-right">
-    <div class="sec">Weergave in grafiek</div>
-    <div id="plot-checks"></div>
-    <label class="log-toggle"><input type="checkbox" id="chk-log"> Log-schaal</label>
-
-    <div class="sec">Actuele waarden</div>
-    <div class="kv"><span class="k">Q<sub>c</sub></span><span class="v" id="info-Q">—</span></div>
-    <div class="kv"><span class="k">v<sub>heen</sub></span><span class="v" id="info-vh">—</span></div>
-    <div class="kv"><span class="k">v<sub>terug</sub></span><span class="v" id="info-vt">—</span></div>
-    <div style="height:6px"></div>
-    <div id="conc-live"></div>
-  </div>
+  </aside>
+  <main id="main"></main>
 </div>
-
-<footer>
-  <button id="btn-run">▶ Start</button>
-  <button id="btn-pause" disabled>⏸ Pauze</button>
-  <button id="btn-reset">↺ Reset</button>
-  <button id="btn-snapshot" title="Bewaar huidige grafiek als achtergrond">📷 Snapshot</button>
-  <button id="btn-clear-snap" title="Verwijder alle snapshots">✕ Snapshots</button>
-  <span class="warn" id="warn-box"></span>
-  <div class="speed-ctrl">
-    Snelheid: <input type="range" id="sl-speed" min="0" max="5" value="2">
-    <span class="sv" id="lbl-speed">normaal</span>
-  </div>
-  <span class="warn" id="eq-note" style="color:#2ecc71"></span>
-  <span class="t-disp">t = <span id="t-disp">0,00</span> s</span>
-</footer>
-
 <script>
-const R_GAS = 8.314;
-const COLORS = ['#e74c3c','#3498db','#2ecc71','#f1c40f','#9b59b6','#e67e22','#1abc9c','#e91e63'];
-const Q_COLOR = '#c9a84c';
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const kies = arr => arr[Math.floor(Math.random() * arr.length)];
+function schud(arr){ const a = arr.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const OPSLAG = 'reacties-modelleren-v1';
+function laad(){ try { return JSON.parse(localStorage.getItem(OPSLAG)) || {}; } catch (e){ return {}; } }
+function bewaar(o){ try { localStorage.setItem(OPSLAG, JSON.stringify(o)); } catch (e){} }
 
-// ── Thema: donker = standaard; licht voor screenshots/handleiding ──
-let lightTheme = false;
-const LIGHT_MAP = {
-  '#e74c3c':'#c0392b','#3498db':'#21618c','#2ecc71':'#1e8449','#f1c40f':'#b7950b',
-  '#9b59b6':'#7d3c98','#e67e22':'#ca6f1e','#1abc9c':'#148f77','#e91e63':'#c2185b',
-  '#c9a84c':'#8a6d1f'
-};
-function tc(c) { return lightTheme && LIGHT_MAP[c] ? LIGHT_MAP[c] : c; }
-function CV() {
-  return lightTheme
-    ? { bg:'#ffffff', watermark:'#bbbbbb', grid:'#dde1ea', axis:'#8a8a8a', axisTitle:'#666666',
-        xTick:'#777777', yTick:'#555555', cross:'rgba(0,0,0,0.20)', snapGrays:['#8a8a8a','#9a9a9a','#ababab'] }
-    : { bg:'#1a1a2e', watermark:'#333333', grid:'#222840', axis:'#333333', axisTitle:'#444444',
-        xTick:'#555555', yTick:'#888888', cross:'rgba(255,255,255,0.15)', snapGrays:['#666','#555','#444'] };
+/* ---------- logboek (voor de docent: antwoorden en foutenanalyse) ---------- */
+const LOGKEY = 'reacties-modelleren-log-v1', KCKEY = 'reacties-modelleren-klascode';
+function nieuwLog(){ return { t0: Date.now(), ev: [], ctx: {} }; }
+let LOG = (() => { try { const l = JSON.parse(localStorage.getItem(LOGKEY)); return l && l.ev ? l : nieuwLog(); } catch (e){ return nieuwLog(); } })();
+function bewaarLog(){ if (LOG.ev.length > 4000) LOG.ev = LOG.ev.slice(-4000); try { localStorage.setItem(LOGKEY, JSON.stringify(LOG)); } catch (e){} }
+const kaal = h => String(h == null ? '' : h).replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+/* gebeurtenis: [tijd s, werkplaats-id, serie, opdracht, stap, soort (c/h/a), invoer, goed 1/0, melding] */
+function logEv(w, p, k, soort, invoer, ok, msg){
+  LOG.ev.push([Math.round((Date.now() - LOG.t0) / 1000), w.id, p.sid, p.idx, k, soort, invoer == null ? '' : String(invoer).slice(0, 160), ok ? 1 : 0, kaal(msg).slice(0, 160)]);
+  bewaarLog();
 }
-const SPEED_STEPS = [1, 5, 20, 100, 500, 2000];
-const SPEED_LABELS = ['heel langzaam','langzaam','normaal','snel','sneller','snelst'];
-
-let speciesList = [];
-let nextId = 1;
-let simT = 0;
-let history = [];
-let running = false;
-let animId = null;
-let stepsPerFrame = 20;
-let mouseX = null, mouseY = null;
-let plotQ = true;
-let logScale = false;
-let snapshots = [];       // [{history, label}]
-let snapshotCount = 0;
-let eqDetectedAt = null;  // simT when Q stabilised
-let eqStopAt = null;      // simT to auto-stop
-
-// ── Helpers ──
-function P(id) { return parseFloat(document.getElementById(id).value); }
-function colorFor(i) { return COLORS[i % COLORS.length]; }
-
-// A = 10^(13 − 3*(n−1)) where n is total reaction order
-function computeAFactor(order) { return Math.pow(10, 13 - 3 * (order - 1)); }
-
-// Totale orde numeriek uit de ingevulde snelheidsvergelijking: alle concentraties ×2 → v ×2^n
-function numOrder(inputId, fallbackRole) {
-  const expr = document.getElementById(inputId).value;
-  const m1 = {}, m2 = {};
-  speciesList.forEach(s => { m1[s.name] = 0.3; m2[s.name] = 0.6; });
-  const v1 = evalExpr(expr, m1, 1, 1), v2 = evalExpr(expr, m2, 1, 1);
-  if (isFinite(v1) && isFinite(v2) && v1 > 0 && v2 > 0) return Math.log(v2 / v1) / Math.log(2);
-  return speciesList.filter(s=>s.role===fallbackRole).reduce((a,s)=>a+s.coeff,0) || 1;
+function logSerie(w, p){
+  LOG.ctx[w.id + '|' + p.sid] = { kc: STAAT.klascode || '', x: p.exit ? 1 : 0, o: p.serie.map(o => [kaal(o.titel), kaal(o.vraag).slice(0, 220), o.ster ? 1 : 0, o.stappen.map(st => kaal(st.vr).slice(0, 140))]) };
+  bewaarLog();
 }
-function forwardOrder()  { return numOrder('inp-vheen', 'reactant'); }
-function backwardOrder() { return numOrder('inp-vterug', 'product'); }
+/* activiteit (lezen, scrollen, simulatie): hoogstens één keer per 30 s, telt mee voor actieve tijd, niet als antwoord */
+let laatsteAct = 0;
+function logAct(){ const nu = Date.now(); if (nu - laatsteAct < 30000) return; laatsteAct = nu; const w = WPS[STAAT.wp]; LOG.ev.push([Math.round((nu - LOG.t0) / 1000), w ? w.id : '', '', -1, -1, 'x', STAAT.tab || '', 1, '']); bewaarLog(); }
+['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(t => document.addEventListener(t, logAct, { passive:true, capture:true }));
+/* plakken in een antwoordvak: vastleggen wat er geplakt is (voor de docent) */
+document.addEventListener('paste', e => {
+  const t = e.target; if (!t || !t.matches || !t.matches('input.in, textarea.in')) return;
+  const w = WPS[STAAT.wp], p = w && curP(w); if (!p) return;
+  const k = parseInt(String(t.id).replace(/^in/, ''), 10);
+  const tekst = ((e.clipboardData || window.clipboardData) && (e.clipboardData || window.clipboardData).getData('text')) || '';
+  logEv(w, p, isNaN(k) ? -1 : k, 'p', tekst, 1, tekst.length + ' tekens geplakt');
+}, true);
+/* zelfde serie voor iedereen met dezelfde klascode */
+function hashStr(t){ let h = 2166136261; for (const c of t){ h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function metZaad(zaad, fn){ if (!zaad) return fn(); const orig = Math.random; Math.random = mulberry(hashStr(zaad)); try { return fn(); } finally { Math.random = orig; } }
+/* =====================================================================
+   Algemene opbouw: zijbalk, werkplaats, voorbeeld, opdrachten in stappen
+   ===================================================================== */
+const WPS = [];
+const STAAT = { wp:0, tab:'uitleg', voortgang: laad(), klascode: (() => { try { return localStorage.getItem(KCKEY) || ''; } catch (e){ return ''; } })() };
+const PER_WP = {};             /* per werkplaats: { serie, idx, st:[{stap, goed:[], getoond, pogingen}] } */
+let SIM = null;
 
-function updateAFactorLabel() {
-  const m1 = P('inp-A1'), m2 = P('inp-A2');
-  const man1 = isFinite(m1) && m1 > 0, man2 = isFinite(m2) && m2 > 0;
-  const A1 = man1 ? m1 : computeAFactor(forwardOrder());
-  const A2 = man2 ? m2 : computeAFactor(backwardOrder());
-  const el = document.getElementById('lbl-Afactor');
-  if (el) el.textContent = `A\u2081 = ${A1.toExponential(1)} ${man1 ? '(ingevuld)' : '(auto)'}  |  A\u2082 = ${A2.toExponential(1)} ${man2 ? '(ingevuld)' : '(auto)'}`;
+function maakCanvas(host, w, h){
+  const c = document.createElement('canvas'), dpr = Math.max(1, window.devicePixelRatio || 1);
+  c.width = w * dpr; c.height = h * dpr; c.style.aspectRatio = w + ' / ' + h;
+  host.appendChild(c);
+  const ctx = c.getContext('2d'); ctx.scale(dpr, dpr); ctx.W = w; ctx.H = h; ctx.canvas_ = c;
+  return ctx;
 }
 
-function A1v() {
-  const man = P('inp-A1');
-  return (isFinite(man) && man > 0) ? man : computeAFactor(forwardOrder());
-}
-function A2v() {
-  const man = P('inp-A2');
-  return (isFinite(man) && man > 0) ? man : computeAFactor(backwardOrder());
-}
-function kDirect(id) { const el = document.getElementById(id); if (!el || el.value.trim() === '') return NaN; const v = parseFloat(el.value.replace(',', '.')); return (isFinite(v) && v >= 0) ? v : NaN; }
-function k1v() {
-  const kd = kDirect('inp-k1'); if (!isNaN(kd)) return kd;
-  const T = P('inp-T'), Ea1 = P('inp-Ea1');
-  if (!T || !Ea1 || T <= 0) return NaN;
-  return A1v() * Math.exp(-Ea1 * 1000 / (R_GAS * T));
-}
-function krv() {
-  const kd = kDirect('inp-k2'); if (!isNaN(kd)) return kd;
-  const T = P('inp-T'), Ea2 = P('inp-Ea2');
-  if (!T || !Ea2 || T <= 0) return NaN;
-  return A2v() * Math.exp(-Ea2 * 1000 / (R_GAS * T));
+function renderNav(){
+  $('#nav').innerHTML = WPS.map((w, i) => {
+    const klaar = STAAT.voortgang[w.id] && STAAT.voortgang[w.id].klaar;
+    return `<a data-i="${i}" class="${i === STAAT.wp ? 'on' : ''} ${klaar ? 'klaar' : ''}"><i>${klaar ? '✓' : w.ster ? '★' : i + 1}</i><span>${w.titel}<small>${w.par}</small></span></a>`;
+  }).join('');
+  $$('#nav a').forEach(a => a.onclick = () => open(+a.dataset.i));
 }
 
-// ── Q ──
-// Internal Q (stoichiometric, used only for equilibrium stop criterion)
-function computeQInternal(concArr) {
-  let num = 1, den = 1, hn = false, hd = false;
-  speciesList.forEach((s, i) => {
-    const c = Math.max(0, concArr[i]);
-    if (s.role === 'product')  { num *= Math.pow(c, s.coeff); hn = true; }
-    if (s.role === 'reactant') { den *= Math.pow(c, s.coeff); hd = true; }
-  });
-  if (!hn || !hd || den < 1e-30) return Infinity;
-  return num / den;
-}
-// User-defined Q (plotted in graph)
-function computeQ(concArr) {
-  const expr = document.getElementById('inp-Q').value;
-  if (!expr || !expr.trim()) return NaN;
-  const concMap = {};
-  speciesList.forEach((s, i) => { concMap[s.name] = Math.max(0, concArr[i]); });
-  return evalExpr(expr, concMap, 0, 0);
+function open(i){
+  STAAT.wp = i; STAAT.tab = 'uitleg';
+  const w = WPS[i];
+  if (!PER_WP[w.id]) nieuweSerie(w);
+  $('#main').innerHTML = `<div class="wp"><section class="tekst" id="tekst"></section><section class="simkol" id="simkol"></section></div>`;
+  SIM = w.sim; SIM.init($('#simkol'));
+  renderTekst(); renderNav();
+  window.scrollTo(0, 0);
 }
 
-// ── Expression evaluator ──
-// Formules worden ÉÉN keer gecompileerd tot een echte functie (i.p.v. bij elke
-// stap opnieuw een string te bouwen en via `new Function` te parsen). Dat scheelt
-// enorm bij RK45: per stap worden vheen/vterug/dc-dt tientallen keren geëvalueerd,
-// en het steeds opnieuw compileren van een string was de bottleneck die de sim
-// bij een "koude" eerste run tot ~3× trager maakte dan bij een herhaalde run.
-const _exprCache = new Map();
-function compileExpr(expr, speciesNames) {
-  const key = speciesNames.join('\u0001') + '::' + expr;
-  if (_exprCache.has(key)) return _exprCache.get(key);
-  let body = expr;
-  speciesNames.forEach(name => {
-    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    body = body.replace(new RegExp(`\\[${esc}\\]`, 'g'), `__c[${JSON.stringify(name)}]`);
-  });
-  body = body.replace(/(\d),(\d)/g, '$1.$2');
-  body = body.replace(/\bk_heen\b/g, '__KH').replace(/\bk_terug\b/g, '__KT');
-  body = body.replace(/\bk_1\b/g, '__KT').replace(/\bk1\b/g, '__KH');
-  body = body.replace(/\bv_heen\b/g, '__vheen').replace(/\bv_terug\b/g, '__vterug');
-  body = body.replace(/\^/g, '**');
-  let fn;
-  try {
-    fn = new Function('__c', '__KH', '__KT', '__vheen', '__vterug', `"use strict"; return (${body});`);
-  } catch { fn = null; }
-  _exprCache.set(key, fn);
-  return fn;
+function nieuweSerie(w){
+  const nr = ((PER_WP[w.id] && PER_WP[w.id].nr) || 0) + 1;
+  const serie = metZaad(STAAT.klascode && STAAT.klascode + '|' + w.id + '|' + nr, () => w.maakSerie());
+  PER_WP[w.id] = { serie, nr, sid: String(nr) + (STAAT.klascode ? '@' + STAAT.klascode : '') + '#' + (Date.now() % 100000).toString(36), idx:0, st: serie.map(() => ({ stap:0, getoond:false, klaar:false, pogingen:{} })) };
+  logSerie(w, PER_WP[w.id]);
 }
-
-function evalExpr(expr, concMap, k1, kr, vheen, vterug) {
-  if (!expr || !expr.trim()) return NaN;
-  const fn = compileExpr(expr, Object.keys(concMap));
-  if (!fn) return NaN;
-  try {
-    const r = fn(concMap, k1, kr, vheen, vterug);
-    return (isFinite(r) && !isNaN(r)) ? r : NaN;
-  } catch { return NaN; }
-}
-
-// ── RK45 (Dormand-Prince) ──
-// Butcher tableau coefficients
-const DP_A = [
-  [],
-  [1/5],
-  [3/40,       9/40],
-  [44/45,      -56/15,      32/9],
-  [19372/6561, -25360/2187, 64448/6561, -212/729],
-  [9017/3168,  -355/33,     46732/5247,  49/176,  -5103/18656],
-];
-const DP_B  = [35/384, 0, 500/1113, 125/192, -2187/6784, 11/84, 0];
-const DP_E  = [71/57600, 0, -71/16695, 71/1920, -17253/339200, 22/525, -1/40]; // error (b*-b)
-
-let rkH = 1e-4; // current adaptive step size, reset on each sim start
-
-function derivatives(conc) {
-  // Returns d[X]/dt array or null on error
-  const k1 = k1v(), kr = krv();
-  const concMap = {};
-  speciesList.forEach((s, i) => { concMap[s.name] = Math.max(0, conc[i]); });
-  const vheen  = evalExpr(document.getElementById('inp-vheen').value,  concMap, k1, kr);
-  const vterug = evalExpr(document.getElementById('inp-vterug').value, concMap, k1, kr);
-  if (isNaN(vheen) || isNaN(vterug)) return null;
-  const dcdt = speciesList.map(s => evalExpr(s.de_expr, concMap, k1, kr, vheen, vterug));
-  if (dcdt.some(isNaN)) return null;
-  return dcdt;
-}
-
-function rates(conc) {
-  const k1 = k1v(), kr = krv();
-  const concMap = {};
-  speciesList.forEach((s, i) => { concMap[s.name] = Math.max(0, conc[i]); });
-  const vh = evalExpr(document.getElementById('inp-vheen').value,  concMap, k1, kr);
-  const vt = evalExpr(document.getElementById('inp-vterug').value, concMap, k1, kr);
-  return (isNaN(vh) || isNaN(vt)) ? null : { vh, vt };
-}
-function fmtNL(n) { return fmt(n).replace('.', ','); }
-
-function vecAdd(a, k, s) { return a.map((x, i) => x + k[i] * s); }
-
-function rkStep(conc, h, tol) {
-  // Stage evaluations
-  const K = [];
-  K[0] = derivatives(conc);
-  if (!K[0]) return null;
-
-  for (let s = 1; s <= 5; s++) {
-    const row = DP_A[s];
-    let c = [...conc];
-    for (let j = 0; j < row.length; j++) c = vecAdd(c, K[j], h * row[j]);
-    K[s] = derivatives(c.map(x => Math.max(0, x)));
-    if (!K[s]) return null;
+/* exit-ticket: drie opdrachten, zonder hint en zonder 'toon antwoord', één poging per stap */
+function exitP(w){
+  const key = w.id + '#E';
+  if (!PER_WP[key]){
+    const volle = metZaad(STAAT.klascode && STAAT.klascode + '|' + w.id + '|exit', () => w.maakSerie());
+    const serie = volle.filter(o => !o.ster && !o.geenExit).slice(0, 3);
+    PER_WP[key] = { serie, exit:true, sid: 'E' + (STAAT.klascode ? '@' + STAAT.klascode : '') + '#' + (Date.now() % 100000).toString(36), idx:0, st: serie.map(() => ({ stap:0, getoond:false, klaar:false, pogingen:{}, fout:{} })) };
+    logSerie(w, PER_WP[key]);
   }
+  return PER_WP[key];
+}
+const curP = w => STAAT.tab === 'exit' ? exitP(w) : PER_WP[w.id];
 
-  // 5th-order solution
-  const y5 = conc.map((x, i) => x + h * DP_B.slice(0,6).reduce((s, b, j) => s + b * K[j][i], 0));
-
-  // k7 for error estimate (FSAL)
-  K[6] = derivatives(y5.map(x => Math.max(0, x)));
-  if (!K[6]) return null;
-
-  // Error norm (mixed abs/rel scaling)
-  const atol = tol, rtol = tol;
-  let errSq = 0;
-  for (let i = 0; i < conc.length; i++) {
-    const e = h * DP_E.reduce((s, e, j) => s + e * K[j][i], 0);
-    const sc = atol + Math.max(Math.abs(conc[i]), Math.abs(y5[i])) * rtol;
-    errSq += (e / sc) ** 2;
-  }
-  const errNorm = Math.sqrt(errSq / conc.length);
-
-  // PI step-size controller
-  const factor = Math.min(5, Math.max(0.1, 0.9 * Math.pow(Math.max(errNorm, 1e-10), -0.2)));
-  const h_new = h * factor;
-
-  if (errNorm <= 1.0) {
-    return { conc: y5.map(x => Math.max(0, x)), h_new, accepted: true };
+function renderTekst(){
+  const w = WPS[STAAT.wp], p = PER_WP[w.id];
+  const pe = PER_WP[w.id + '#E'], nExit = pe ? pe.st.filter(x => x.klaar).length : 0;
+  const nGoed = p.st.filter((s, k) => s.klaar && !s.getoond && !p.serie[k].ster).length, nTot = p.serie.filter(o => !o.ster).length;
+  let h = `<div class="kicker">${w.ster ? 'Werkplaats ★ · verdieping' : 'Werkplaats ' + (STAAT.wp + 1) + ' · ' + w.par}</div><h2>${w.titel}</h2>
+    <div class="tabs"><button data-t="uitleg" class="${STAAT.tab === 'uitleg' ? 'on' : ''}">Uitleg en voorbeeld</button>
+    <button data-t="opd" class="${STAAT.tab === 'opd' ? 'on' : ''}">Opdrachten<span class="tel">${nGoed}/${nTot}</span></button>
+    <button data-t="exit" class="${STAAT.tab === 'exit' ? 'on' : ''}">Exit-ticket<span class="tel">${nExit}/3</span></button></div>`;
+  if (STAAT.tab === 'uitleg'){
+    h += w.uitleg() + renderVoorbeeld(w);
+  } else if (STAAT.tab === 'exit'){
+    h += `<div class="exitband"><b>Exit-ticket.</b> Drie opdrachten zonder hints. Je hebt per stap één poging; daarna zie je het juiste antwoord. Lever daarna je code in (knop links).</div>` + renderOpdracht(w, exitP(w));
   } else {
-    return { conc, h_new, accepted: false };
+    h += renderOpdracht(w, p);
   }
+  $('#tekst').innerHTML = h;
+  $$('#tekst .tabs button').forEach(b => b.onclick = () => { STAAT.tab = b.dataset.t; renderTekst(); if (STAAT.tab !== 'uitleg') zetOpdrachtInSim(); else SIM.opdracht && SIM.opdracht(null); });
+  if (STAAT.tab === 'uitleg') koppelVoorbeeld(w); else koppelOpdracht(w, curP(w));
 }
 
-// ── Sim loop (RK45 adaptive) ──
-const EQ_TOL = 0.01; // |v_heen − v_terug| < 1% → evenwicht
+/* ---------- uitgewerkt voorbeeld, stap voor stap ---------- */
+function renderVoorbeeld(w){
+  const vb = w.voorbeeld; if (!vb) return '';
+  const n = w._vbStap || 0;
+  let h = `<div class="vb"><div class="vbkop">Voorbeeld</div><div class="vbvraag">${vb.vraag}</div>`;
+  for (let k = 0; k < n; k++) h += `<div class="vbstap"><span class="n">${k + 1}</span><div class="b">${vb.stappen[k]}</div></div>`;
+  h += n < vb.stappen.length ? `<div class="verder"><button class="btn g klein" id="vbverder">${n ? 'Volgende stap' : 'Toon de uitwerking'} ▸</button></div>`
+                             : `<div class="verder"><button class="btn klein" id="naaropd">Naar de opdrachten ▸</button></div>`;
+  return h + '</div>';
+}
+function koppelVoorbeeld(w){
+  const b = $('#vbverder'); if (b) b.onclick = () => { w._vbStap = (w._vbStap || 0) + 1; renderTekst(); w.voorbeeld.bijStap && w.voorbeeld.bijStap(w._vbStap); };
+  const o = $('#naaropd'); if (o) o.onclick = () => { STAAT.tab = 'opd'; renderTekst(); zetOpdrachtInSim(); window.scrollTo(0, 0); };
+}
 
-function loop() {
-  const tol   = P('inp-tol') || 1e-6;
-  const H_MAX = 1e4;
-  let accepted = 0;
+/* ---------- opdrachten ---------- */
+function renderOpdracht(w, p){
+  const o = p.serie[p.idx], s = p.st[p.idx];
+  const nTot = p.serie.filter(x => !x.ster).length;
+  let h = '';
+  EXITMODUS = !!p.exit;
+  if (p.exit && p.st.every(x => x.klaar)) h += `<div class="klaarbanner"><b>Exit-ticket klaar.</b> Klik links op <b>Inleveren: maak je code</b>.</div>`;
+  else if (!p.exit && STAAT.voortgang[w.id] && STAAT.voortgang[w.id].klaar && p.st.every((x, k) => p.serie[k].ster || (x.klaar && !x.getoond)))
+    h += `<div class="klaarbanner"><b>Werkplaats afgerond.</b> Probeer ook de ★-opdrachten, of oefen met een nieuwe serie.</div>`;
+  h += `<div class="oknop">` + p.serie.map((x, k) => {
+    const st = p.st[k];
+    return `<span class="dot ${k === p.idx ? 'on' : ''} ${st.klaar && !st.getoond ? 'goed' : ''} ${x.ster ? 'ster' : ''}" data-k="${k}" title="${x.titel}">${x.ster ? '★' : k + 1}</span>`;
+  }).join('') + (p.exit ? '' : `<span class="rechts"><button class="btn g klein" id="nieuweserie">Nieuwe serie</button></span>`) + `</div>`;
+  h += `<div class="opdkop">${o.ster ? '<span class="st">★ </span>' : ''}${p.exit ? 'Exit-ticket ' : 'Opdracht '}${o.ster ? '★' : p.idx + 1}${o.ster ? '' : ' van ' + nTot} · ${o.titel}</div>`;
+  if (o.vraag) h += `<div class="opdvraag">${o.vraag}</div>`;
+  o.stappen.forEach((st, k) => {
+    const dicht = k > s.stap, goed = k < s.stap || s.klaar;
+    h += `<div class="stap ${dicht ? 'dicht' : ''} ${goed ? 'goed' : ''}" data-k="${k}">${o.stappen.length > 1 ? `<span class="n">${goed ? '✓' : k + 1}</span>` : ''}<div class="inh">
+      <div class="vr">${st.vr}</div>${goed ? `<div class="antw">${st.antwoord()}</div>` : `<div class="inv">${invoerHTML(st, k)}</div>`}
+      <div class="fb" id="fb${k}"></div></div></div>`;
+  });
+  if (s.klaar){
+    const volgende = p.idx < p.serie.length - 1;
+    h += `<div class="rij" style="margin-top:6px">${volgende ? `<button class="btn" id="volgende">Volgende opdracht ▸</button>` : ''}${o.naKlaar ? `<span class="waarneming">${o.naKlaar()}</span>` : ''}</div>`;
+  }
+  h += `<div class="typtip">${w.typtip || TYPTIP}</div>`;
+  return h;
+}
+let EXITMODUS = false;
+const TYPTIP = 'Zo typ je (voorbeelden met titaan en chromaat): <code>Ti2(CrO4)3</code> · ion <code>Ti3+</code> of <code>CrO4 2-</code> · pijl <code>-></code> · toestand <code>(s)</code> <code>(aq)</code> <code>(l)</code> · coëfficiënt ervoor: <code>3 CrO4 2-(aq)</code>.';
 
-  while (accepted < stepsPerFrame) {
-    const V    = P('inp-V') || 1;
-    const conc = speciesList.map(s => Math.max(0, s.n / V));
-    const tEnd = kDirect('inp-tend');
-    if (!isNaN(tEnd) && tEnd > 0) rkH = Math.min(rkH, Math.max(1e-9, tEnd - simT));
-    const res  = rkStep(conc, rkH, tol);
+function invoerHTML(st, k){
+  const knoppen = `<button class="btn" data-ctl="${k}">Controleer</button>` + (EXITMODUS ? '' : `<button class="btn g" data-hint="${k}">Hint</button><button class="btn g" data-toon="${k}" style="display:none">Toon antwoord</button>`);
+  if (st.type === 'tekst') return `<div class="rij"><input class="in" id="in${k}" autocomplete="off" spellcheck="false" placeholder="${st.ph || ''}">${knoppen}</div><div class="voorbeeldweergave" id="vw${k}"></div>`;
+  if (st.type === 'chips') return `<div class="chips" id="ch${k}">${st.opties.map((x, j) => `<span class="chip" data-j="${j}">${x.html}</span>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
+  if (st.type === 'keuze') return `<div class="opties" id="op${k}">${st.opties.map((x, j) => `<button class="optie" data-j="${j}">${x.html}</button>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
+  if (st.type === 'selects') return `<div class="rij">${st.selects.map((s, j) => `<label style="font-size:14px">${s.lab} <select class="sel" id="se${k}_${j}"><option value="">kies…</option>${s.opties.map(x => `<option value="${x.v}">${x.t}</option>`).join('')}</select></label>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
+  return '';
+}
 
-    if (!res) { stopSim(); showWarn('Fout in vergelijking — controleer v of DV\'s'); return; }
-
-    const h_used = rkH;
-    // Plafond: max 1% van de verstreken tijd per stap, zodat de grafiek
-    // altijd ±100 punten per decade heeft — óók bij snel bereikte evenwichten.
-    // (Floor 1e-6 s voorkomt dat de sim bij t≈0 vastloopt.)
-    const H_PLOT = Math.max(1e-6, simT * 0.01);
-    rkH = Math.min(res.h_new, H_MAX, H_PLOT);
-
-    if (!res.accepted) continue;
-
-    simT += h_used;
-    speciesList.forEach((s, i) => { s.n = res.conc[i] * V; });
-    history.push({ t: simT, conc: [...res.conc], Q: computeQ(res.conc) });
-    accepted++;
-    // Auto-stop: evenwicht = v_heen ≈ v_terug (werkt voor elke snelheidsvergelijking)
-    if (!eqDetectedAt) {
-      const rv = rates(speciesList.map(s => Math.max(0, s.n / (P('inp-V') || 1))));
-      if (rv && rv.vh > 0 && rv.vt > 0 && Math.abs(rv.vh - rv.vt) / Math.max(rv.vh, rv.vt) < EQ_TOL) {
-        eqDetectedAt = simT;
-        eqStopAt     = simT + simT / 4;
-      }
+function koppelOpdracht(w, p){
+  const o = p.serie[p.idx], s = p.st[p.idx];
+  $$('.oknop .dot').forEach(d => d.onclick = () => { p.idx = +d.dataset.k; renderTekst(); zetOpdrachtInSim(); });
+  const ns = $('#nieuweserie'); if (ns) ns.onclick = () => { nieuweSerie(w); renderTekst(); zetOpdrachtInSim(); };
+  const v = $('#volgende'); if (v) v.onclick = () => { p.idx++; renderTekst(); zetOpdrachtInSim(); };
+  o.stappen.forEach((st, k) => {
+    if (k !== s.stap || s.klaar) return;
+    const inp = $('#in' + k);
+    if (inp){
+      inp.oninput = () => { const vw = $('#vw' + k); vw.innerHTML = inp.value.trim() ? 'Zo lees ik het: <b>' + mooi(inp.value) + '</b>' : ''; };
+      inp.onkeydown = e => { if (e.key === 'Enter') controleer(w, p, k); };
+      setTimeout(() => inp.focus({ preventScroll:true }), 30);
     }
-    if (eqStopAt && simT >= eqStopAt) break;
-    if (!isNaN(tEnd) && tEnd > 0 && simT >= tEnd - 1e-9) { eqStopAt = simT; if (!eqDetectedAt) eqDetectedAt = -1; break; }
-  }
-
-  // Decimate history: when > 5000 points, halve the older 4000
-  if (history.length > 5000) {
-    const keep = history.slice(-1000);
-    const old  = history.slice(0, -1000);
-    const thinned = old.filter((_, i) => i % 2 === 0);
-    history = [...thinned, ...keep];
-  }
-
-  if (eqStopAt && simT >= eqStopAt) {
-    stopSim();
-    { const V = P('inp-V') || 1; const c = speciesList.map(s => Math.max(0, s.n / V));
-      document.getElementById('t-disp').textContent = fmtNL(simT); updateInfo(c, computeQ(c)); }
-    document.getElementById('eq-note').textContent = eqDetectedAt > 0 ? `Evenwicht (v_heen = v_terug) na ≈ ${fmtNL(eqDetectedAt)} s` : `Gestopt bij t = ${fmtNL(simT)} s`;
-    drawGraph();
+    $$(`#ch${k} .chip`).forEach(c => c.onclick = () => c.classList.toggle('aan'));
+    $$(`#op${k} .optie`).forEach(c => c.onclick = () => {
+      if (!st.meer) $$(`#op${k} .optie`).forEach(x => x !== c && x.classList.remove('aan'));
+      c.classList.toggle('aan');
+    });
+    $(`[data-ctl="${k}"]`).onclick = () => controleer(w, p, k);
+    if (p.exit) return;
+    $(`[data-hint="${k}"]`).onclick = () => { const fb = $('#fb' + k); fb.className = 'fb toon hint'; fb.innerHTML = st.hint; logEv(w, p, k, 'h', '', 0, ''); };
+    $(`[data-toon="${k}"]`).onclick = () => {
+      s.getoond = true; const fb = $('#fb' + k); fb.className = 'fb toon hint'; fb.innerHTML = 'Antwoord: ' + st.antwoord();
+      logEv(w, p, k, 'a', '', 0, '');
+      setTimeout(() => stapGoed(w, p, k), 1400);
+    };
+    if ((s.pogingen[k] || 0) >= 2) $(`[data-toon="${k}"]`).style.display = '';
+  });
+}
+function invoerTekst(st, v){
+  if (st.type === 'tekst') return v;
+  if (st.type === 'chips' || st.type === 'keuze') return v.map(j => kaal(st.opties[j].html)).join(' | ');
+  if (st.type === 'selects') return v.map((x, j) => { const o = st.selects[j].opties.find(y => String(y.v) === String(x)); return o ? kaal(o.t) : '—'; }).join(' | ');
+  return JSON.stringify(v);
+}
+function waardeVan(st, k){
+  if (st.type === 'tekst') return $('#in' + k).value;
+  if (st.type === 'chips') return $$(`#ch${k} .chip.aan`).map(c => +c.dataset.j);
+  if (st.type === 'keuze') return $$(`#op${k} .optie.aan`).map(c => +c.dataset.j);
+  if (st.type === 'selects') return st.selects.map((x, j) => $(`#se${k}_${j}`).value);
+}
+function controleer(w, p, k){
+  const o = p.serie[p.idx], s = p.st[p.idx], st = o.stappen[k];
+  const waarde = waardeVan(st, k);
+  const r = st.check(waarde);
+  const fb = $('#fb' + k);
+  logEv(w, p, k, 'c', invoerTekst(st, waarde), r.ok, r.ok ? '' : r.msg);
+  if (p.exit){
+    if (r.ok){ fb.className = 'fb toon goed'; fb.innerHTML = 'Goed.'; setTimeout(() => stapGoed(w, p, k), 650); }
+    else { s.fout[k] = 1; fb.className = 'fb toon fout'; fb.innerHTML = 'Niet goed. Het juiste antwoord: ' + st.antwoord(); $(`[data-ctl="${k}"]`).disabled = true; setTimeout(() => stapGoed(w, p, k), 2600); }
     return;
   }
-
-  const V    = P('inp-V') || 1;
-  const conc = speciesList.map(s => Math.max(0, s.n / V));
-  document.getElementById('t-disp').textContent = fmtNL(simT);
-  updateInfo(conc, computeQ(conc));
-  validateAll();
-  drawGraph();
-  animId = requestAnimationFrame(loop);
-}
-
-function showWarn(m) { document.getElementById('warn-box').textContent = m; }
-function clearWarn()  { document.getElementById('warn-box').textContent = ''; }
-
-function startSim() {
-  clearWarn();
-  if (!speciesList.length) { showWarn('Voeg stoffen toe'); return; }
-  if (isNaN(k1v()) || isNaN(krv())) { showWarn('Vul T, Ea,heen en Ea,terug in (of k direct onder Geavanceerd)'); return; }
-  eqDetectedAt = null; eqStopAt = null;
-  document.getElementById('eq-note').textContent = '';
-  rkH = 1e-6;
-  running = true;
-  document.getElementById('btn-run').disabled = true;
-  document.getElementById('btn-pause').disabled = false;
-  animId = requestAnimationFrame(loop);
-}
-
-function stopSim() {
-  running = false;
-  if (animId) { cancelAnimationFrame(animId); animId = null; }
-  document.getElementById('btn-run').disabled = false;
-  document.getElementById('btn-pause').disabled = true;
-}
-
-function resetSim() {
-  stopSim(); clearWarn();
-  simT = 0; history = []; rkH = 1e-6;
-  eqDetectedAt = null; eqStopAt = null;
-  document.getElementById('eq-note').textContent = '';
-  const V = P('inp-V') || 1;
-  speciesList.forEach(s => { s.n = s.n0; });
-  document.getElementById('t-disp').textContent = '0,00';
-  const conc = speciesList.map(s => s.n0 / V);
-  updateInfo(conc, computeQ(conc));
-  drawGraph();
-}
-
-// ── Species management ──
-function addSpecies(name='', coeff=1, role='reactant', n0=0, color=null, de='') {
-  const id = nextId++;
-  speciesList.push({ id, name, coeff, role, n0, n: n0, color: color || colorFor(speciesList.length), de_expr: de });
-  renderSpeciesTable();
-  renderDEFields();
-  renderChips();
-  renderPlotChecks();
-  updateAFactorLabel();
-}
-
-function removeSpecies(id) {
-  speciesList = speciesList.filter(s => s.id !== id);
-  renderSpeciesTable();
-  renderDEFields();
-  renderChips();
-  renderPlotChecks();
-  updateAFactorLabel();
-  drawGraph();
-}
-
-function renderSpeciesTable() {
-  const tbody = document.getElementById('species-tbody');
-  tbody.innerHTML = '';
-  speciesList.forEach(s => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td><div class="spc-dot" style="background:${tc(s.color)}"></div></td>
-      <td><input class="spc-inp spc-name"  data-id="${s.id}" data-f="name"  value="${s.name}"  placeholder="naam"></td>
-      <td><input class="spc-inp spc-coeff" data-id="${s.id}" data-f="coeff" value="${s.coeff}" type="number" min="1" max="9" step="1"></td>
-      <td><select class="spc-role" data-id="${s.id}" data-f="role">
-            <option value="reactant" ${s.role==='reactant'?'selected':''}>React.</option>
-            <option value="product"  ${s.role==='product' ?'selected':''}>Prod.</option>
-          </select></td>
-      <td><input class="spc-inp spc-n0"   data-id="${s.id}" data-f="n0"    value="${s.n0}"    type="number" min="0" step="0.1"></td>
-      <td><button class="spc-del" data-id="${s.id}">✕</button></td>
-    `;
-    tbody.appendChild(tr);
-  });
-
-  tbody.querySelectorAll('[data-id]').forEach(el => {
-    const id = +el.dataset.id;
-    const field = el.dataset.f;
-    if (!field) return;
-    const ev = (el.tagName === 'SELECT' || el.type === 'number') ? 'change' : 'input';
-    el.addEventListener(ev, function() {
-      const s = speciesList.find(x => x.id === id);
-      if (!s) return;
-      if (field === 'name')  { s.name  = this.value; renderDEFields(); renderChips(); renderPlotChecks(); }
-      if (field === 'coeff') { s.coeff = Math.max(1, parseInt(this.value) || 1); updateAFactorLabel(); }
-      if (field === 'role')  { s.role  = this.value; renderPlotChecks(); updateAFactorLabel(); }
-      if (field === 'n0')    { s.n0 = parseFloat(String(this.value).replace(',', '.')) || 0; s.n = s.n0; }
-    });
-    if (el.classList.contains('spc-del')) el.addEventListener('click', () => removeSpecies(id));
-  });
-}
-
-// ── Insert chips ──
-function insertAt(input, text) {
-  const s = input.selectionStart, e = input.selectionEnd, v = input.value;
-  input.value = v.slice(0, s) + text + v.slice(e);
-  input.selectionStart = input.selectionEnd = s + text.length;
-  input.focus();
-  input.dispatchEvent(new Event('input'));
-}
-
-function makeChips(container, inputId, extras=[]) {
-  container.innerHTML = '';
-  const input = document.getElementById(inputId);
-
-  // Species chips
-  speciesList.forEach(s => {
-    if (!s.name) return;
-    const c = document.createElement('span');
-    c.className = 'chip';
-    c.style.borderColor = tc(s.color) + '88';
-    c.style.color = tc(s.color);
-    c.textContent = `[${s.name}]`;
-    c.addEventListener('click', () => insertAt(input, `[${s.name}]`));
-    container.appendChild(c);
-  });
-
-  // Extra chips (v_heen, v_terug for DE fields)
-  extras.forEach(txt => {
-    const c = document.createElement('span');
-    c.className = 'chip v';
-    c.textContent = txt;
-    c.addEventListener('click', () => insertAt(input, txt));
-    container.appendChild(c);
-  });
-}
-
-function renderChips() {
-  makeChips(document.getElementById('chips-vheen'),  'inp-vheen', ['k_heen']);
-  makeChips(document.getElementById('chips-vterug'), 'inp-vterug', ['k_terug']);
-  makeChips(document.getElementById('chips-Q'),      'inp-Q');
-  speciesList.forEach(s => {
-    const cont = document.getElementById(`chips-de-${s.id}`);
-    if (cont) makeChips(cont, `de-${s.id}`, ['v_heen', 'v_terug']);
-  });
-}
-
-// ── DE fields ──
-function renderDEFields() {
-  const container = document.getElementById('de-fields');
-  container.innerHTML = '';
-  speciesList.forEach(s => {
-    const div = document.createElement('div');
-    div.className = 'formula-row';
-    div.innerHTML = `
-      <div class="formula-lbl">
-        <div class="f-status" id="fs-de-${s.id}"></div>
-        <span>d[<span class="hi">${s.name || '?'}</span>]/dt =</span>
-      </div>
-      <input class="formula-inp" id="de-${s.id}" value="${s.de_expr}" placeholder="bijv. -2*v_heen + 2*v_terug">
-      <div class="chips" id="chips-de-${s.id}"></div>
-    `;
-    container.appendChild(div);
-    div.querySelector(`#de-${s.id}`).addEventListener('input', function() {
-      const sp = speciesList.find(x => x.id === s.id);
-      if (sp) sp.de_expr = this.value;
-      validateAll();
-    });
-  });
-  // Rebuild chips inside new DE rows
-  speciesList.forEach(s => {
-    const cont = document.getElementById(`chips-de-${s.id}`);
-    if (cont) makeChips(cont, `de-${s.id}`, ['v_heen', 'v_terug']);
-  });
-}
-
-// ── Validation ──
-function validateAll() {
-  const V = P('inp-V') || 1;
-  const k1 = k1v() || 1, kr = krv() || 1;
-  const conc = speciesList.map(s => Math.max(0.001, s.n / V));
-  const concMap = {};
-  speciesList.forEach((s, i) => { concMap[s.name] = conc[i]; });
-
-  const vh  = evalExpr(document.getElementById('inp-vheen').value,  concMap, k1, kr);
-  const vt  = evalExpr(document.getElementById('inp-vterug').value, concMap, k1, kr);
-  const qv  = evalExpr(document.getElementById('inp-Q').value,      concMap, 0,  0);
-
-  setStatus('fs-vheen',  !isNaN(vh));
-  setStatus('fs-vterug', !isNaN(vt));
-  setStatus('fs-Q',      !isNaN(qv));
-
-  // Controle: d[X]/dt moet gelijk zijn aan (±coëfficiënt) · (v_heen − v_terug)
-  const fout = [];
-  const vhT = isNaN(vh) ? 0.7 : vh, vtT = isNaN(vt) ? 0.3 : vt;
-  speciesList.forEach(s => {
-    const val = evalExpr(s.de_expr, concMap, k1, kr, vhT, vtT);
-    if (isNaN(val)) { setStatus(`fs-de-${s.id}`, false); return; }
-    const verwacht = (s.role === 'reactant' ? -1 : 1) * s.coeff * (vhT - vtT);
-    const ok = Math.abs(val - verwacht) <= 1e-9 + 1e-6 * Math.abs(verwacht);
-    const el = document.getElementById(`fs-de-${s.id}`);
-    if (el) el.className = 'f-status ' + (ok ? 'ok' : 'warn');
-    if (!ok && s.de_expr.trim()) fout.push(s.name || '?');
-  });
-  const dc = document.getElementById('de-check');
-  if (dc) dc.textContent = fout.length ? `⚠ d[${fout.join('], d[')}]/dt klopt niet met de coëfficiënten: voor elke stof geldt d[X]/dt = ±coëfficiënt · (v_heen − v_terug), met − voor beginstoffen.` : '';
-}
-
-function setStatus(id, ok) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.className = 'f-status' + (ok ? ' ok' : ' err');
-}
-
-// ── Plot checks ──
-function renderPlotChecks() {
-  const container = document.getElementById('plot-checks');
-  container.innerHTML = '';
-
-  speciesList.forEach(s => {
-    const div = document.createElement('div');
-    div.className = 'plot-item';
-    div.innerHTML = `
-      <input type="checkbox" id="plot-${s.id}" checked>
-      <div class="plot-dash" style="background:${tc(s.color)}"></div>
-      <label for="plot-${s.id}" style="color:${tc(s.color)}">[${s.name || '?'}]</label>
-    `;
-    div.querySelector('input').addEventListener('change', drawGraph);
-    container.appendChild(div);
-  });
-
-  const qDiv = document.createElement('div');
-  qDiv.className = 'plot-item';
-  qDiv.innerHTML = `
-    <input type="checkbox" id="plot-Q" ${plotQ ? 'checked' : ''}>
-    <div class="plot-dash" style="background:${tc(Q_COLOR)}"></div>
-    <label for="plot-Q" style="color:${tc(Q_COLOR)}">Q</label>
-  `;
-  qDiv.querySelector('input').addEventListener('change', function() { plotQ = this.checked; drawGraph(); });
-  container.appendChild(qDiv);
-}
-
-// ── Info ──
-function fmt(n) {
-  if (n === undefined || isNaN(n) || !isFinite(n)) return '—';
-  if (Math.abs(n) >= 1e4 || (Math.abs(n) < 0.01 && n !== 0)) return n.toExponential(2);
-  return n.toPrecision(3);
-}
-
-function updateInfo(conc, Q) {
-  document.getElementById('info-Q').textContent = fmtNL(Q);
-  const rv = conc.length ? rates(conc) : null;
-  document.getElementById('info-vh').textContent = rv ? fmtNL(rv.vh) : '—';
-  document.getElementById('info-vt').textContent = rv ? fmtNL(rv.vt) : '—';
-  const live = document.getElementById('conc-live');
-  live.innerHTML = '';
-  speciesList.forEach((s, i) => {
-    const row = document.createElement('div');
-    row.className = 'kv';
-    row.innerHTML = `<span class="k" style="color:${tc(s.color)}">[${s.name}]</span><span class="v">${fmtNL(conc[i])}</span>`;
-    live.appendChild(row);
-  });
-}
-
-// ── Graph ──
-const canvas = document.getElementById('graph');
-const ctx = canvas.getContext('2d');
-const tooltip = document.getElementById('tooltip');
-
-new ResizeObserver(() => {
-  const r = canvas.parentElement.getBoundingClientRect();
-  canvas.width  = r.width  * devicePixelRatio;
-  canvas.height = r.height * devicePixelRatio;
-  canvas.style.width  = r.width  + 'px';
-  canvas.style.height = r.height + 'px';
-  drawGraph();
-}).observe(canvas.parentElement);
-
-canvas.addEventListener('mousemove', e => {
-  const r = canvas.getBoundingClientRect();
-  mouseX = (e.clientX - r.left) * devicePixelRatio;
-  mouseY = (e.clientY - r.top)  * devicePixelRatio;
-  drawGraph();
-  tooltip.style.left = (e.clientX - r.left + 16) + 'px';
-  tooltip.style.top  = (e.clientY - r.top  - 10) + 'px';
-});
-canvas.addEventListener('mouseleave', () => {
-  mouseX = null; tooltip.style.display = 'none'; drawGraph();
-});
-
-function fmtAxis(val) {
-  if (!isFinite(val)) return '';
-  if (Math.abs(val) >= 1e4 || (Math.abs(val) < 0.01 && val !== 0)) return val.toExponential(1).replace('.', ',');
-  return val.toFixed(Math.abs(val) < 1 ? 3 : 2).replace('.', ',');
-}
-
-function makeScale(min, max, fallMin, fallMax) {
-  let lo = isFinite(min) ? min : fallMin;
-  let hi = isFinite(max) ? max : fallMax;
-  if (lo === hi) { lo -= 0.5; hi += 0.5; }
-  const pad = (hi - lo) * 0.08;
-  // Concentraties en Q zijn nooit negatief: op lineaire schaal begint de as bij 0
-  if (!logScale) return { lo: 0, hi: (hi > 0 ? hi : 1) + pad };
-  return { lo: lo - pad, hi: hi + pad };
-}
-
-function drawGraph() {
-  const W = canvas.width, H = canvas.height;
-  const dp = devicePixelRatio;
-  const mg = { top: 16*dp, right: 56*dp, bottom: 38*dp, left: 58*dp };
-  const gW = W - mg.left - mg.right, gH = H - mg.top - mg.bottom;
-
-  ctx.fillStyle = CV().bg;
-  ctx.fillRect(0, 0, W, H);
-
-  const activeSeries = speciesList.filter(s => {
-    const el = document.getElementById(`plot-${s.id}`);
-    return el && el.checked;
-  });
-
-  const allHistories = [history, ...snapshots.map(s => s.history)].filter(h => h.length >= 2);
-
-  if (!allHistories.length) {
-    ctx.fillStyle = CV().watermark; ctx.font = `${12*dp}px Georgia`; ctx.textAlign = 'center';
-    ctx.fillText(speciesList.length ? 'Klik ▶ Start' : 'Voeg stoffen toe en stel parameters in', W/2, H/2);
-    drawAxes(ctx, mg, gW, gH, dp, {lo:0,hi:1}, {lo:0,hi:1}, 1, true);
-    return;
-  }
-
-  const tMax = Math.max(...allHistories.map(h => h[h.length-1].t)) || 1;
-
-  // Separate y-ranges for concentrations (left) and Q (right)
-  let cMin = Infinity, cMax = -Infinity, qMin = Infinity, qMax = -Infinity;
-  allHistories.forEach(hist => hist.forEach(h => {
-    activeSeries.forEach(s => {
-      const si = speciesList.indexOf(s);
-      if (si < 0 || si >= h.conc.length) return;
-      const raw = h.conc[si];
-      const v = logScale ? Math.log10(Math.max(1e-15, raw)) : raw;
-      if (isFinite(v)) { cMin = Math.min(cMin, v); cMax = Math.max(cMax, v); }
-    });
-    if (plotQ && isFinite(h.Q) && h.Q > 0 && h.Q < 1e15) {
-      const v = logScale ? Math.log10(Math.max(1e-15, h.Q)) : h.Q;
-      if (isFinite(v)) { qMin = Math.min(qMin, v); qMax = Math.max(qMax, v); }
-    }
-  }));
-
-  const scC = makeScale(cMin, cMax, 0, 1);
-  const scQ = makeScale(qMin, qMax, 0, 1);
-
-  const xS  = t => mg.left + (t / tMax) * gW;
-  const yCS = v => mg.top + gH - ((v - scC.lo) / (scC.hi - scC.lo)) * gH;
-  const yQS = v => mg.top + gH - ((v - scQ.lo) / (scQ.hi - scQ.lo)) * gH;
-
-  drawAxes(ctx, mg, gW, gH, dp, scC, scQ, tMax, false);
-
-  ctx.save();
-  ctx.beginPath(); ctx.rect(mg.left, mg.top, gW, gH); ctx.clip();
-
-  function drawLine(hist, dataFn, color, yScale, lineW) {
-    ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = (lineW || 1.8) * dp;
-    let first = true;
-    hist.forEach(h => {
-      const raw = dataFn(h);
-      if (raw === null || !isFinite(raw) || raw < 0) { first = true; return; }
-      const v = logScale ? Math.log10(Math.max(1e-15, raw)) : raw;
-      if (!isFinite(v)) { first = true; return; }
-      const x = xS(h.t), y = yScale(v);
-      first ? ctx.moveTo(x, y) : ctx.lineTo(x, y); first = false;
-    });
-    ctx.stroke();
-  }
-
-  // Snapshots (grey dashed)
-  const snapGrays = CV().snapGrays;
-  snapshots.forEach((snap, si) => {
-    const gray = snapGrays[si % snapGrays.length];
-    ctx.setLineDash([4*dp, 3*dp]);
-    speciesList.forEach((s, i) => drawLine(snap.history, h => h.conc[i], gray, yCS, 1.2));
-    if (plotQ) drawLine(snap.history, h => (isFinite(h.Q) && h.Q > 0 && h.Q < 1e15) ? h.Q : null, gray, yQS, 1.2);
-    ctx.setLineDash([]);
-    if (snap.history.length) {
-      const last = snap.history[snap.history.length - 1];
-      const lx = xS(last.t);
-      if (lx < mg.left + gW - 5*dp) {
-        ctx.fillStyle = gray; ctx.font = `${9*dp}px monospace`; ctx.textAlign = 'left';
-        ctx.fillText(snap.label, lx + 3*dp, mg.top + (si+1)*12*dp);
-      }
-    }
-  });
-
-  activeSeries.forEach(s => {
-    const si = speciesList.indexOf(s);
-    drawLine(history, h => h.conc[si], tc(s.color), yCS);
-  });
-  if (plotQ) drawLine(history, h => (isFinite(h.Q) && h.Q > 0 && h.Q < 1e15) ? h.Q : null, tc(Q_COLOR), yQS);
-  ctx.restore();
-
-  // Hover crosshair + tooltip
-  if (mouseX !== null && mouseX >= mg.left && mouseX <= mg.left + gW) {
-    const t_hov = (mouseX - mg.left) / gW * tMax;
-    let closest = history[0], minD = Infinity;
-    history.forEach(h => { const d = Math.abs(h.t - t_hov); if (d < minD) { minD = d; closest = h; } });
-
-    const hx = xS(closest.t);
-    ctx.save();
-    ctx.strokeStyle = CV().cross; ctx.lineWidth = dp;
-    ctx.setLineDash([4*dp, 4*dp]);
-    ctx.beginPath(); ctx.moveTo(hx, mg.top); ctx.lineTo(hx, mg.top + gH); ctx.stroke();
-    ctx.setLineDash([]); ctx.restore();
-
-    activeSeries.forEach(s => {
-      const si = speciesList.indexOf(s);
-      const raw = closest.conc[si]; if (raw < 0 || !isFinite(raw)) return;
-      const v = logScale ? Math.log10(Math.max(1e-15, raw)) : raw;
-      ctx.beginPath(); ctx.arc(hx, yCS(v), 4*dp, 0, Math.PI*2); ctx.fillStyle = tc(s.color); ctx.fill();
-    });
-    if (plotQ && isFinite(closest.Q) && closest.Q > 0 && closest.Q < 1e15) {
-      const v = logScale ? Math.log10(Math.max(1e-15, closest.Q)) : closest.Q;
-      ctx.beginPath(); ctx.arc(hx, yQS(v), 4*dp, 0, Math.PI*2); ctx.fillStyle = tc(Q_COLOR); ctx.fill();
-    }
-
-    let html = `<div class="tt-row"><span class="tt-key">t</span><span class="tt-val">${closest.t.toFixed(3)} s</span></div>`;
-    activeSeries.forEach(s => {
-      const si = speciesList.indexOf(s);
-      html += `<div class="tt-row"><span class="tt-key" style="color:${tc(s.color)}">[${s.name}]</span><span class="tt-val">${fmt(closest.conc[si])}</span></div>`;
-    });
-    if (plotQ) html += `<div class="tt-row"><span class="tt-key" style="color:${tc(Q_COLOR)}">Q</span><span class="tt-val">${fmt(closest.Q)}</span></div>`;
-    tooltip.innerHTML = html; tooltip.style.display = 'block';
+  if (r.ok){ fb.className = 'fb toon goed'; fb.innerHTML = r.msg || 'Goed!'; setTimeout(() => stapGoed(w, p, k), 650); }
+  else {
+    s.pogingen[k] = (s.pogingen[k] || 0) + 1;
+    fb.className = 'fb toon fout'; fb.innerHTML = r.msg;
+    if (s.pogingen[k] >= 2) $(`[data-toon="${k}"]`).style.display = '';
   }
 }
-
-function drawAxes(ctx, mg, gW, gH, dp, scC, scQ, tMax, empty) {
-  const TICKS = 5;
-  // Horizontal gridlines
-  ctx.strokeStyle = CV().grid; ctx.lineWidth = 1; ctx.setLineDash([3*dp, 5*dp]);
-  for (let i = 1; i <= TICKS; i++) {
-    const y = mg.top + gH - (i/TICKS) * gH;
-    ctx.beginPath(); ctx.moveTo(mg.left, y); ctx.lineTo(mg.left + gW, y); ctx.stroke();
-  }
-  // Vertical gridlines + x labels
-  for (let i = 0; i <= 6; i++) {
-    const x = mg.left + (i/6) * gW;
-    if (i > 0) { ctx.beginPath(); ctx.moveTo(x, mg.top); ctx.lineTo(x, mg.top + gH); ctx.stroke(); }
-    if (!empty) {
-      const val = (i/6) * tMax;
-      const s = (i === 0 ? '0' : val >= 1000 ? val.toExponential(0) : val.toFixed(val < 10 ? 1 : 0)).replace('.', ',');
-      ctx.fillStyle = CV().xTick; ctx.font = `${9*dp}px monospace`; ctx.textAlign = 'center';
-      ctx.fillText(s, x, mg.top + gH + 14*dp);
+function stapGoed(w, p, k){
+  const o = p.serie[p.idx], s = p.st[p.idx];
+  if (s.stap !== k) return;
+  s.stap = k + 1;
+  if (s.stap >= o.stappen.length) s.klaar = true;
+  SIM.stapGoed && SIM.stapGoed(o, k);
+  if (s.klaar && !p.exit){
+    const nietSter = p.serie.map((x, j) => [x, p.st[j]]).filter(([x]) => !x.ster);
+    if (nietSter.every(([, y]) => y.klaar && !y.getoond)){
+      STAAT.voortgang[w.id] = { klaar:true }; bewaar(STAAT.voortgang); renderNav();
     }
   }
-  ctx.setLineDash([]);
-
-  if (!empty) {
-    // Left axis labels (concentrations)
-    ctx.fillStyle = CV().yTick; ctx.font = `${9*dp}px monospace`; ctx.textAlign = 'right';
-    for (let i = 0; i <= TICKS; i++) {
-      const y = mg.top + gH - (i/TICKS) * gH;
-      const val = scC.lo + (i/TICKS) * (scC.hi - scC.lo);
-      ctx.fillText(fmtAxis(val), mg.left - 5*dp, y + 3*dp);
-    }
-    // Right axis labels (Q)
-    ctx.fillStyle = tc(Q_COLOR) + 'cc'; ctx.textAlign = 'left';
-    for (let i = 0; i <= TICKS; i++) {
-      const y = mg.top + gH - (i/TICKS) * gH;
-      const val = scQ.lo + (i/TICKS) * (scQ.hi - scQ.lo);
-      ctx.fillText(fmtAxis(val), mg.left + gW + 5*dp, y + 3*dp);
-    }
-  }
-
-  // Axis lines
-  ctx.strokeStyle = CV().axis; ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(mg.left, mg.top); ctx.lineTo(mg.left, mg.top + gH);          // left
-  ctx.moveTo(mg.left, mg.top + gH); ctx.lineTo(mg.left + gW, mg.top + gH); // bottom
-  ctx.moveTo(mg.left + gW, mg.top); ctx.lineTo(mg.left + gW, mg.top + gH); // right
-  ctx.stroke();
-
-  // Axis titles
-  ctx.fillStyle = CV().axisTitle; ctx.font = `${10*dp}px Georgia`; ctx.textAlign = 'center';
-  ctx.fillText('t (s)', mg.left + gW/2, mg.top + gH + 28*dp);
-
-  ctx.save();
-  ctx.translate(13*dp, mg.top + gH/2); ctx.rotate(-Math.PI/2);
-  ctx.fillStyle = CV().yTick;
-  ctx.fillText(logScale ? 'log [X] (mol/L)' : 'concentratie (mol/L)', 0, 0);
-  ctx.restore();
-
-  ctx.save();
-  ctx.translate(mg.left + gW + mg.right - 14*dp, mg.top + gH/2); ctx.rotate(Math.PI/2);
-  ctx.fillStyle = tc(Q_COLOR) + 'cc';
-  ctx.fillText(logScale ? 'log Q' : 'Q', 0, 0);
-  ctx.restore();
+  renderTekst();
+}
+function zetOpdrachtInSim(){
+  const w = WPS[STAAT.wp], p = curP(w), actief = STAAT.tab === 'opd' || STAAT.tab === 'exit';
+  SIM.opdracht && SIM.opdracht(actief ? p.serie[p.idx] : null, actief ? p.st[p.idx] : null);
 }
 
-// ── Log scale ──
-document.getElementById('chk-log').addEventListener('change', function() { logScale = this.checked; drawGraph(); });
+/* =====================================================================
+   Hulpjes: getallen, eenheden, stappen
+   ===================================================================== */
+const R_GAS = 8.314;
+const br = (t, n) => `<span class="br"><span>${t}</span><span>${n}</span></span>`;
+const EH_C = br('mol', 'L'), EH_V = br('mol', 'L·s');
+const komma = s => String(s).replace('.', ',');
+function fmt(x, sig = 3){
+  if (!isFinite(x)) return '—';
+  if (x === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(x)));
+  if (e < -3 || e > 4){ const m = x / Math.pow(10, e); return komma(m.toPrecision(sig)) + '·10<sup>' + e + '</sup>'; }
+  return komma(String(+x.toPrecision(sig)));
+}
+function fmtWet(x, sig = 2){ if (!x) return '0'; const e = Math.floor(Math.log10(Math.abs(x)) + 1e-9), m = x / Math.pow(10, e); return komma(m.toFixed(sig - 1)) + '·10<sup>' + e + '</sup>'; }
+function fmtVast(x, d){ return komma(x.toFixed(d)); }
+function fmtPlat(x, sig = 3){ return fmt(x, sig).replace(/<sup>(.*?)<\/sup>/, '^$1'); }
+function leesGetal(s){
+  let t = String(s).trim().replace(/\s+/g, '').replace(/,/g, '.').replace(/−/g, '-');
+  t = t.replace(/(?:·|\*|x|×)10\^?(-?\d+)/i, 'e$1').replace(/^10\^?(-?\d+)$/, '1e$1');
+  t = t.replace(/[a-zA-Z\/·()]+$/, m => /^e-?\d/.test(m) ? m : '');   /* eenheid erachter mag */
+  const v = Number(t);
+  return t === '' ? NaN : v;
+}
+function numStap({ vr, juist, tol = 0.05, eh = '', hint, ph = 'getal', sig = 3, extra }){
+  return { type:'tekst', vr, ph, hint,
+    check: v => {
+      const x = leesGetal(v);
+      if (isNaN(x)) return { ok:false, msg:'Vul een getal in (komma of punt mag, bijvoorbeeld 0,045 of 4,5·10^-2).' };
+      const j = typeof juist === 'function' ? juist() : juist;
+      if (Math.abs(x - j) <= Math.abs(j) * tol + 1e-12) return { ok:true, msg:'Goed!' + (extra ? ' ' + extra : '') };
+      if (Math.abs(x + j) <= Math.abs(j) * tol) return { ok:false, msg:'Let op het teken: een reactiesnelheid is positief.' };
+      const f = x / j;
+      if (Math.abs(Math.log10(Math.abs(f)) - Math.round(Math.log10(Math.abs(f)))) < 0.02 && Math.round(Math.log10(Math.abs(f))) !== 0) return { ok:false, msg:'Je zit er een factor 10 naast. Controleer de macht van 10 en de eenheden.' };
+      return { ok:false, msg:'Nog niet goed. Controleer je aflezing en je berekening.' };
+    },
+    antwoord: () => fmt(typeof juist === 'function' ? juist() : juist, sig) + (eh ? ' ' + eh : '') };
+}
+function keuzeStap(vr, opties, hint){
+  return { type:'keuze', vr, opties: schud(opties), hint,
+    check(v){ if (v.length !== 1) return { ok:false, msg:'Kies één antwoord.' }; const o = this.opties[v[0]]; return o.g ? { ok:true, msg: o.fb || 'Goed!' } : { ok:false, msg: o.fb || 'Nog niet goed.' }; },
+    antwoord(){ return this.opties.find(o => o.g).html; } };
+}
+function chipsStap(vr, opties, hint){
+  return { type:'chips', vr: vr + ' <span style="color:var(--grijs);font-size:13px">(meer antwoorden kunnen goed zijn)</span>', opties: schud(opties), hint,
+    check(v){ const goed = this.opties.map((o, j) => o.g ? j : -1).filter(j => j >= 0);
+      if (!v.length) return { ok:false, msg:'Kies minstens één antwoord.' };
+      const fout = v.filter(j => !this.opties[j].g);
+      if (fout.length) return { ok:false, msg: this.opties[fout[0]].fb || 'Er zit een antwoord bij dat niet klopt.' };
+      if (v.length < goed.length) return { ok:false, msg:'Wat je kiest klopt, maar er is nog meer goed.' };
+      return { ok:true, msg:'Goed!' }; },
+    antwoord(){ return this.opties.filter(o => o.g).map(o => o.html).join('; '); } };
+}
+function selectStap(vr, selects, juist, hint, fb){
+  return { type:'selects', vr, selects, hint,
+    check: v => { if (v.some(x => x === '')) return { ok:false, msg:'Maak bij elk vak een keuze.' };
+      return v.every((x, j) => String(x) === String(juist[j])) ? { ok:true, msg:'Goed!' } : { ok:false, msg: fb ? fb(v) : 'Nog niet goed.' }; },
+    antwoord: () => juist.map((x, j) => selects[j].lab + ': ' + selects[j].opties.find(o => String(o.v) === String(x)).t).join(' · ') };
+}
+function mooi(invoer){
+  const x = leesGetal(invoer);
+  return isNaN(x) ? String(invoer).replace(/</g, '&lt;') : fmt(x, 4);
+}
+const TYPTIP_RM = 'Getallen: een komma of punt mag. Machten van 10 typ je als <code>4,5·10^-3</code>, <code>4,5*10^-3</code> of <code>4,5e-3</code>. Eenheden hoef je niet te typen.';
 
-// ── Speed ──
-document.getElementById('sl-speed').addEventListener('input', function() {
-  stepsPerFrame = SPEED_STEPS[+this.value];
-  document.getElementById('lbl-speed').textContent = SPEED_LABELS[+this.value];
-});
+/* =====================================================================
+   Simulator: (c,t)-diagram met numerieke integratie (RK4)
+   Elke werkplaats maakt zijn eigen simulator met een configuratie.
+   ===================================================================== */
+function niceMax(x){ const e = Math.pow(10, Math.floor(Math.log10(x))), m = x / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * e; }
+function niceStap(max, n = 5){ const ruw = max / n, e = Math.pow(10, Math.floor(Math.log10(ruw))), m = ruw / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; }
 
-// ── v_heen / v_terug / Q live validation ──
-['inp-vheen','inp-vterug','inp-Q'].forEach(id => {
-  document.getElementById(id).addEventListener('input', () => { validateAll(); updateAFactorLabel(); });
-});
+function maakSim(cfg){
+  const S = { cfg, P:{}, vals:{}, vast:false, t:0, c:{}, loopt:false, rij:[], raak:null, metingen:[], ingrepen:[], verberg:{}, ctx:null, vctx:null, opd:null };
+  S.sp = () => typeof cfg.sp === 'function' ? cfg.sp(S) : cfg.sp;
+  S.afgeleide = (c) => {
+    const vh = cfg.vh(c, S.P), vt = cfg.vt ? cfg.vt(c, S.P) : 0, d = {};
+    for (const s of S.sp()) d[s.id] = (s.nu || 0) * (vh - vt);
+    return { d, vh, vt };
+  };
+  S.stap = (h) => {
+    const sp = S.sp(), c0 = S.c;
+    const add = (c, d, f) => { const r = {}; for (const s of sp) r[s.id] = Math.max(0, c[s.id] + d[s.id] * f); return r; };
+    const k1 = S.afgeleide(c0).d, k2 = S.afgeleide(add(c0, k1, h / 2)).d, k3 = S.afgeleide(add(c0, k2, h / 2)).d, k4 = S.afgeleide(add(c0, k3, h)).d;
+    const n = {}; for (const s of sp) n[s.id] = Math.max(0, c0[s.id] + h / 6 * (k1[s.id] + 2 * k2[s.id] + 2 * k3[s.id] + k4[s.id]));
+    S.c = n; S.t += h;
+  };
+  S.leesWaarden = () => { S.P = cfg.params ? cfg.params(S.vals, S) : Object.assign({}, S.vals); };
+  S.reset = () => {
+    S.c = cfg.c0(S.vals, S); S.t = 0;
+    S.leesWaarden(); S.loopt = false; S.raak = null; S.ingrepen = []; S.halfT = null;
+    S.tMax = cfg.tMax(S.P, S.vals, S);
+    S.yMax = niceMax(Math.max(...S.sp().map(s => S.c[s.id])) * 1.1 + 1e-9);
+    if (cfg.yMin) S.yMax = Math.max(S.yMax, cfg.yMin);
+    S.rij = [S.snap()];
+    S.bijwerkInfo(true);
+  };
+  S.snap = () => { const a = S.afgeleide(S.c); return { t:S.t, c:Object.assign({}, S.c), vh:a.vh, vt:a.vt }; };
 
-// ── Parameter changes ──
-['inp-T','inp-Ea1','inp-Ea2','inp-A1','inp-A2','inp-V','inp-k1','inp-k2'].forEach(id => {
-  document.getElementById(id).addEventListener('input', () => {
-    updateAFactorLabel();
-    const conc = speciesList.map(s => Math.max(0, s.n / (P('inp-V') || 1)));
-    updateInfo(conc, computeQ(conc));
-    validateAll();
+  S.init = (host) => {
+    host.innerHTML = `<div class="simkop"><b>${cfg.titel}</b><span>${cfg.sub || ''}</span></div>
+      ${cfg.vergelijking ? `<div class="vgl">${typeof cfg.vergelijking === 'function' ? cfg.vergelijking(S) : cfg.vergelijking}</div>` : ''}
+      <div class="doek" id="gdoek"></div>
+      ${cfg.vGraf ? '<div class="doek" id="vdoek"></div>' : ''}
+      <div class="ctrl"><button class="btn" id="sstart">▶ Start</button><button class="btn g" id="sreset">↺ Opnieuw</button>
+        ${cfg.raaklijn ? '<label><input type="checkbox" id="sraak"> raaklijn tekenen (klik in het diagram)</label>' : ''}</div>
+      ${cfg.ingrepen ? `<div class="ingrepen"><div class="tabelkop">Ingrijpen tijdens de reactie</div><div class="ctrl" id="singr">${cfg.ingrepen.map((g, i) => `<button class="btn g klein" data-g="${i}">${g.lab}</button>`).join('')}</div></div>` : ''}
+      <div class="schuiven" id="sschuif"></div>
+      <div class="opdnoot" id="snoot"></div>
+      ${cfg.meting ? '<div class="ctrl"><button class="btn g" id="smeet">Meet de beginsnelheid</button><button class="btn g klein" id="smwis">Tabel wissen</button></div><div id="smtab"></div>' : ''}
+      <div class="uitlees" id="suit"></div>
+      ${cfg.voet ? `<div class="legenda">${cfg.voet}</div>` : ''}`;
+    S.ctx = maakCanvas($('#gdoek'), 560, cfg.hoogte || 330);
+    if (cfg.vGraf) S.vctx = maakCanvas($('#vdoek'), 560, 170);
+    S.bouwSchuiven();
+    $('#sstart').onclick = () => { if (S.t >= S.tMax - 1e-9) S.reset(); S.loopt = !S.loopt; S.knop(); };
+    $('#sreset').onclick = () => { S.reset(); S.knop(); };
+    if (cfg.raaklijn){ $('#sraak').onchange = () => { if (!$('#sraak').checked) S.raak = null; }; S.ctx.canvas_.addEventListener('click', S.klikRaak); S.ctx.canvas_.style.cursor = 'crosshair'; }
+    if (cfg.ingrepen) $$('#singr [data-g]').forEach(b => b.onclick = () => { const g = cfg.ingrepen[+b.dataset.g]; if (S.t <= 0 && !g.altijd){ S.melding('Start eerst de reactie en wacht tot er evenwicht is.'); return; } g.doe(S); S.ingrepen.push({ t:S.t, lab:g.kort || g.lab }); S.rij.push(S.snap()); const ym = Math.max(...S.sp().map(s => S.c[s.id])) * 1.1; if (ym > S.yMax) S.yMax = niceMax(ym); S.bijwerkInfo(true); });
+    if (cfg.meting){ $('#smeet').onclick = () => { S.leesWaarden(); const c0 = cfg.c0(S.vals, S); const v = cfg.vh(c0, S.P); S.metingen.push({ c0, v }); S.tekenMetingen(); };
+      $('#smwis').onclick = () => { S.metingen = []; S.tekenMetingen(); }; S.tekenMetingen(); }
+    S.opd = null; S.pasOpdrachtToe();
+  };
+  S.melding = (t) => { const n = $('#snoot'); if (n){ n.innerHTML = t; n.classList.add('flits'); setTimeout(() => n.classList.remove('flits'), 900); } };
+  S.knop = () => { const b = $('#sstart'); if (b) b.textContent = S.loopt ? '⏸ Pauze' : (S.t > 0 && S.t < S.tMax - 1e-9 ? '▶ Verder' : '▶ Start'); };
+  S.bouwSchuiven = () => {
+    const host = $('#sschuif'); if (!host) return;
+    const lijst = (cfg.schuiven || []).filter(s => !(s.alleen && !s.alleen(S)));
+    host.innerHTML = lijst.map(s => s.type === 'vink'
+      ? `<label class="schuif vink"><input type="checkbox" id="sc_${s.id}" ${S.vals[s.id] ? 'checked' : ''}><span>${s.lab}</span></label>`
+      : s.type === 'kies'
+      ? `<label class="schuif"><span class="sl">${s.lab}</span><select class="sel" id="sc_${s.id}">${s.opties.map(o => `<option value="${o.v}" ${String(S.vals[s.id]) === String(o.v) ? 'selected' : ''}>${o.t}</option>`).join('')}</select></label>`
+      : `<label class="schuif"><span class="sl">${s.lab}</span><input type="range" id="sc_${s.id}" min="${s.min}" max="${s.max}" step="${s.step}" value="${S.vals[s.id]}"><span class="sw" id="sw_${s.id}"></span></label>`).join('');
+    for (const s of lijst){
+      const el = $('#sc_' + s.id);
+      const toon = () => { const w = $('#sw_' + s.id); if (w) w.innerHTML = (s.fmt ? s.fmt(S.vals[s.id]) : fmtVast(S.vals[s.id], s.dec ?? 2)) + (s.eh ? ' ' + s.eh : ''); };
+      el.disabled = S.vast && !s.vrij;
+      el.oninput = el.onchange = () => { S.vals[s.id] = s.type === 'vink' ? el.checked : s.type === 'kies' ? el.value : +el.value; toon(); S.reset(); S.knop(); if (cfg.naSchuif) cfg.naSchuif(S); };
+      toon();
+    }
+  };
+  S.zetStandaard = () => { for (const s of (cfg.schuiven || [])) S.vals[s.id] = s.val; };
+  S.zetStandaard();
+  S.pasOpdrachtToe = () => {
+    const o = S.opd;
+    S.zetStandaard(); S.vast = false; S.verberg = {}; S.metingen = [];
+    if (o && o.sim){ Object.assign(S.vals, o.sim.waarden || {}); S.vast = !!o.sim.vast; S.verberg = o.sim.verberg || {}; }
+    if (cfg.vergelijking && $('.simkol .vgl')) $('.simkol .vgl').innerHTML = typeof cfg.vergelijking === 'function' ? cfg.vergelijking(S) : cfg.vergelijking;
+    S.bouwSchuiven(); S.reset(); S.knop();
+    const n = $('#snoot'); if (n) n.innerHTML = S.vast ? 'De instellingen horen bij deze opdracht en liggen vast.' : '';
+    if (cfg.meting) S.tekenMetingen();
+    if (o && o.sim && o.sim.auto){ S.loopt = true; S.knop(); }
+  };
+  S.opdracht = (o) => { S.opd = o; S.pasOpdrachtToe(); };
+  S.update = (dt) => {
+    if (!S.loopt) return;
+    const doel = Math.min(S.tMax, S.t + dt * S.tMax / (cfg.duur || 7));
+    const h = S.tMax / 1500;
+    while (S.t < doel - 1e-12){ S.stap(Math.min(h, doel - S.t)); if (cfg.naStap) cfg.naStap(S); }
+    S.rij.push(S.snap());
+    if (S.t >= S.tMax - 1e-9){ S.loopt = false; S.knop(); S.bijwerkInfo(true); }
+    else S.bijwerkInfo();
+  };
+  let infoT = 0;
+  S.bijwerkInfo = (nu) => {
+    const tt = performance.now(); if (!nu && tt - infoT < 120) return; infoT = tt;
+    const u = $('#suit'); if (!u) return;
+    const a = S.afgeleide(S.c);
+    let h = `<table class="uit"><tr><th>t</th><td>${fmtVast(S.t, S.tMax < 2 ? 3 : S.tMax < 20 ? 2 : 1)} s</td></tr>`;
+    for (const s of S.sp()) h += `<tr><th><i class="kl" style="background:${s.kleur}"></i>${s.lab}</th><td>${fmtVast(S.c[s.id], 3)} ${EH_C}</td></tr>`;
+    if (cfg.vGraf && !S.verberg.v) h += `<tr><th>v<sub>heen</sub></th><td>${fmt(a.vh, 3)} ${EH_V}</td></tr><tr><th>v<sub>terug</sub></th><td>${fmt(a.vt, 3)} ${EH_V}</td></tr>`;
+    if (cfg.extraInfo) h += cfg.extraInfo(S, a);
+    u.innerHTML = h + '</table>';
+  };
+  S.klikRaak = (e) => {
+    if (!$('#sraak') || !$('#sraak').checked) return;
+    const r = S.ctx.canvas_.getBoundingClientRect(), x = (e.clientX - r.left) * 560 / r.width;
+    const t = (x - G.l) / (560 - G.l - G.r) * S.tMax;
+    if (t <= 0 || t > S.t){ S.melding('Klik op een plek waar de grafiek al getekend is.'); return; }
+    let best = S.rij[0]; for (const p of S.rij) if (Math.abs(p.t - t) < Math.abs(best.t - t)) best = p;
+    const id = cfg.raaklijn, sp = S.sp().find(s => s.id === id), d = S.afgeleide(best.c);
+    S.raak = { t0: best.t, c0: best.c[id], hel: (sp.nu || 0) * (d.vh - d.vt) };
+  };
+  S.tekenMetingen = () => {
+    const host = $('#smtab'); if (!host) return;
+    if (!S.metingen.length){ host.innerHTML = '<div class="legenda">Nog geen metingen. Kies de beginconcentraties en klik op <b>Meet de beginsnelheid</b>.</div>'; return; }
+    const sp = cfg.meting;
+    host.innerHTML = `<table class="meet"><tr><th>meting</th>${sp.map(id => `<th>${S.sp().find(s => s.id === id).lab}<sub>0</sub> (${EH_C})</th>`).join('')}<th>v<sub>0</sub> (${EH_V})</th></tr>` +
+      S.metingen.map((m, i) => `<tr><td>${i + 1}</td>${sp.map(id => `<td>${fmtVast(m.c0[id], 2)}</td>`).join('')}<td>${fmtWet(m.v, 3)}</td></tr>`).join('') + '</table>';
+  };
+  S.draw = () => { if (S.ctx) tekenGrafiek(S); if (S.vctx) tekenVGrafiek(S); };
+  return S;
+}
+
+const G = { l:52, r:14, t:34, b:40 };
+function asLabelC(c, x, y){ /* c (mol/L) met breukstreep, gedraaid */
+  /* rechtop, boven de y-as: c (mol/L) met een breukstreep */
+  c.save(); c.fillStyle = '#5a564e'; c.textAlign = 'center';
+  c.font = 'italic 13px Georgia, serif'; c.fillText('c', x, y);
+  c.font = '15px Georgia, serif'; c.fillText('(', x + 10, y + 1); c.fillText(')', x + 42, y + 1);
+  c.font = '10.5px "Segoe UI", sans-serif'; c.fillText('mol', x + 26, y - 6); c.fillText('L', x + 26, y + 8);
+  c.strokeStyle = '#5a564e'; c.lineWidth = 1; c.beginPath(); c.moveTo(x + 16, y - 2); c.lineTo(x + 36, y - 2); c.stroke();
+  c.restore();
+}
+function tekenAssen(c, W, H, xMax, yMax, xLab){
+  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+  const pw = W - G.l - G.r, ph = H - G.t - G.b;
+  c.strokeStyle = '#ece6d8'; c.lineWidth = 1; c.font = '11px "Segoe UI", sans-serif'; c.fillStyle = '#7a756b';
+  const sx = niceStap(xMax), sy = niceStap(yMax, 4);
+  for (let x = 0; x <= xMax + 1e-9; x += sx){ const px = G.l + x / xMax * pw; c.beginPath(); c.moveTo(px, G.t); c.lineTo(px, G.t + ph); c.stroke(); c.textAlign = 'center'; c.fillText(komma(+x.toPrecision(4)), px, G.t + ph + 15); }
+  for (let y = 0; y <= yMax + 1e-9; y += sy){ const py = G.t + ph - y / yMax * ph; c.beginPath(); c.moveTo(G.l, py); c.lineTo(G.l + pw, py); c.stroke(); c.textAlign = 'right'; c.fillText(komma(+y.toPrecision(4)), G.l - 6, py + 4); }
+  c.strokeStyle = '#5a564e'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(G.l, G.t); c.lineTo(G.l, G.t + ph); c.lineTo(G.l + pw, G.t + ph); c.stroke();
+  c.fillStyle = '#5a564e'; c.textAlign = 'center'; c.font = 'italic 13px Georgia, serif'; c.fillText(xLab || 't (s)', G.l + pw / 2, H - 8);
+  return { pw, ph, X: x => G.l + x / xMax * pw, Y: y => G.t + ph - y / yMax * ph };
+}
+function tekenGrafiek(S){
+  const c = S.ctx, W = c.W, H = c.H;
+  const A = tekenAssen(c, W, H, S.tMax, S.yMax);
+  asLabelC(c, 14, 20);
+  /* ingrepen: verticale stippellijn */
+  for (const g of S.ingrepen){ const x = A.X(g.t); c.save(); c.setLineDash([4, 4]); c.strokeStyle = '#b9ad93'; c.beginPath(); c.moveTo(x, G.t); c.lineTo(x, G.t + A.ph); c.stroke(); c.restore();
+    c.fillStyle = '#a0701f'; c.font = '10.5px "Segoe UI", sans-serif'; c.textAlign = 'left'; c.fillText(g.lab, x + 3, G.t + 11); }
+  /* lijnen; bij een ingreep springt de concentratie (verticaal stuk) */
+  for (const s of S.sp()){
+    c.strokeStyle = s.kleur; c.lineWidth = 2.6; c.lineJoin = 'round'; c.beginPath();
+    S.rij.forEach((p, i) => { const x = A.X(p.t), y = A.Y(p.c[s.id]); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+    c.stroke();
+    const p = S.rij[S.rij.length - 1]; c.fillStyle = s.kleur; c.beginPath(); c.arc(A.X(p.t), A.Y(p.c[s.id]), 3.5, 0, Math.PI * 2); c.fill();
+  }
+  /* legenda */
+  let lx = G.l + 70; c.font = '12px "Segoe UI", sans-serif'; c.textAlign = 'left';
+  for (const s of S.sp()){ c.fillStyle = s.kleur; c.fillRect(lx, 15, 14, 3); c.fillStyle = '#3e3b35'; const t = s.kaal || s.lab.replace(/<[^>]+>/g, ''); c.fillText(t, lx + 18, 20); lx += c.measureText(t).width + 34; }
+  /* halveringsmarkering */
+  if (S.halfT){ const x = A.X(S.halfT.t), y = A.Y(S.halfT.c); c.save(); c.setLineDash([3, 3]); c.strokeStyle = '#a0701f'; c.beginPath(); c.moveTo(G.l, y); c.lineTo(x, y); c.lineTo(x, G.t + A.ph); c.stroke(); c.restore();
+    c.fillStyle = '#a0701f'; c.font = '11.5px "Segoe UI", sans-serif'; c.textAlign = 'left'; c.fillText('gehalveerd', x + 4, y - 6); }
+  /* raaklijn */
+  if (S.raak){
+    const { t0, c0, hel } = S.raak;
+    const lijn = t => c0 + hel * (t - t0);
+    let ta = 0, tb = S.tMax;
+    if (hel < 0) tb = Math.min(tb, t0 - c0 / hel);  /* tot de t-as */
+    c.save(); c.strokeStyle = '#24323f'; c.lineWidth = 1.6; c.beginPath();
+    c.moveTo(A.X(ta), A.Y(Math.min(S.yMax, lijn(ta))));
+    if (lijn(ta) > S.yMax){ const tY = t0 + (S.yMax - c0) / hel; c.moveTo(A.X(tY), A.Y(S.yMax)); ta = tY; }
+    c.lineTo(A.X(tb), A.Y(Math.max(0, lijn(tb)))); c.stroke(); c.restore();
+    /* twee afleesbare punten op de raaklijn */
+    /* twee punten op de raaklijn, op hele rasterwaarden van t, binnen het diagram */
+    const st = niceStap(S.tMax, 10);
+    let p1 = Math.floor((t0 - st) / st) * st; while (p1 < ta - 1e-9) p1 += st;
+    let p2 = Math.ceil((t0 + st) / st) * st; while (p2 > tb + 1e-9 || lijn(p2) > S.yMax) p2 -= st;
+    if (p2 <= p1 + 1e-9){ p1 = Math.max(ta, t0 - st); p2 = Math.min(tb, t0 + st); }
+    S.raak.punten = [p1, p2].map(t => ({ t, c: lijn(t) }));
+    for (const q of S.raak.punten){ const x = A.X(q.t), y = A.Y(q.c); c.fillStyle = '#24323f'; c.beginPath(); c.arc(x, y, 4, 0, Math.PI * 2); c.fill();
+      c.font = '11.5px "Segoe UI", sans-serif'; c.textAlign = 'left'; c.fillStyle = '#24323f'; c.fillText('(' + komma(+q.t.toFixed(2)) + ' s; ' + komma(q.c.toFixed(3)) + ')', x + 6, y - 6); }
+    c.fillStyle = '#c1652f'; c.beginPath(); c.arc(A.X(t0), A.Y(c0), 4.5, 0, Math.PI * 2); c.fill();
+  }
+}
+function tekenVGrafiek(S){
+  const c = S.vctx, W = c.W, H = c.H;
+  const vmax = niceMax(Math.max(1e-9, ...S.rij.map(p => Math.max(p.vh, p.vt))) * 1.1);
+  const A = tekenAssen(c, W, H, S.tMax, vmax);
+  c.save(); c.fillStyle = '#5a564e'; c.textAlign = 'center'; c.font = 'italic 13px Georgia, serif'; c.fillText('v', 14, 22); c.restore();
+  if (S.verberg.v){ c.fillStyle = '#7a756b'; c.font = '13px "Segoe UI", sans-serif'; c.textAlign = 'center'; c.fillText('reactiesnelheden verborgen in deze opdracht', W / 2, H / 2); return; }
+  [['vh', '#24323f', 'v heen'], ['vt', '#c1652f', 'v terug']].forEach(([k, kl, lab], j) => {
+    c.strokeStyle = kl; c.lineWidth = 2.2; c.setLineDash(j ? [6, 4] : []); c.beginPath();
+    S.rij.forEach((p, i) => { const x = A.X(p.t), y = A.Y(p[k]); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); c.setLineDash([]);
+    c.fillStyle = kl; c.font = '12px "Segoe UI", sans-serif'; c.textAlign = 'left'; c.fillText(lab, G.l + 70 + j * 80, 20);
   });
+}
+const KL = { A:'#c1652f', B:'#2f7a68', C:'#3b5f9a', H2:'#5a7fb5', I2:'#7b4fa0', HI:'#c1652f', N2O4:'#8a8478', NO2:'#a5431f' };
+
+/* =====================================================================
+   Werkplaats 1 — Een aflopende reactie
+   ===================================================================== */
+const SIM_1 = maakSim({
+  titel:'Een aflopende reactie', sub:'A → B', vergelijking:'A → B &nbsp;&nbsp; v = k·[A]',
+  sp:[{ id:'A', lab:'[A]', kaal:'[A]', kleur:KL.A, nu:-1 }, { id:'B', lab:'[B]', kaal:'[B]', kleur:KL.B, nu:1 }],
+  schuiven:[{ id:'A0', lab:'[A] bij t = 0', min:0.2, max:2, step:0.1, val:1, dec:2, eh:EH_C },
+            { id:'k', lab:'k', min:0.05, max:0.5, step:0.01, val:0.2, dec:2, eh:'s<sup>−1</sup>' }],
+  c0: v => ({ A:v.A0, B:0 }), vh: (c, P) => P.k * c.A,
+  tMax: P => Math.ceil(3.5 / P.k / 5) * 5, raaklijn:'A',
+  extraInfo: (S, a) => S.verberg.v ? '' : `<tr><th>v</th><td>${fmt(a.vh, 3)} ${EH_V}</td></tr>`,
+  voet:'Klik bij <b>raaklijn tekenen</b> op een plek in het diagram: de raaklijn aan de lijn van [A] verschijnt, met twee punten die je kunt aflezen.'
+});
+WPS.push({
+  id:'aflopend', titel:'Een aflopende reactie', par:'reactiesnelheid', sim: SIM_1,
+  uitleg: () => `
+    <p>Bij een reactie A → B neemt de concentratie van A af en die van B toe. De <b>reactiesnelheid</b> is de afname van [A] per seconde. In een (c,t)-diagram is dat de <b>steilheid van de raaklijn</b> aan de lijn van [A], op het tijdstip dat je wilt weten:</p>
+    <div class="kader formule">v = − ${br('Δ[A]', 'Δt')} &nbsp;(steilheid van de raaklijn, met een min-teken: [A] neemt af, v is positief)</div>
+    <p>Aan het begin is de raaklijn steil; later wordt hij vlakker. De reactie gaat dus steeds langzamer. Dat komt doordat er steeds minder deeltjes A zijn: er zijn per seconde minder botsingen die tot een reactie leiden.</p>
+    <h3>De snelheidsvergelijking</h3>
+    <p>Hoe de reactiesnelheid afhangt van de concentratie, leg je vast in een <b>snelheidsvergelijking</b>. Voor deze reactie geldt:</p>
+    <div class="kader formule">v = k · [A]</div>
+    <p>Hierin is <b>k</b> de <b>snelheidsconstante</b>. Bij een vaste temperatuur heeft k een vaste waarde. Hoe groter k, hoe sneller de reactie. Een model met een snelheidsvergelijking kan de computer stap voor stap doorrekenen: dat zie je rechts.</p>`,
+  voorbeeld: {
+    vraag:'[A] is aan het begin 1,0 mol/L en k = 0,20 s<sup>−1</sup>. Bepaal de reactiesnelheid op t = 5 s met een raaklijn.',
+    stappen:[
+      'Start de simulatie en laat de reactie lopen tot voorbij t = 5 s.',
+      'Zet <b>raaklijn tekenen</b> aan en klik op de lijn van [A] bij t = 5 s. Op de raaklijn staan twee punten die je kunt aflezen.',
+      `Bereken de steilheid: ${br('Δ[A]', 'Δt')} = ${br('c<sub>2</sub> − c<sub>1</sub>', 't<sub>2</sub> − t<sub>1</sub>')}. Die is negatief, want [A] neemt af.`,
+      `De reactiesnelheid is de steilheid zonder min-teken. Controle met de snelheidsvergelijking: [A] is op t = 5 s gelijk aan 0,37 mol/L, dus v = 0,20 · 0,37 = 0,074 ${EH_V}.`
+    ],
+    bijStap(n){ if (n === 1){ SIM_1.opdracht({ sim:{ waarden:{ A0:1, k:0.2 }, auto:true } }); } if (n === 2){ const p = SIM_1.rij.reduce((a, b) => Math.abs(b.t - 5) < Math.abs(a.t - 5) ? b : a); const d = SIM_1.afgeleide(p.c); SIM_1.raak = { t0:p.t, c0:p.c.A, hel:-(d.vh) }; } }
+  },
+  typtip: TYPTIP_RM,
+  maakSerie(){
+    const A0 = kies([0.8, 1.0, 1.2, 1.5]), k = kies([0.10, 0.15, 0.20, 0.25]), tMax = Math.ceil(3.5 / k / 5) * 5;
+    const t1 = Math.round(kies([0.15, 0.2, 0.25]) * tMax), cA = A0 * Math.exp(-k * t1), v1 = k * cA;
+    const A0b = kies([0.6, 0.8]), kb = kies([0.12, 0.3]);
+    return [
+      { titel:'Reactiesnelheid aflezen', sim:{ waarden:{ A0, k }, vast:true, verberg:{ v:true } },
+        vraag:`[A] is aan het begin ${komma(A0)} mol/L en k = ${komma(k)} s<sup>−1</sup>. Laat de reactie lopen en bepaal de reactiesnelheid op t = ${t1} s met een raaklijn.`,
+        stappen:[ numStap({ vr:`Reactiesnelheid op t = ${t1} s (in ${EH_V}):`, juist:v1, tol:0.08, eh:EH_V, hint:'Teken de raaklijn bij t = ' + t1 + ' s. Bereken Δ[A]/Δt met de twee punten op de raaklijn en laat het min-teken weg.' }) ] },
+      { titel:'Waarom langzamer?', sim:{ waarden:{ A0, k } },
+        vraag:'Laat de reactie lopen en vergelijk de raaklijn aan het begin met de raaklijn later.',
+        stappen:[ keuzeStap('Waardoor wordt de reactie in de loop van de tijd langzamer?', [
+          { html:'Er zijn steeds minder deeltjes A, dus per seconde vinden er minder botsingen plaats die tot een reactie leiden.', g:true },
+          { html:'De snelheidsconstante k wordt in de loop van de reactie kleiner.', fb:'k is een constante: bij een vaste temperatuur verandert k niet.' },
+          { html:'Deeltjes B houden de reactie tegen.', fb:'In dit model doet B niet mee aan de reactie: B staat niet in de snelheidsvergelijking.' },
+          { html:'De deeltjes A bewegen steeds langzamer.', fb:'De temperatuur blijft gelijk, dus de deeltjes bewegen niet langzamer.' }], 'Kijk naar de snelheidsvergelijking: welke grootheid verandert er tijdens de reactie?') ] },
+      { titel:'Rekenen met v = k·[A]', sim:{ waarden:{ A0:A0b, k:kb } },
+        vraag:`Bij een reactie A → B geldt v = k·[A] met k = ${komma(kb)} s<sup>−1</sup>. Op een bepaald moment is [A] = ${komma((A0b / 2).toFixed(2))} mol/L.`,
+        stappen:[ numStap({ vr:`Bereken de reactiesnelheid op dat moment (in ${EH_V}).`, juist:kb * A0b / 2, tol:0.02, eh:EH_V, hint:'Vul [A] en k in de snelheidsvergelijking in.' }) ] },
+      { titel:'Twee keer zoveel A', sim:{ waarden:{ A0:1.0, k:0.2 } },
+        vraag:'Voorspel eerst, controleer daarna met de simulatie: zet [A] bij t = 0 op 1,0 en daarna op 2,0 mol/L, en vergelijk de reactiesnelheid bij t = 0 (de uitlezing onder het diagram).',
+        stappen:[ keuzeStap('Wat gebeurt er met de beginsnelheid als je [A] bij t = 0 twee keer zo groot maakt?', [
+          { html:'De beginsnelheid wordt twee keer zo groot.', g:true, fb:'Goed: v = k·[A], dus v is evenredig met [A].' },
+          { html:'De beginsnelheid blijft gelijk.', fb:'Kijk naar v = k·[A]: als [A] twee keer zo groot is …' },
+          { html:'De beginsnelheid wordt vier keer zo groot.', fb:'Dat zou gelden als v = k·[A]². Hier staat [A] tot de macht 1.' },
+          { html:'De beginsnelheid wordt twee keer zo klein.', fb:'Meer deeltjes A geeft juist meer botsingen per seconde.' }], 'Gebruik v = k·[A].') ] },
+      { titel:'Halveringstijd', ster:true, sim:{ waarden:{ A0:1.6, k:0.2 } },
+        vraag:'Laat de reactie lopen met [A] = 1,6 mol/L bij t = 0. Lees af wanneer [A] gelijk is aan 0,80 mol/L, aan 0,40 mol/L en aan 0,20 mol/L.',
+        stappen:[ keuzeStap('Wat valt op aan de tijd die nodig is om [A] te halveren?', [
+          { html:'Die tijd is steeds even lang, onafhankelijk van hoeveel A er nog is.', g:true, fb:'Goed. Bij een snelheidsvergelijking v = k·[A] is de halveringstijd constant, net als bij radioactief verval.' },
+          { html:'Die tijd wordt steeds korter.', fb:'Lees nog eens af: van 1,6 naar 0,8, van 0,8 naar 0,4 en van 0,4 naar 0,2 mol/L.' },
+          { html:'Die tijd wordt steeds langer, omdat de reactie langzamer gaat.', fb:'De reactie gaat langzamer, maar er hoeft ook steeds minder A te reageren om te halveren.' }], 'Lees de drie tijdstippen af en bereken steeds het verschil.') ] }
+    ];
+  }
 });
 
-// ── Controls ──
-document.getElementById('btn-run').addEventListener('click', startSim);
-document.getElementById('btn-pause').addEventListener('click', stopSim);
-document.getElementById('btn-reset').addEventListener('click', resetSim);
-document.getElementById('btn-theme').addEventListener('click', function() {
-  lightTheme = !lightTheme;
-  document.body.classList.toggle('light', lightTheme);
-  this.textContent = lightTheme ? '\u{1F319} Donker thema' : '\u{1F5A8} Licht thema';
-  // huidige plot-vinkjes bewaren, want renderPlotChecks zet alles standaard aan
-  const plotState = {};
-  speciesList.forEach(s => { const el = document.getElementById(`plot-${s.id}`); if (el) plotState[s.id] = el.checked; });
-  renderSpeciesTable(); renderChips(); renderPlotChecks();
-  speciesList.forEach(s => { const el = document.getElementById(`plot-${s.id}`); if (el && s.id in plotState) el.checked = plotState[s.id]; });
-  const V = P('inp-V') || 1;
-  const conc = speciesList.map(s => Math.max(0, s.n / V));
-  updateInfo(conc, computeQ(conc));
-  drawGraph();
+/* =====================================================================
+   Werkplaats 2 — Orde en snelheidsvergelijking
+   ===================================================================== */
+const SIM_2 = maakSim({
+  titel:'Beginsnelheden meten', sub:'A + B → C',
+  vergelijking: S => S.verberg.orde ? 'A + B → C &nbsp;&nbsp; v = k·[A]<sup>?</sup>·[B]<sup>?</sup>' : `A + B → C &nbsp;&nbsp; v = k·[A]<sup>${S.vals.m}</sup>·[B]<sup>${S.vals.n}</sup>`,
+  sp:[{ id:'A', lab:'[A]', kleur:KL.A, nu:-1 }, { id:'B', lab:'[B]', kleur:KL.B, nu:-1 }, { id:'C', lab:'[C]', kleur:KL.C, nu:1 }],
+  schuiven:[{ id:'A0', lab:'[A] bij t = 0', min:0.1, max:1.6, step:0.1, val:0.4, dec:2, eh:EH_C, vrij:true },
+            { id:'B0', lab:'[B] bij t = 0', min:0.1, max:1.6, step:0.1, val:0.4, dec:2, eh:EH_C, vrij:true },
+            { id:'m', lab:'orde in A', type:'kies', opties:[0, 1, 2].map(v => ({ v, t:String(v) })), val:1, alleen: S => !S.verberg.orde },
+            { id:'n', lab:'orde in B', type:'kies', opties:[0, 1, 2].map(v => ({ v, t:String(v) })), val:1, alleen: S => !S.verberg.orde }],
+  params: v => ({ k: v.k || 0.5, m:+v.m, n:+v.n }),
+  c0: v => ({ A:v.A0, B:v.B0, C:0 }), vh: (c, P) => P.k * Math.pow(c.A, P.m) * Math.pow(c.B, P.n),
+  tMax: () => 10, meting:['A', 'B'], naSchuif: S => { const g = $('.simkol .vgl'); if (g) g.innerHTML = S.cfg.vergelijking(S); },
+  voet:'De beginsnelheid v<sub>0</sub> is de reactiesnelheid op t = 0. Bij een echt experiment bepaal je die met een raaklijn bij t = 0; hier meet de simulatie hem voor je.'
 });
-document.getElementById('btn-add-spc').addEventListener('click', () => addSpecies());
+function beginTabel(rijen){
+  return `<table class="meet"><tr><th>proef</th><th>[A]<sub>0</sub> (${EH_C})</th><th>[B]<sub>0</sub> (${EH_C})</th><th>v<sub>0</sub> (${EH_V})</th></tr>` + rijen.map((r, i) => `<tr><td>${i + 1}</td><td>${fmtVast(r[0], 2)}</td><td>${fmtVast(r[1], 2)}</td><td>${fmtWet(r[2], 2)}</td></tr>`).join('') + '</table>';
+}
+const ORDE_SEL = lab => ({ lab, opties:[0, 1, 2].map(v => ({ v, t:String(v) })) });
+WPS.push({
+  id:'orde', titel:'Orde en snelheidsvergelijking', par:'reactiesnelheid', sim: SIM_2,
+  uitleg: () => `
+    <p>Bij een reactie A + B → C hangt de reactiesnelheid af van [A] en [B]. In het algemeen schrijf je de snelheidsvergelijking als:</p>
+    <div class="kader formule">v = k · [A]<sup>m</sup> · [B]<sup>n</sup></div>
+    <p>De exponent m is de <b>orde</b> van de reactie in A, n de orde in B. Die orden volgen uit metingen, <b>niet</b> uit de coëfficiënten in de reactievergelijking.</p>
+    <table class="meet klein"><tr><th>orde in A</th><th>[A] twee keer zo groot</th></tr><tr><td>0</td><td>v blijft gelijk</td></tr><tr><td>1</td><td>v twee keer zo groot</td></tr><tr><td>2</td><td>v vier keer zo groot (2² = 4)</td></tr></table>
+    <h3>Orde bepalen met beginsnelheden</h3>
+    <p>Je doet een reeks proeven waarin je steeds <b>één</b> beginconcentratie verandert en de andere gelijk houdt. Dan zie je hoeveel keer zo groot de beginsnelheid wordt. Met de orden bekend, bereken je k door één proef in te vullen in de snelheidsvergelijking.</p>`,
+  voorbeeld: {
+    vraag:'Bepaal de orde in A en in B en bereken k uit deze proeven:<br>' + beginTabel([[0.20, 0.20, 0.016], [0.40, 0.20, 0.064], [0.40, 0.40, 0.064]]),
+    stappen:[
+      'Proef 1 en 2: [B] gelijk, [A] twee keer zo groot. v<sub>0</sub> wordt (6,4·10<sup>−2</sup>) / (1,6·10<sup>−2</sup>) = 4 keer zo groot. 2<sup>m</sup> = 4, dus m = 2.',
+      'Proef 2 en 3: [A] gelijk, [B] twee keer zo groot. v<sub>0</sub> blijft gelijk: 2<sup>n</sup> = 1, dus n = 0.',
+      'De snelheidsvergelijking is v = k·[A]<sup>2</sup>. [B] staat er niet in.',
+      `Invullen van proef 1: 1,6·10<sup>−2</sup> = k · 0,20<sup>2</sup>, dus k = ${br('1,6·10<sup>−2</sup>', '0,040')} = 0,40 ${br('L', 'mol·s')}.`
+    ]
+  },
+  typtip: TYPTIP_RM,
+  maakSerie(){
+    const fact = [1, 2, 4];
+    const m = kies([1, 2]), n = kies([0, 1]), k = kies([0.25, 0.4, 0.5, 0.8]);
+    const a = kies([0.10, 0.20]), b = kies([0.10, 0.20, 0.30]);
+    const v = (x, y) => k * Math.pow(x, m) * Math.pow(y, n);
+    const rijen = [[a, b, v(a, b)], [2 * a, b, v(2 * a, b)], [2 * a, 2 * b, v(2 * a, 2 * b)]];
+    const mo = kies([0, 1, 2]);
+    const ehk = m + n === 1 ? 's<sup>−1</sup>' : m + n === 2 ? br('L', 'mol·s') : br('L<sup>2</sup>', 'mol<sup>2</sup>·s');
+    const m2 = kies([0, 1, 2]), n2 = kies([0, 1, 2]);
+    return [
+      { titel:'Voorspellen', sim:{ waarden:{ m:mo, n:1 } },
+        vraag:`Een reactie heeft orde ${mo} in A. Je maakt [A] twee keer zo groot en houdt [B] gelijk. Controleer daarna met de simulatie: meet de beginsnelheid bij twee verschillende [A].`,
+        stappen:[ keuzeStap('Hoeveel keer zo groot wordt de beginsnelheid?', [1, 2, 4, 8].map(f => ({ html: f === 1 ? 'Hij blijft gelijk (1 keer).' : f + ' keer zo groot.', g: f === Math.pow(2, mo), fb: f === Math.pow(2, mo) ? 'Goed: 2<sup>' + mo + '</sup> = ' + f + '.' : 'Bereken 2 tot de macht de orde.' })), 'Bij orde m wordt v 2<sup>m</sup> keer zo groot als [A] verdubbelt.') ] },
+      { titel:'Orde uit metingen', sim:{ waarden:{ m, n }, verberg:{ orde:true } },
+        vraag:'Bij een reactie A + B → C zijn deze beginsnelheden gemeten:<br>' + beginTabel(rijen),
+        stappen:[
+          selectStap('Bepaal de orde in A en de orde in B.', [ORDE_SEL('orde in A'), ORDE_SEL('orde in B')], [m, n], 'Vergelijk eerst twee proeven waarin alleen [A] verandert, daarna twee proeven waarin alleen [B] verandert.',
+            v => +v[0] === m ? 'De orde in A klopt. Kijk voor B naar proef 2 en 3.' : +v[1] === n ? 'De orde in B klopt. Kijk voor A naar proef 1 en 2.' : 'Vergelijk proeven waarin maar één concentratie verandert.'),
+          numStap({ vr:`Bereken k (de eenheid is ${ehk}).`, juist:k, tol:0.02, eh:ehk, hint:'Vul de gegevens van één proef in de snelheidsvergelijking in en los k op.' }) ] },
+      { titel:'Zelf meten', sim:{ waarden:{ m:m2, n:n2 }, verberg:{ orde:true } },
+        vraag:'De simulatie rechts verbergt nu de orden. Doe zelf proeven met <b>Meet de beginsnelheid</b>: verander steeds één beginconcentratie.',
+        stappen:[ selectStap('Wat zijn de orde in A en de orde in B?', [ORDE_SEL('orde in A'), ORDE_SEL('orde in B')], [m2, n2], 'Meet bijvoorbeeld bij [A] = 0,4 en 0,8 mol/L met [B] gelijk; daarna bij [B] = 0,4 en 0,8 mol/L met [A] gelijk.',
+            v => +v[0] === m2 ? 'De orde in A klopt; de orde in B nog niet.' : +v[1] === n2 ? 'De orde in B klopt; de orde in A nog niet.' : 'Allebei nog niet goed. Verander steeds maar één beginconcentratie.') ] },
+      { titel:'Niet uit de reactievergelijking', ster:true, sim:{ waarden:{ m:2, n:0 } },
+        vraag:'Voor de reactie 2 NO<sub>2</sub> + F<sub>2</sub> → 2 NO<sub>2</sub>F is gemeten: v = k·[NO<sub>2</sub>]·[F<sub>2</sub>].',
+        stappen:[ keuzeStap('Welke uitspraak past bij deze meting?', [
+          { html:'De orde volgt uit metingen. De reactie verloopt in stappen; de langzaamste stap bepaalt de snelheidsvergelijking.', g:true },
+          { html:'De meting moet fout zijn, want de coëfficiënt van NO<sub>2</sub> is 2.', fb:'De coëfficiënten in de reactievergelijking leggen de orde niet vast.' },
+          { html:'De orde in NO<sub>2</sub> is altijd gelijk aan de coëfficiënt, behalve bij gassen.', fb:'Ook bij gassen volgt de orde alleen uit metingen.' }], 'Kijk in de uitleg wat er staat over orden en coëfficiënten.') ] }
+    ];
+  }
+});
 
-// ── Voorbeelden ──
-const EXAMPLES = {
-  hi: { note: '<b>H₂ + I₂ ⇌ 2 HI</b> (gasfase, 700 K). Bekend voorbeeld waarbij de gemeten snelheidsvergelijking v<sub>heen</sub> = k<sub>heen</sub>·[H₂]·[I₂] is. ΔH ≈ −9 kJ/mol; K<sub>c</sub> bij 700 K ≈ 54.',
-        T: 700, Ea1: 165, Ea2: 174, A1: 1e11, A2: 8.7e9, V: 1,
-        sp: [['H₂',1,'reactant',1.0,'-v_heen + v_terug'],['I₂',1,'reactant',1.0,'-v_heen + v_terug'],['HI',2,'product',0,'2*v_heen - 2*v_terug']],
-        vh: 'k_heen * [H₂] * [I₂]', vt: 'k_terug * [HI]^2', Q: '[HI]^2 / ([H₂] * [I₂])' },
-  no2: { note: '<b>N₂O₄ ⇌ 2 NO₂</b> (kleurloos ⇌ bruin, 298 K). Endotherm: ΔH ≈ +57 kJ/mol, K<sub>c</sub> ≈ 4,6·10⁻³ mol/L. In werkelijkheid gaat dit binnen microseconden; de A-factoren zijn hier verkleind zodat je het ziet gebeuren. Probeer: verander T tijdens de simulatie.',
-        T: 298, Ea1: 60, Ea2: 3, A1: 3.3e8, A2: 7.3, V: 1,
-        sp: [['N₂O₄',1,'reactant',0.10,'-v_heen + v_terug'],['NO₂',2,'product',0,'2*v_heen - 2*v_terug']],
-        vh: 'k_heen * [N₂O₄]', vt: 'k_terug * [NO₂]^2', Q: '[NO₂]^2 / [N₂O₄]' },
-  haber: { note: '★ <b>Haber-Bosch</b> verloopt op een ijzerkatalysator en is géén reactie in één stap. Temkin en Pyzhev (1939) vonden v<sub>heen</sub> = k<sub>heen</sub>·[N₂]·[H₂]<sup>1,5</sup>/[NH₃] en v<sub>terug</sub> = k<sub>terug</sub>·[NH₃]/[H₂]<sup>1,5</sup> (oorspronkelijk met partiaaldrukken). De orden zijn dus 1, 1,5 en zelfs −1! Toch geldt bij evenwicht Q = K. Ea en A zijn modelwaarden. Er moet bij de start al een beetje NH₃ zijn, anders deel je door nul.',
-        T: 800, Ea1: 80, Ea2: 172, A1: 1e4, A2: 1e10, V: 1,
-        sp: [['N₂',1,'reactant',1.0,'-v_heen + v_terug'],['H₂',3,'reactant',3.0,'-3*v_heen + 3*v_terug'],['NH₃',2,'product',0.01,'2*v_heen - 2*v_terug']],
-        vh: 'k_heen * [N₂] * [H₂]^1.5 / [NH₃]', vt: 'k_terug * [NH₃] / [H₂]^1.5', Q: '[NH₃]^2 / ([N₂] * [H₂]^3)' },
+/* =====================================================================
+   Werkplaats 3 — Temperatuur, activeringsenergie en katalysator
+   ===================================================================== */
+const A_FAC = 3.0e9;
+const SIM_3 = maakSim({
+  titel:'Temperatuur en activeringsenergie', sub:'A → B, v = k·[A]', vergelijking:'k = A · e<sup>−E<sub>a</sub>/(R·T)</sup>',
+  sp:[{ id:'A', lab:'[A]', kleur:KL.A, nu:-1 }, { id:'B', lab:'[B]', kleur:KL.B, nu:1 }],
+  schuiven:[{ id:'T', lab:'temperatuur T', min:280, max:380, step:5, val:300, dec:0, eh:'K' },
+            { id:'Ea', lab:'E<sub>a</sub>', min:40, max:90, step:1, val:60, dec:0, eh:br('kJ', 'mol') },
+            { id:'kat', lab:'katalysator (E<sub>a</sub> 25 kJ/mol lager)', type:'vink', val:false }],
+  params: v => { const Ea = (v.Ea - (v.kat ? 25 : 0)) * 1000; return { Ea, k: A_FAC * Math.exp(-Ea / (R_GAS * v.T)) }; },
+  c0: () => ({ A:1, B:0 }), vh: (c, P) => P.k * c.A,
+  tMax: P => Math.max(1e-4, niceMax(5 / P.k)),
+  naStap: S => { if (!S.halfT && S.c.A <= 0.5){ S.halfT = { t:S.t, c:0.5 }; } },
+  extraInfo: (S) => `<tr><th>k</th><td>${fmt(S.P.k, 3)} s<sup>−1</sup></td></tr>${S.halfT ? `<tr><th>[A] gehalveerd</th><td>na ${fmt(S.halfT.t, 3)} s</td></tr>` : ''}`,
+  voet:`A = 3,0·10<sup>9</sup> s<sup>−1</sup> · R = 8,314 ${br('J', 'mol·K')}. Let op: de tijdas past zich aan de snelheid aan.`
+});
+WPS.push({
+  id:'temperatuur', titel:'Temperatuur en katalysator', par:'snelheidsconstante', sim: SIM_3,
+  uitleg: () => `
+    <p>De snelheidsconstante k hangt af van de <b>temperatuur</b> en van de <b>activeringsenergie</b> E<sub>a</sub>. Met het botsende-deeltjesmodel kun je dat verklaren:</p>
+    <ul><li>Bij een hogere temperatuur bewegen de deeltjes sneller. Ze botsen vaker, en een <b>groter deel</b> van de botsingen heeft genoeg energie om effectief te zijn. Dat tweede effect is veruit het grootste.</li>
+    <li>Bij een lagere activeringsenergie is een groter deel van de botsingen effectief.</li></ul>
+    <p>Een <b>katalysator</b> laat de reactie via een andere route verlopen, met een lagere activeringsenergie. De katalysator wordt niet verbruikt. Bij een evenwichtsreactie versnelt hij de heen- én de terugreactie.</p>
+    <h3>★ De vergelijking van Arrhenius</h3>
+    <div class="kader formule">k = A · e<sup>−${br('E<sub>a</sub>', 'R · T')}</sup></div>
+    <p>A is een constante die bij de reactie hoort, R = 8,314 ${br('J', 'mol·K')} en T de temperatuur in kelvin. Let op: vul E<sub>a</sub> in J/mol in, niet in kJ/mol.</p>`,
+  voorbeeld: {
+    vraag:'Hoeveel keer zo snel verloopt de reactie (E<sub>a</sub> = 60 kJ/mol) bij 310 K als bij 300 K?',
+    stappen:[
+      'Zet T op 300 K en laat de reactie lopen. Lees af na hoeveel seconden [A] gehalveerd is.',
+      'Herhaal bij 310 K. De halveringstijd is nu veel korter.',
+      'Deel de twee halveringstijden op elkaar: de reactie verloopt bij 310 K ongeveer 2,2 keer zo snel. Tien graden warmer geeft dus ruim een verdubbeling.'
+    ],
+    bijStap(n){ if (n === 1) SIM_3.opdracht({ sim:{ waarden:{ T:300, Ea:60 }, auto:true } }); if (n === 2) SIM_3.opdracht({ sim:{ waarden:{ T:310, Ea:60 }, auto:true } }); }
+  },
+  typtip: TYPTIP_RM,
+  maakSerie(){
+    const Ea = kies([50, 55, 60, 65]), T1 = kies([290, 300]), T2 = T1 + kies([10, 20]);
+    const kk = (T, E) => A_FAC * Math.exp(-E * 1000 / (R_GAS * T));
+    const fac = kk(T2, Ea) / kk(T1, Ea);
+    const Ts = kies([300, 320, 340]), Es = kies([60, 70, 80]);
+    return [
+      { titel:'Hogere temperatuur',
+        vraag:'Laat de reactie lopen bij 290 K en daarna bij 330 K.',
+        stappen:[ chipsStap('Welke uitspraken kloppen bij een hogere temperatuur?', [
+          { html:'k wordt groter.', g:true },
+          { html:'Een groter deel van de botsingen is effectief.', g:true },
+          { html:'De deeltjes botsen vaker.', g:true },
+          { html:'De activeringsenergie wordt lager.', fb:'De activeringsenergie hoort bij de reactie; die verandert niet door de temperatuur.' },
+          { html:'Er ontstaat uiteindelijk meer B.', fb:'Bij deze aflopende reactie reageert alle A tot B, bij elke temperatuur. Alleen de snelheid verandert.' }], 'Denk aan het botsende-deeltjesmodel.') ] },
+      { titel:'Een katalysator',
+        vraag:'Zet T op 300 K. Laat de reactie lopen zonder en met katalysator.',
+        stappen:[ keuzeStap('Hoe zorgt een katalysator voor een snellere reactie?', [
+          { html:'De reactie verloopt via een route met een lagere activeringsenergie, dus een groter deel van de botsingen is effectief.', g:true },
+          { html:'De deeltjes gaan sneller bewegen.', fb:'De temperatuur blijft gelijk, dus de deeltjes bewegen niet sneller.' },
+          { html:'De katalysator reageert met A en wordt opgebruikt.', fb:'Een katalysator doet wel mee, maar wordt niet verbruikt.' },
+          { html:'Er komt extra energie vrij.', fb:'Een katalysator verandert de reactiewarmte niet.' }], 'Kijk welke schuif de katalysator verandert.') ] },
+      { titel:'Halveringstijden vergelijken', sim:{ waarden:{ Ea, T:T1 } },
+        vraag:`Bij deze reactie is E<sub>a</sub> = ${Ea} kJ/mol. Bepaal met de simulatie de halveringstijd bij ${T1} K en bij ${T2} K.`,
+        stappen:[ numStap({ vr:`Hoeveel keer zo snel verloopt de reactie bij ${T2} K als bij ${T1} K?`, juist:fac, tol:0.04, hint:'Deel de halveringstijd bij de lage temperatuur door die bij de hoge temperatuur.', sig:2 }) ] },
+      { titel:'★ Rekenen met Arrhenius', ster:true,
+        vraag:`Voor een reactie is A = 3,0·10<sup>9</sup> s<sup>−1</sup> en E<sub>a</sub> = ${Es} kJ/mol. R = 8,314 ${br('J', 'mol·K')}.`,
+        stappen:[ numStap({ vr:`Bereken k bij ${Ts} K (in s<sup>−1</sup>).`, juist:kk(Ts, Es), tol:0.03, eh:'s<sup>−1</sup>', hint:`Reken E<sub>a</sub> om naar J/mol: ${Es}·10<sup>3</sup>. Bereken eerst de exponent −E<sub>a</sub>/(R·T).` }) ] },
+      { titel:'★ Factor uit Arrhenius', ster:true,
+        vraag:`E<sub>a</sub> = ${Ea} kJ/mol. Bereken zonder de simulatie hoeveel keer zo groot k wordt als je de temperatuur verhoogt van ${T1} K naar ${T2} K.`,
+        stappen:[ numStap({ vr:`k(${T2} K) / k(${T1} K) =`, juist:fac, tol:0.02, sig:3, hint:`Deel de twee vergelijkingen van Arrhenius op elkaar: A valt weg. k<sub>2</sub>/k<sub>1</sub> = e<sup>−E<sub>a</sub>/R · (1/T<sub>2</sub> − 1/T<sub>1</sub>)</sup>.` }) ] }
+    ];
+  }
+});
+
+/* =====================================================================
+   Werkplaats 4 — Dynamisch evenwicht
+   ===================================================================== */
+const KH4 = 0.5, KT4 = 0.5 / 54;
+const SIM_4 = maakSim({
+  titel:'Heen en terug', sub:'H₂ + I₂ ⇌ 2 HI', vergelijking:`H<sub>2</sub> + I<sub>2</sub> ⇌ 2 HI &nbsp;&nbsp; v<sub>heen</sub> = k<sub>heen</sub>·[H<sub>2</sub>]·[I<sub>2</sub>] &nbsp; v<sub>terug</sub> = k<sub>terug</sub>·[HI]<sup>2</sup>`,
+  sp:[{ id:'H2', lab:'[H<sub>2</sub>]', kaal:'[H₂]', kleur:KL.H2, nu:-1 }, { id:'I2', lab:'[I<sub>2</sub>]', kaal:'[I₂]', kleur:KL.I2, nu:-1 }, { id:'HI', lab:'[HI]', kaal:'[HI]', kleur:KL.HI, nu:2 }],
+  schuiven:[{ id:'H0', lab:'[H<sub>2</sub>] bij t = 0', min:0, max:2, step:0.1, val:1, dec:2, eh:EH_C },
+            { id:'I0', lab:'[I<sub>2</sub>] bij t = 0', min:0, max:2, step:0.1, val:1, dec:2, eh:EH_C },
+            { id:'HI0', lab:'[HI] bij t = 0', min:0, max:2, step:0.1, val:0, dec:2, eh:EH_C }],
+  params: () => ({ kh:KH4, kt:KT4 }),
+  c0: v => ({ H2:v.H0, I2:v.I0, HI:v.HI0 }), vh: (c, P) => P.kh * c.H2 * c.I2, vt: (c, P) => P.kt * c.HI * c.HI,
+  tMax: () => 40, vGraf:true, duur:9,
+  extraInfo: (S) => S.verberg.q ? '' : `<tr><th>Q = ${br('[HI]<sup>2</sup>', '[H<sub>2</sub>]·[I<sub>2</sub>]')}</th><td>${(S.c.H2 * S.c.I2) > 1e-9 ? fmt(S.c.HI * S.c.HI / (S.c.H2 * S.c.I2), 3) : '—'}</td></tr>`,
+  voet:`k<sub>heen</sub> = 0,50 ${br('L', 'mol·s')} · k<sub>terug</sub> = 9,26·10<sup>−3</sup> ${br('L', 'mol·s')} (modelwaarden bij ongeveer 700 K)`
+});
+WPS.push({
+  id:'evenwicht', titel:'Dynamisch evenwicht', par:'evenwicht', sim: SIM_4,
+  uitleg: () => `
+    <p>Bij H<sub>2</sub> + I<sub>2</sub> ⇌ 2 HI verlopen twee reacties tegelijk: de heenreactie en de terugreactie. Elk heeft een eigen snelheidsvergelijking.</p>
+    <ul><li>Aan het begin is v<sub>heen</sub> groot en v<sub>terug</sub> nul (er is nog geen HI).</li>
+    <li>Naarmate er HI ontstaat, wordt v<sub>heen</sub> kleiner en v<sub>terug</sub> groter.</li>
+    <li>Op een gegeven moment is v<sub>heen</sub> = v<sub>terug</sub>. Er ontstaat per seconde evenveel HI als er verdwijnt: de concentraties veranderen niet meer. Dat heet een <b>dynamisch evenwicht</b>: beide reacties gaan gewoon door.</li></ul>
+    <h3>Evenwichtsconstante</h3>
+    <p>De concentratiebreuk Q verandert tijdens de reactie. Bij evenwicht heeft Q een vaste waarde: de <b>evenwichtsconstante</b> K.</p>
+    <div class="kader formule">K = ${br('[HI]<sup>2</sup>', '[H<sub>2</sub>]·[I<sub>2</sub>]')} &nbsp;(bij evenwicht)</div>
+    <p>Welke beginconcentraties je ook kiest: bij dezelfde temperatuur kom je altijd uit op dezelfde K.</p>`,
+  voorbeeld: {
+    vraag:'Start met 1,0 mol/L H<sub>2</sub> en 1,0 mol/L I<sub>2</sub>. Bereken K uit de evenwichtsconcentraties.',
+    stappen:[
+      'Laat de reactie lopen tot de concentraties niet meer veranderen. Kijk ook naar de onderste grafiek: v<sub>heen</sub> en v<sub>terug</sub> zijn dan gelijk.',
+      'Lees de evenwichtsconcentraties af: [H<sub>2</sub>] = [I<sub>2</sub>] = 0,214 mol/L en [HI] = 1,572 mol/L.',
+      `K = ${br('1,572<sup>2</sup>', '0,214 · 0,214')} = 54.`
+    ],
+    bijStap(n){ if (n === 1) SIM_4.opdracht({ sim:{ waarden:{ H0:1, I0:1, HI0:0 }, auto:true } }); }
+  },
+  typtip: TYPTIP_RM,
+  maakSerie(){
+    const H0 = kies([0.8, 1.0, 1.2]), I0 = kies([0.6, 1.4, 1.6]);
+    const HIb = kies([1.0, 1.6, 2.0]);
+    return [
+      { titel:'Wat is evenwicht?', sim:{ waarden:{ H0:1, I0:1, HI0:0 } },
+        vraag:'Laat de reactie lopen tot er niets meer lijkt te veranderen.',
+        stappen:[ chipsStap('Welke uitspraken over de toestand van evenwicht kloppen?', [
+          { html:'v<sub>heen</sub> = v<sub>terug</sub>', g:true },
+          { html:'De heen- en de terugreactie gaan allebei door.', g:true },
+          { html:'De concentraties veranderen niet meer.', g:true },
+          { html:'Alle concentraties zijn even groot.', fb:'Kijk naar de uitlezing: [HI] is veel groter dan [H<sub>2</sub>].' },
+          { html:'De reacties zijn gestopt.', fb:'Kijk naar de onderste grafiek: v<sub>heen</sub> en v<sub>terug</sub> zijn niet nul.' }], 'Kijk naar beide grafieken.') ] },
+      { titel:'K berekenen', sim:{ waarden:{ H0, I0, HI0:0 }, vast:true, verberg:{ q:true } },
+        vraag:`Start met [H<sub>2</sub>] = ${komma(H0)} mol/L en [I<sub>2</sub>] = ${komma(I0)} mol/L. Laat de reactie lopen tot evenwicht en lees de concentraties af.`,
+        stappen:[ numStap({ vr:'Bereken K met de evenwichtsconcentraties.', juist:54, tol:0.04, sig:2, hint:'K = [HI]<sup>2</sup> / ([H<sub>2</sub>]·[I<sub>2</sub>]), met de concentraties bij evenwicht.' }) ] },
+      { titel:'Vanaf de andere kant', sim:{ waarden:{ H0:0, I0:0, HI0:HIb }, vast:true, verberg:{ q:true } },
+        vraag:`Start nu met alleen HI: [HI] = ${komma(HIb)} mol/L. Laat de reactie lopen tot evenwicht.`,
+        stappen:[
+          numStap({ vr:'Bereken K met de evenwichtsconcentraties.', juist:54, tol:0.05, sig:2, hint:'Ook nu: K = [HI]<sup>2</sup> / ([H<sub>2</sub>]·[I<sub>2</sub>]).' }),
+          keuzeStap('Wat concludeer je?', [
+            { html:'K is gelijk: het evenwicht wordt vanaf beide kanten bereikt, met dezelfde K.', g:true },
+            { html:'K is anders, omdat je met andere stoffen begon.', fb:'Vergelijk je antwoord met de vorige opdracht.' },
+            { html:'Zonder H<sub>2</sub> en I<sub>2</sub> aan het begin ontstaat geen evenwicht.', fb:'Kijk naar de grafiek: HI valt deels uiteen tot H<sub>2</sub> en I<sub>2</sub>.' }], 'Vergelijk met de K uit de vorige opdracht.') ] },
+      { titel:'★ K uit snelheidsconstanten', ster:true, sim:{ waarden:{ H0:1, I0:1, HI0:0 } },
+        vraag:`Bij evenwicht geldt v<sub>heen</sub> = v<sub>terug</sub>, dus k<sub>heen</sub>·[H<sub>2</sub>]·[I<sub>2</sub>] = k<sub>terug</sub>·[HI]<sup>2</sup>. Bij een andere temperatuur is k<sub>heen</sub> = ${komma('0.80')} ${br('L', 'mol·s')} en k<sub>terug</sub> = ${komma('0.025')} ${br('L', 'mol·s')}.`,
+        stappen:[
+          keuzeStap('Hoe hangt K samen met k<sub>heen</sub> en k<sub>terug</sub>?', [
+            { html:`K = ${br('k<sub>heen</sub>', 'k<sub>terug</sub>')}`, g:true },
+            { html:`K = ${br('k<sub>terug</sub>', 'k<sub>heen</sub>')}`, fb:'Schrijf de evenwichtsvoorwaarde om naar [HI]<sup>2</sup>/([H<sub>2</sub>]·[I<sub>2</sub>]).' },
+            { html:'K = k<sub>heen</sub> · k<sub>terug</sub>', fb:'Deel beide kanten door k<sub>terug</sub>·[H<sub>2</sub>]·[I<sub>2</sub>].' }], 'Zet [HI]<sup>2</sup>/([H<sub>2</sub>]·[I<sub>2</sub>]) aan één kant.'),
+          numStap({ vr:'Bereken K bij deze temperatuur.', juist:32, tol:0.02, sig:2, hint:'Deel k<sub>heen</sub> door k<sub>terug</sub>.' }) ] }
+    ];
+  }
+});
+
+/* =====================================================================
+   Werkplaats 5 — Een evenwicht verstoren
+   ===================================================================== */
+const DH5 = 57000, KREF5 = 0.36, TREF5 = 373, KT5 = 0.5;
+const K5 = T => KREF5 * Math.exp(-DH5 / R_GAS * (1 / T - 1 / TREF5));
+const SIM_5 = maakSim({
+  titel:'Een evenwicht verstoren', sub:'N₂O₄ ⇌ 2 NO₂ (heen endotherm)', vergelijking:`N<sub>2</sub>O<sub>4</sub> ⇌ 2 NO<sub>2</sub> &nbsp;&nbsp; K = ${br('[NO<sub>2</sub>]<sup>2</sup>', '[N<sub>2</sub>O<sub>4</sub>]')}`,
+  sp:[{ id:'N2O4', lab:'[N<sub>2</sub>O<sub>4</sub>]', kaal:'[N₂O₄]', kleur:KL.N2O4, nu:-1 }, { id:'NO2', lab:'[NO<sub>2</sub>]', kaal:'[NO₂]', kleur:KL.NO2, nu:2 }],
+  schuiven:[{ id:'N0', lab:'[N<sub>2</sub>O<sub>4</sub>] bij t = 0', min:0.2, max:1.5, step:0.1, val:0.8, dec:2, eh:EH_C }],
+  params: (v, S) => ({ T: S.T || 373, kh: K5(S.T || 373) * KT5, kt:KT5 }),
+  c0: (v, S) => { S.T = 373; return { N2O4:v.N0, NO2:0 }; },
+  vh: (c, P) => P.kh * c.N2O4, vt: (c, P) => P.kt * c.NO2 * c.NO2,
+  tMax: () => 60, duur:16, vGraf:true, hoogte:300,
+  ingrepen:[
+    { lab:'+ 0,30 mol/L N₂O₄', kort:'+N₂O₄', doe: S => { S.c.N2O4 += 0.3; } },
+    { lab:'+ 0,30 mol/L NO₂', kort:'+NO₂', doe: S => { S.c.NO2 += 0.3; } },
+    { lab:'volume halveren', kort:'V ÷ 2', doe: S => { S.c.N2O4 *= 2; S.c.NO2 *= 2; } },
+    { lab:'T + 20 K', kort:'T+20', doe: S => { S.T += 20; S.leesWaarden(); } },
+    { lab:'T − 20 K', kort:'T−20', doe: S => { S.T -= 20; S.leesWaarden(); } }],
+  extraInfo: (S) => { const Q = S.c.N2O4 > 1e-9 ? S.c.NO2 * S.c.NO2 / S.c.N2O4 : Infinity;
+    const kl = Math.min(1, S.c.NO2 / 1.2);
+    return `<tr><th>T</th><td>${S.T} K</td></tr>${S.verberg.q ? '' : `<tr><th>Q</th><td>${fmt(Q, 3)}</td></tr><tr><th>K bij ${S.T} K</th><td>${fmt(K5(S.T), 3)}</td></tr>`}
+      <tr><th>kleur van het gas</th><td><span class="gaskleur" style="background:rgba(${Math.round(165 - 40 * kl)},${Math.round(67 - 20 * kl)},31,${0.08 + 0.85 * kl})"></span></td></tr>`; },
+  voet:'NO<sub>2</sub> is bruin, N<sub>2</sub>O<sub>4</sub> is kleurloos. De heenreactie is endotherm.'
+});
+WPS.push({
+  id:'verstoren', titel:'Een evenwicht verstoren', par:'evenwicht', sim: SIM_5,
+  uitleg: () => `
+    <p>Als je een evenwicht verstoort, is Q niet meer gelijk aan K. De reactie die Q weer naar K brengt, verloopt dan even sneller dan de andere, tot er een nieuw evenwicht is.</p>
+    <ul><li><b>Q &lt; K</b>: de heenreactie wint tot Q = K. Het evenwicht <b>verschuift naar rechts</b>.</li>
+    <li><b>Q &gt; K</b>: de terugreactie wint. Het evenwicht <b>verschuift naar links</b>.</li></ul>
+    <h3>Wat verandert K?</h3>
+    <p>Extra stof of een ander volume verandert alleen Q; K blijft gelijk. Alleen een andere <b>temperatuur</b> verandert K. Bij een hogere temperatuur verschuift een evenwicht naar de endotherme kant.</p>
+    <p>Rechts kun je tijdens de reactie ingrijpen. Voorspel steeds eerst met Q en K wat er gebeurt; controleer het daarna.</p>`,
+  voorbeeld: {
+    vraag:'Het evenwicht N<sub>2</sub>O<sub>4</sub> ⇌ 2 NO<sub>2</sub> is ingesteld. Je voegt extra NO<sub>2</sub> toe. Wat gebeurt er?',
+    stappen:[
+      'Laat de reactie lopen tot evenwicht. Dan is Q = K.',
+      `Extra NO<sub>2</sub>: de teller van Q = ${br('[NO<sub>2</sub>]<sup>2</sup>', '[N<sub>2</sub>O<sub>4</sub>]')} wordt groter. Nu is Q &gt; K.`,
+      'De terugreactie wint tot Q weer gelijk is aan K. Het evenwicht verschuift naar links: een deel van het toegevoegde NO<sub>2</sub> reageert tot N<sub>2</sub>O<sub>4</sub>.'
+    ],
+    bijStap(n){ if (n === 1) SIM_5.opdracht({ sim:{ waarden:{ N0:0.8 }, auto:true } }); if (n === 2 && SIM_5.t > 0){ SIM_5.cfg.ingrepen[1].doe(SIM_5); SIM_5.ingrepen.push({ t:SIM_5.t, lab:'+NO₂' }); SIM_5.rij.push(SIM_5.snap()); } if (n === 3 && !SIM_5.loopt && SIM_5.t < SIM_5.tMax){ SIM_5.loopt = true; SIM_5.knop(); } }
+  },
+  typtip: TYPTIP_RM,
+  maakSerie(){
+    const R = { html:'Naar rechts: er ontstaat meer NO<sub>2</sub>.' }, L = { html:'Naar links: er ontstaat meer N<sub>2</sub>O<sub>4</sub>.' }, N = { html:'Het evenwicht verschuift niet.' };
+    const voorspel = (vr, goed, fb) => keuzeStap(vr, [R, L, N].map(o => Object.assign({}, o, { g: o === goed, fb: o === goed ? 'Goed. Controleer het in de simulatie.' : fb })), 'Bepaal of Q groter of kleiner wordt dan K.');
+    return [
+      { titel:'Extra N₂O₄', sim:{ waarden:{ N0:0.8 } },
+        vraag:'Laat de reactie lopen tot evenwicht. Voeg daarna extra N<sub>2</sub>O<sub>4</sub> toe.',
+        stappen:[ voorspel('Voorspel: wat doet het evenwicht?', R, 'Extra N<sub>2</sub>O<sub>4</sub> maakt de noemer van Q groter: Q wordt kleiner dan K.'),
+          keuzeStap('Wat geldt er voor K na het nieuwe evenwicht?', [
+            { html:'K is gelijk gebleven.', g:true, fb:'Goed: alleen de temperatuur verandert K.' },
+            { html:'K is groter geworden.', fb:'Vergelijk Q bij het nieuwe evenwicht met K.' },
+            { html:'K is kleiner geworden.', fb:'Vergelijk Q bij het nieuwe evenwicht met K.' }], 'Kijk naar de uitlezing van Q en K.') ] },
+      { titel:'Volume halveren', sim:{ waarden:{ N0:0.8 } },
+        vraag:'Laat de reactie lopen tot evenwicht. Halveer daarna het volume: alle concentraties worden twee keer zo groot.',
+        stappen:[
+          numStap({ vr:'Hoeveel keer zo groot als K is Q direct na het halveren?', juist:2, tol:0.01, sig:1, hint:'Vul 2·[NO<sub>2</sub>] en 2·[N<sub>2</sub>O<sub>4</sub>] in de concentratiebreuk in.' }),
+          voorspel('Wat doet het evenwicht daarna?', L, 'Q is groter dan K. Welke reactie maakt Q kleiner?') ] },
+      { titel:'Verwarmen', sim:{ waarden:{ N0:0.8 } },
+        vraag:'Laat de reactie lopen tot evenwicht. Verhoog daarna de temperatuur met 20 K. De heenreactie is endotherm.',
+        stappen:[ voorspel('Wat doet het evenwicht?', R, 'Bij een hogere temperatuur verschuift een evenwicht naar de endotherme kant.'),
+          keuzeStap('Hoe verklaar je dat met Q en K?', [
+            { html:'K wordt groter, dus Q &lt; K: de heenreactie wint.', g:true },
+            { html:'Q wordt groter, dus Q &gt; K.', fb:'Direct na het verwarmen zijn de concentraties nog niet veranderd, dus Q ook niet. Wat verandert er wel?' },
+            { html:'K blijft gelijk, maar de deeltjes bewegen sneller.', fb:'Kijk naar de uitlezing van K na het verwarmen.' }], 'Kijk naar de uitlezing van K voor en na het verwarmen.') ] },
+      { titel:'★ Waar staat het gas het bruinst?', ster:true, sim:{ waarden:{ N0:1.0 } },
+        vraag:'Een gesloten spuit met het evenwichtsmengsel wordt snel ingedrukt tot het halve volume. De kleur wordt eerst donkerder, en daarna weer iets lichter.',
+        stappen:[ keuzeStap('Welke verklaring past?', [
+          { html:'Eerst wordt [NO<sub>2</sub>] twee keer zo groot (donkerder); daarna verschuift het evenwicht naar links, waardoor een deel van het NO<sub>2</sub> reageert (iets lichter).', g:true },
+          { html:'Eerst verschuift het evenwicht naar rechts, daarna naar links.', fb:'Direct na het indrukken is er nog niets gereageerd: alleen de concentraties zijn groter.' },
+          { html:'Het mengsel wordt warmer door het indrukken, daarom wordt het donkerder.', fb:'Dat speelt in het echt een kleine rol, maar het verklaart niet dat het daarna weer lichter wordt.' }], 'Probeer het in de simulatie met volume halveren en let op de kleur.') ] }
+    ];
+  }
+});
+
+/* =====================================================================
+   Werkplaats ★ — Vrij modelleren
+   ===================================================================== */
+const SIM_V = {
+  init(host){ host.innerHTML = `<div class="simkop"><b>Vrij modelleren</b><span>eigen modellen</span></div>
+    <div class="uitkomst"><p style="margin-bottom:8px">In de vrije modelleeromgeving voer je zelf de stoffen, de snelheidsvergelijkingen en de parameters in. Je kunt ook voorbeelden laden, zoals Haber-Bosch.</p>
+    <a class="btn" href="Reacties_Modelleren_Vrij.html" target="_blank" rel="noopener">Open de vrije modelleeromgeving ↗</a></div>
+    <div class="legenda" style="margin-top:8px">De vrije omgeving opent in een nieuw tabblad; je voortgang hier blijft bewaard.</div>`; },
+  opdracht(){}, update(){}, draw(){}
 };
-function loadExample(key) {
-  const ex = EXAMPLES[key]; if (!ex) return;
-  stopSim(); speciesList = []; nextId = 1;
-  ex.sp.forEach(([n, c, r, n0, de], i) => addSpecies(n, c, r, n0, COLORS[i], de));
-  const set = (id, v) => document.getElementById(id).value = v;
-  set('inp-T', ex.T); set('inp-Ea1', ex.Ea1); set('inp-Ea2', ex.Ea2); set('inp-A1', ex.A1); set('inp-A2', ex.A2); set('inp-V', ex.V);
-  set('inp-k1', ''); set('inp-k2', ''); set('inp-tend', '');
-  set('inp-vheen', ex.vh); set('inp-vterug', ex.vt); set('inp-Q', ex.Q);
-  const nt = document.getElementById('ex-note'); nt.innerHTML = ex.note; nt.style.display = 'block';
-  history = []; simT = 0; snapshots = []; snapshotCount = 0;
-  eqDetectedAt = null; eqStopAt = null;
-  document.getElementById('t-disp').textContent = '0,00';
-  document.getElementById('eq-note').textContent = '';
-  updateAFactorLabel(); renderChips(); validateAll();
-  const V = P('inp-V') || 1;
-  const conc = speciesList.map(s => s.n0 / V);
-  updateInfo(conc, computeQ(conc));
-  drawGraph();
-}
-document.getElementById('sel-example').addEventListener('change', function() { loadExample(this.value); this.value = ''; });
-
-// ── Clear all ──
-document.getElementById('btn-clear-all').addEventListener('click', () => {
-  stopSim(); speciesList = []; nextId = 1;
-  ['inp-T','inp-Ea1','inp-Ea2','inp-A1','inp-A2','inp-V','inp-vheen','inp-vterug','inp-Q','inp-k1','inp-k2','inp-tend'].forEach(id => document.getElementById(id).value = '');
-  document.getElementById('ex-note').style.display = 'none';
-  renderSpeciesTable(); renderDEFields(); renderChips(); renderPlotChecks();
-  history = []; simT = 0; snapshots = []; snapshotCount = 0;
-  eqDetectedAt = null; eqStopAt = null;
-  document.getElementById('t-disp').textContent = '0,00';
-  document.getElementById('eq-note').textContent = '';
-  updateAFactorLabel();
-  updateInfo([], NaN); drawGraph();
-});
-
-// ── Snapshot ──
-document.getElementById('btn-snapshot').addEventListener('click', () => {
-  if (!history.length) return;
-  snapshotCount++;
-  snapshots.push({ history: [...history], label: `Run ${snapshotCount}` });
-  if (snapshots.length > 3) snapshots.shift();
-  drawGraph();
-});
-document.getElementById('btn-clear-snap').addEventListener('click', () => {
-  snapshots = []; drawGraph();
-});
-
-// ── Boot ──
-renderPlotChecks();
-drawGraph();
-updateInfo([], NaN);
-updateAFactorLabel();
-</script>
-<script id="komma-invoer">
-/* Getalvelden met decimale komma. Een type="number"-veld leest een komma niet
-   (in Chrome wordt "0,5" dan 5). Daarom worden alle getalvelden tekstvelden die
-   een komma tonen en accepteren; de code leest ze nog steeds als 0.5. */
-(function () {
-  const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
-  const naarKomma = x => String(x).replace(/(\d)\.(\d)/g, '$1,$2');
-  function zet(el) {
-    if (el.dataset.komma) return;
-    const v = d.get.call(el);
-    el.dataset.komma = '1';
-    el.type = 'text';
-    el.setAttribute('inputmode', 'decimal');
-    el.setAttribute('autocomplete', 'off');
-    Object.defineProperty(el, 'value', {
-      configurable: true,
-      get() { return d.get.call(this).trim().replace(/\s/g, '').replace(',', '.'); },
-      set(x) { d.set.call(this, naarKomma(x)); }
-    });
-    if (v !== '') el.value = v;
-    if (el.placeholder) el.placeholder = naarKomma(el.placeholder);
+WPS.push({
+  id:'vrij', titel:'Vrij modelleren', par:'verdieping', ster:true, sim: SIM_V,
+  uitleg: () => `
+    <p>Echte reacties verlopen vaak in stappen. De snelheidsvergelijking die je meet, hoort dan bij de langzaamste stap of bij het hele mechanisme, en kan er heel anders uitzien dan de reactievergelijking doet vermoeden.</p>
+    <h3>Haber-Bosch</h3>
+    <p>De ammoniaksynthese N<sub>2</sub> + 3 H<sub>2</sub> ⇌ 2 NH<sub>3</sub> verloopt op een ijzerkatalysator. Temkin en Pyzhev vonden (1939):</p>
+    <div class="kader formule">v<sub>heen</sub> = k<sub>heen</sub> · ${br('[N<sub>2</sub>]·[H<sub>2</sub>]<sup>1,5</sup>', '[NH<sub>3</sub>]')} &nbsp;&nbsp; v<sub>terug</sub> = k<sub>terug</sub> · ${br('[NH<sub>3</sub>]', '[H<sub>2</sub>]<sup>1,5</sup>')}</div>
+    <p>De orde in H<sub>2</sub> is 1,5 en de orde in NH<sub>3</sub> is zelfs −1: het product <b>remt</b> de heenreactie, doordat NH<sub>3</sub> plekken op de katalysator bezet. Toch geldt bij evenwicht weer Q = K.</p>
+    <p>Laad in de vrije omgeving het voorbeeld Haber-Bosch en onderzoek het model.</p>`,
+  typtip: TYPTIP_RM,
+  maakSerie(){
+    return [
+      { titel:'Een negatieve orde',
+        vraag:'In het model van Temkin en Pyzhev staat [NH<sub>3</sub>] in de noemer van v<sub>heen</sub>.',
+        stappen:[ keuzeStap('Wat betekent dat voor de heenreactie?', [
+          { html:'Hoe meer NH<sub>3</sub>, hoe langzamer de heenreactie.', g:true },
+          { html:'Hoe meer NH<sub>3</sub>, hoe sneller de heenreactie.', fb:'Een grotere noemer maakt de breuk kleiner.' },
+          { html:'NH<sub>3</sub> heeft geen invloed op de heenreactie.', fb:'[NH<sub>3</sub>] staat in de snelheidsvergelijking, dus het heeft wel invloed.' }], 'Wat gebeurt er met een breuk als de noemer groter wordt?') ] },
+      { titel:'Starten zonder NH₃',
+        vraag:'In de vrije omgeving staat bij Haber-Bosch: er moet bij de start al een beetje NH<sub>3</sub> zijn.',
+        stappen:[ keuzeStap('Waarom?', [
+          { html:'Met [NH<sub>3</sub>] = 0 deel je in v<sub>heen</sub> door nul: het model werkt dan niet.', g:true, fb:'Goed. Dit model beschrijft de reactie alleen goed als er al wat NH<sub>3</sub> is; elk model heeft een geldigheidsgebied.' },
+          { html:'Zonder NH<sub>3</sub> werkt de katalysator niet.', fb:'Het gaat hier om de wiskunde van het model.' },
+          { html:'Anders ontstaat er geen evenwicht.', fb:'Kijk naar de snelheidsvergelijking van de heenreactie bij [NH<sub>3</sub>] = 0.' }], 'Vul [NH<sub>3</sub>] = 0 in de snelheidsvergelijking in.') ] }
+    ];
   }
-  // stijlregels voor getalvelden ook laten gelden voor de omgezette velden
-  try {
-    for (const sh of document.styleSheets) {
-      let regels; try { regels = sh.cssRules; } catch (e) { continue; }
-      for (const r of [...regels]) {
-        if (r.selectorText && /type=["']?number/.test(r.selectorText)) {
-          const sel = r.selectorText.replace(/\[type=["']?number["']?\]/g, '[data-komma]');
-          sh.insertRule(sel + '{' + r.style.cssText + '}', sh.cssRules.length);
-        }
-      }
-    }
-  } catch (e) {}
-  const alles = root => { if (root.matches && root.matches('input[type="number"]')) zet(root); if (root.querySelectorAll) root.querySelectorAll('input[type="number"]').forEach(zet); };
-  alles(document);
-  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) alles(n); })))
-    .observe(document.documentElement, { childList: true, subtree: true });
-})();
+});
+
+/* lus */
+let tVorig = 0;
+function lus(t){
+  const dt = Math.min(0.05, (t - tVorig) / 1000 || 0); tVorig = t;
+  if (SIM){ SIM.update && SIM.update(dt); SIM.draw && SIM.draw(); }
+  requestAnimationFrame(lus);
+}
+
+/* ---------- start ---------- */
+$('#beamerknop').onclick = () => document.body.classList.toggle('beamer');
+function toonKc(){ $('#kcinfo').textContent = STAAT.klascode ? 'Klascode: ' + STAAT.klascode + ' (iedereen dezelfde opdrachten)' : ''; $('#kcin').value = STAAT.klascode; }
+$('#kcknop').onclick = () => {
+  const c = $('#kcin').value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 12);
+  if (c === STAAT.klascode) return;
+  STAAT.klascode = c; try { localStorage.setItem(KCKEY, c); } catch (e){}
+  for (const k in PER_WP) delete PER_WP[k];
+  toonKc(); open(STAAT.wp);
+};
+$('#kcin').onkeydown = e => { if (e.key === 'Enter') $('#kcknop').click(); };
+toonKc();
+
+/* ---------- inleveren: code maken ---------- */
+async function comprimeer(t){
+  const bytes = new TextEncoder().encode(t);
+  let uit = bytes, soort = 'J';
+  if (window.CompressionStream){ try { uit = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); soort = 'D'; } catch (e){ uit = bytes; soort = 'J'; } }
+  let s = ''; for (let i = 0; i < uit.length; i += 8192) s += String.fromCharCode.apply(null, uit.subarray(i, i + 8192));
+  return soort + btoa(s);
+}
+async function maakCode(wpId){
+  const ev = LOG.ev.filter(e => !wpId || e[1] === wpId);
+  const keys = [], ctx = [];
+  const kev = ev.map(e => { const key = e[1] + '|' + e[2]; let i = keys.indexOf(key); if (i < 0){ i = keys.length; keys.push(key); ctx.push(LOG.ctx[key] || null); } return [e[0], i, e[3], e[4], e[5], e[6], e[7], e[8]]; });
+  const pakket = { v:2, tool:'RM', tn:'Reacties modelleren', wpn: Object.fromEntries(WPS.map(w => [w.id, w.titel])), kc: STAAT.klascode || '', t0: LOG.t0, keys, ctx, ev: kev };
+  const body = await comprimeer(JSON.stringify(pakket));
+  const chk = (hashStr(body) % 46656).toString(36).toUpperCase().padStart(3, '0');
+  const MAX = 3900, n = Math.max(1, Math.ceil(body.length / MAX)), delen = [];
+  for (let i = 0; i < n; i++) delen.push(`RM1-${chk}-${i + 1}/${n}-` + body.slice(i * MAX, (i + 1) * MAX));
+  return { delen, aantal: ev.filter(e => e[5] === 'c').length };
+}
+/* inleverformulier: vaste link, of per klas via ?inleveren=<link> in de tool-link */
+const FORMS_URL = (() => { try { const u = new URLSearchParams(location.search).get('inleveren'); if (u && /^https:\/\/(forms\.office\.com|forms\.microsoft\.com|forms\.cloud\.microsoft)\//.test(u)) return u; } catch (e){} return 'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=mbKMZqcyIUOtT1VfdcSH54dq5xQYCQlMvhqYcBFycOdUQkdSWUkxQ082NVlOUlFLTElaV0lZSVdUQy4u'; })();
+const heeftForms = () => /^https:\/\//.test(FORMS_URL);
+function toonInleveren(){
+  SIM = null;
+  $$('#nav a').forEach(a => a.classList.remove('on'));
+  const opties = WPS.map(w => { const n = LOG.ev.filter(e => e[1] === w.id && e[5] === 'c').length; return `<option value="${w.id}" ${WPS[STAAT.wp].id === w.id ? 'selected' : ''}>${w.titel} (${n} antwoorden)</option>`; }).join('');
+  $('#main').innerHTML = `<div class="wp"><section class="tekst inleverpaneel"><div class="kicker">Inleveren</div><h2>Je code voor de docent</h2>
+    <p>De code bevat je antwoorden in deze tool, maar geen naam. Kopieer de code en plak hem in het inleverformulier${heeftForms() ? '' : ' van je docent'}.</p>
+    <div class="rij"><label>Welke werkplaats? <select class="sel" id="ilwp"><option value="">alle werkplaatsen</option>${opties}</select></label><button class="btn" id="ilmaak">Maak code</button></div>
+    <div id="ilcode"></div>
+    <p class="klein" style="margin-top:24px;color:var(--grijs);font-size:13px">Je antwoorden worden alleen op deze laptop bewaard. <button class="btn g klein" id="ilwis">Logboek wissen</button></p></section><section class="simkol"></section></div>`;
+  $('#ilwp').value = '';
+  $('#ilmaak').onclick = async () => {
+    const r = await maakCode($('#ilwp').value);
+    $('#ilcode').innerHTML = (r.delen.length > 1 ? `<p><b>Je code bestaat uit ${r.delen.length} delen.</b> Plak elk deel in een eigen vak in Forms.</p>` : '') +
+      r.delen.map((d, i) => `<div class="deel"><b>${r.delen.length > 1 ? 'Deel ' + (i + 1) : 'Code'} (${r.aantal} antwoorden)</b><textarea readonly id="ilt${i}">${d}</textarea><button class="btn klein" data-kop="${i}">Kopieer</button></div>`).join('') +
+      (heeftForms() ? `<p style="margin-top:14px"><a class="btn" href="${FORMS_URL}" target="_blank" rel="noopener">Open het inleverformulier ↗</a></p>` : '');
+    $$('[data-kop]').forEach(b => b.onclick = () => { const t = $('#ilt' + b.dataset.kop); t.select(); try { navigator.clipboard.writeText(t.value); } catch (e){ document.execCommand('copy'); } b.textContent = 'Gekopieerd ✓'; });
+  };
+  $('#ilwis').onclick = () => { if (confirm('Weet je zeker dat je je logboek wilt wissen? Lever eerst je code in.')){ LOG = nieuwLog(); bewaarLog(); for (const k in PER_WP) delete PER_WP[k]; toonInleveren(); } };
+}
+$('#inleverknop').onclick = toonInleveren;
+$('#resetknop').onclick = () => { if (confirm('Alle voortgang wissen?')){ STAAT.voortgang = {}; bewaar({}); for (const k in PER_WP) delete PER_WP[k]; open(STAAT.wp); } };
+open(0);
+requestAnimationFrame(lus);
+window.__rm = { WPS, PER_WP, STAAT, LOG: () => LOG, maakCode, exitP, curP };
 </script>
 </body>
 </html>
