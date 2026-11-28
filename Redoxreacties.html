@@ -812,10 +812,10 @@ const SIM1 = {
   },
   zet(m, o){ this.metaal = m; this.opl = o; $('#s1m').value = m; $('#s1o').value = o; this.reset(); },
   reset(){
-    this.erin = false; this.t = 0; this.voortgang = 0; this.anim = []; this.e = []; this.klaar = false;
+    this.erin = false; this.t = 0; this.voortgang = 0; this.anim = []; this.e = []; this.klaar = false; this.L = undefined;
     const M = MET[this.metaal];
-    /* rooster: 4 kolommen × 9 rijen metaalatomen links in de loep */
-    this.rooster = []; for (let k = 0; k < 4; k++) for (let r = 0; r < 9; r++) this.rooster.push({ x: 300 + k * 22, y: 85 + r * 22, s:'M' });
+    /* rooster in cellen (k = kolom, r = rij), helemaal binnen de loep; 4 kolommen metaal, rechts ruimte voor een neerslaglaag */
+    this.rooster = []; for (let k = 0; k < 4; k++) for (let r = 0; r < 9; r++) this.rooster.push({ k, r, x: this.cx(k), y: this.cy(r), s:'M' });
     this.laag = [];
     this.ionen = []; for (let i = 0; i < 9; i++) this.ionen.push(this.nieuwIon(this.opl));
     this.vrij = [];
@@ -824,7 +824,14 @@ const SIM1 = {
     $('#s1vgl').innerHTML = '';
     $('#s1noot').innerHTML = `In de loep: ${spHTML(M.ion === ox.ion ? M.ion : ox.ion)}-ionen in de oplossing. Watermoleculen en de ${o.negNaam} (${spHTML(o.neg)}) zitten er ook, maar zijn niet getekend: de ${o.negNaam} doen niet mee (tribune-ionen).`;
   },
-  nieuwIon(id){ return { x: rnd(420, 560), y: rnd(70, 290), vx: rnd(-14, 14), vy: rnd(-14, 14), id, soort:'ox' }; },
+  cx(k){ return 318 + k * 21; }, cy(r){ return 96 + r * 21; },
+  LX:430, LY:180, LR:150,
+  cel(k, r){ return this.rooster.find(a => a.k === k && a.r === r && a.s !== 'weg'); },
+  nieuwIon(id){
+    for (let n = 0; n < 50; n++){ const x = rnd(this.oppervlak() + 30, 560), y = rnd(50, 310);
+      if (Math.hypot(x - this.LX, y - this.LY) < this.LR - 16) return { x, y, vx: rnd(-14, 14), vy: rnd(-14, 14), id, soort:'ox' }; }
+    return { x: 500, y: 180, vx: 0, vy: 0, id, soort:'ox' };
+  },
   start(){
     if (this.erin) return; this.erin = true;
     const M = MET[this.metaal], O = MET[this.opl];
@@ -838,47 +845,64 @@ const SIM1 = {
     $('#s1vgl').innerHTML = vglHTML(V(`${nM > 1 ? nM + ' ' : ''}${this.metaal} + ${nO > 1 ? nO + ' ' : ''}${O.ion} -> ${nM > 1 ? nM + ' ' : ''}${M.ion} + ${nO > 1 ? nO + ' ' : ''}${this.opl}`));
   },
   update(dt){
+    const a0 = this.anim[0];
     for (const p of this.ionen.concat(this.vrij)){
+      if (a0 && a0.ionen.includes(p)) continue;            /* ionen die naar het oppervlak gaan, bewegen via de animatie */
       p.vx += rnd(-30, 30) * dt; p.vy += rnd(-30, 30) * dt; p.vx *= 0.98; p.vy *= 0.98;
       p.x += p.vx * dt; p.y += p.vy * dt;
-      const minx = this.oppervlak() + 26;
-      if (p.x < minx){ p.x = minx; p.vx = Math.abs(p.vx); } if (p.x > 575){ p.x = 575; p.vx = -Math.abs(p.vx); }
-      if (p.y < 60){ p.y = 60; p.vy = Math.abs(p.vy); } if (p.y > 300){ p.y = 300; p.vy = -Math.abs(p.vy); }
+      const minx = this.oppervlak() + 24;
+      if (p.x < minx){ p.x = minx; p.vx = Math.abs(p.vx); }
+      const dx = p.x - this.LX, dy = p.y - this.LY, d = Math.hypot(dx, dy), max = this.LR - 13;
+      if (d > max){ const nx = dx / d, ny = dy / d; p.x = this.LX + nx * max; p.y = this.LY + ny * max; const vn = p.vx * nx + p.vy * ny; if (vn > 0){ p.vx -= 2 * vn * nx; p.vy -= 2 * vn * ny; } }
     }
     if (!this.erin || this.L === undefined || this.klaar) return;
     this.t += dt;
     if (!this.anim.length && this.t > 1.1){ this.t = 0; this.gebeurtenis(); }
-    for (const a of this.anim){ a.t += dt / 1.2; }
+    for (const a of this.anim){ a.t += dt / 1.4;
+      a.ionen.forEach((ion, j) => { const c = a.doelen[j], u = Math.min(1, a.t * 1.4); ion.x = lerp(ion.x0, c.x, u); ion.y = lerp(ion.y0, c.y, u); }); }
     if (this.anim.length && this.anim[0].t >= 1){ this.afronden(); }
   },
-  oppervlak(){ const m = this.rooster.filter(a => a.s === 'M'); const mx = m.length ? Math.max(...m.map(a => a.x)) : 300; return Math.max(mx, ...this.laag.map(a => a.x)); },
+  /* x van het buitenste bezette roosterpunt */
+  oppervlak(){ const b = this.rooster.filter(a => a.s !== 'weg'); return b.length ? Math.max(...b.map(a => a.x)) : this.cx(0); },
+  /* een metaalatoom is bereikbaar als er rechts van hem niets zit */
+  bloot(){ return this.rooster.filter(a => a.s === 'M' && !this.cel(a.k + 1, a.r)); },
   gebeurtenis(){
-    const opp = this.rooster.filter(a => a.s === 'M'); if (!opp.length || this.ionen.length < this.nO){ this.klaar = true; return; }
-    const maxx = Math.max(...opp.map(a => a.x));
-    const kand = schud(opp.filter(a => a.x === maxx)).slice(0, this.nM);
-    const ionen = this.ionen.slice().sort((a, b) => a.x - b.x).slice(0, this.nO);
-    this.anim = [{ t:0, atomen:kand, ionen, e: [] }];
+    const opp = this.bloot(); if (opp.length < this.nM || this.ionen.length < this.nO){ this.klaar = true; this.slot(); return; }
+    const kand = schud(opp).slice(0, this.nM);
+    /* doelplekken voor de nieuwe atomen: eerst de plekken van de opgeloste metaalatomen, daarna lege plekken direct vóór het oppervlak */
+    const doelen = kand.map(a => ({ k:a.k, r:a.r, x:a.x, y:a.y }));
+    if (doelen.length < this.nO){
+      const vrijeCel = [];
+      for (let r = 0; r < 9; r++){ let k = 0; while (this.cel(k, r) && !kand.includes(this.cel(k, r))) k++; if (k < 7 && !kand.some(a => a.k === k && a.r === r)) vrijeCel.push({ k, r, x:this.cx(k), y:this.cy(r) }); }
+      vrijeCel.sort((p, q) => p.k - q.k || Math.abs(p.r - 4) - Math.abs(q.r - 4));
+      while (doelen.length < this.nO && vrijeCel.length) doelen.push(vrijeCel.shift());
+    }
+    doelen.length = Math.min(doelen.length, this.nO);
+    const ionen = this.ionen.slice().sort((a, b) => a.x - b.x).slice(0, doelen.length);
+    ionen.forEach(p => { p.x0 = p.x; p.y0 = p.y; });
+    this.anim = [{ t:0, atomen:kand, ionen, doelen, e: [] }];
     const a = this.anim[0];
-    for (let k = 0; k < this.L; k++){ const bron = kand[k % kand.length], doel = ionen[k % ionen.length]; a.e.push({ bron, doel, d: k * 0.08 }); }
+    for (let k = 0; k < this.L; k++){ const bron = kand[k % kand.length], doel = ionen[k % ionen.length]; a.e.push({ bron, doel, d: 0.25 + k * 0.08 }); }
   },
   afronden(){
     const a = this.anim[0]; this.anim = [];
-    for (const at of a.atomen){ at.s = 'weg'; this.vrij.push({ x: at.x + 6, y: at.y, vx: rnd(20, 40), vy: rnd(-10, 10), id: this.metaal, soort:'prod' }); }
+    for (const at of a.atomen){ at.s = 'weg'; }
     a.ionen.forEach((ion, j) => {
       this.ionen.splice(this.ionen.indexOf(ion), 1);
-      const opp = this.oppervlak();
-      const y = 85 + ((this.laag.length * 5 + j * 3) % 9) * 22;
-      this.laag.push({ x: Math.max(opp - 4, 300) + 22, y, s:'D' });
+      const d = a.doelen[j]; this.rooster.push({ k:d.k, r:d.r, x:d.x, y:d.y, s:'D' });
     });
+    /* de nieuwe metaalionen gaan de oplossing in */
+    for (const at of a.atomen){ this.vrij.push({ x: at.x + 26, y: at.y, vx: rnd(25, 45), vy: rnd(-12, 12), id: this.metaal, soort:'prod' }); }
     this.voortgang = Math.min(1, this.voortgang + 0.12);
-    if (this.ionen.length < this.nO) this.ionen.push(this.nieuwIon(this.opl), this.nieuwIon(this.opl));
+    if (this.ionen.length < this.nO + 2) this.ionen.push(this.nieuwIon(this.opl), this.nieuwIon(this.opl));
     const M = MET[this.metaal], O = MET[this.opl];
     let wn = `<b>Waarneming:</b> op het ${M.naam} ontstaat ${O.laag}`;
     if (O.opl) wn += ` en de ${O.kleurnaam}e kleur van de oplossing wordt minder`;
     if (M.opl) wn += `${O.opl ? '; ' : ' en '}de oplossing kleurt ${M.kleurnaam}`;
     $('#s1wn').innerHTML = wn + '.';
-    if (this.laag.length > 34) this.klaar = true;
+    if (this.bloot().length < this.nM){ this.klaar = true; this.slot(); }
   },
+  slot(){ const O = MET[this.opl]; const el = $('#s1wn'); if (el && this.voortgang > 0 && !/bedekt/.test(el.innerHTML)) el.innerHTML += ` In de loep is het oppervlak nu bedekt met ${O.naam}.`; },
   draw(){
     const c = this.c; c.clearRect(0, 0, c.W, c.H);
     const M = MET[this.metaal], O = MET[this.opl];
@@ -902,8 +926,7 @@ const SIM1 = {
     c.beginPath(); c.moveTo(bx + 100, by + 110); c.lineTo(lx - lr + 8, ly - 40); c.moveTo(bx + 100, by + 150); c.lineTo(lx - lr + 8, ly + 40); c.stroke(); c.restore();
     c.save(); c.beginPath(); c.arc(lx, ly, lr, 0, Math.PI * 2); c.fillStyle = '#fdfcf8'; c.fill(); c.clip();
     if (oplK){ c.fillStyle = oplK.replace(/[\d.]+\)$/, '0.10)'); c.fillRect(lx - lr, ly - lr, 2 * lr, 2 * lr); }
-    for (const a of this.rooster) if (a.s === 'M') bol(c, a.x, a.y, 10.5, M.kl, this.metaal);
-    for (const a of this.laag) bol(c, a.x, a.y, 10.5, O.kl, this.opl);
+    for (const a of this.rooster){ if (a.s === 'M') bol(c, a.x, a.y, 10.5, M.kl, this.metaal); else if (a.s === 'D') bol(c, a.x, a.y, 10.5, O.kl, this.opl); }
     const ionR = id => MET[id].q === 1 ? 10 : 9;
     for (const p of this.ionen){ const anim = this.anim[0] && this.anim[0].ionen.includes(p); bol(c, p.x, p.y, ionR(p.id), O.ionkl, spUni(O.ion), anim ? 1 : 0.95); }
     for (const p of this.vrij) bol(c, p.x, p.y, ionR(p.id), M.ionkl, spUni(M.ion));
