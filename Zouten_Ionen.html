@@ -109,6 +109,14 @@ a.btn{display:inline-block;text-decoration:none}
 .chip{border:1.5px solid var(--rand2);background:#fff;border-radius:999px;padding:4px 12px;font-size:14px;cursor:pointer;user-select:none;color:var(--inkt)}
 .chip:hover{border-color:#b9ad93}
 .chip.aan{background:var(--nacht);border-color:var(--nacht);color:#fff}
+.ionmat{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--rand2);border-radius:10px;overflow:hidden;max-width:520px}
+.ionmat .kol{padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.ionmat .kol+.kol{border-left:1px solid var(--rand2)}
+.ionmat .kk{font-size:13px;font-weight:600;color:var(--inkt);padding-bottom:4px;border-bottom:1px solid var(--rand2)}
+.ionmat .cel{display:flex;align-items:center;gap:6px}
+.ionmat .cel input.in{flex:1 1 auto;width:100%}
+.ionmat .lees{font-size:14px;min-width:54px}
+.ionmat .erbij{align-self:flex-start;font-size:13px;padding:2px 10px}
 .opties{display:flex;flex-direction:column;gap:6px}
 .optie{border:1.5px solid var(--rand2);background:#fff;border-radius:9px;padding:8px 12px;font-size:14.5px;cursor:pointer;text-align:left;color:var(--inkt)}
 .optie:hover{border-color:#b9ad93}
@@ -633,10 +641,54 @@ function invoerHTML(st, k){
   const knoppen = `<button class="btn" data-ctl="${k}">Controleer</button>` + (EXITMODUS ? '' : `<button class="btn g" data-hint="${k}">Hint</button><button class="btn g" data-toon="${k}" style="display:none">Toon antwoord</button>`);
   if (st.type === 'tekst') return `<div class="rij"><input class="in" id="in${k}" autocomplete="off" spellcheck="false" placeholder="${st.ph || ''}">${knoppen}</div><div class="voorbeeldweergave" id="vw${k}"></div>`;
   if (st.type === 'chips') return `<div class="chips" id="ch${k}">${st.opties.map((x, j) => `<span class="chip" data-j="${j}">${x.html}</span>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
+  if (st.type === 'ionen') return `<div class="ionmat" id="im${k}">${['pos','neg'].map(c => `<div class="kol" data-c="${c}"><div class="kk">${c === 'pos' ? 'positieve ionen' : 'negatieve ionen'}</div>${ionCel(k, c, 0)}<button class="btn g erbij" data-erbij="${c}">+ ion</button></div>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   if (st.type === 'keuze') return `<div class="opties" id="op${k}">${st.opties.map((x, j) => `<button class="optie" data-j="${j}">${x.html}</button>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   if (st.type === 'selects') return `<div class="rij">${st.selects.map((s, j) => `<label style="font-size:14px">${s.lab} <select class="sel" id="se${k}_${j}"><option value="">kies…</option>${s.opties.map(x => `<option value="${x.v}">${x.t}</option>`).join('')}</select></label>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   return '';
 }
+
+const ionCel = (k, c, j) => `<div class="cel"><input class="in" data-c="${c}" autocomplete="off" spellcheck="false" placeholder="${c === 'pos' ? 'bijv. Ti3+' : 'bijv. CrO4 2-'}"><span class="lees"></span></div>`;
+/* één getypt ion lezen: { ion } of { fout } */
+function leesIon(invoer){
+  let t = norm(invoer).replace(/\(aq\)$/, '');
+  if (!t) return { leeg:true };
+  const c = t.match(/^(\d+)(?=[A-Z(])/); if (c) return { fout:'coef' };
+  const ion = ALLE_IONEN.find(i => ionTyp(i) === t);
+  if (ion) return { ion };
+  if (soorten().includes(t) || /\)\d/.test(t)) return { fout:'zout' };
+  if (!/[+-]$/.test(t)) return { fout:'lading' };
+  return { fout:'lezen' };
+}
+/* controle van een ionenmatrix tegen verwachte ion-id's */
+function checkIonen(v, goed){
+  const alle = v.pos.concat(v.neg).filter(x => x.trim());
+  if (!alle.length) return { ok:false, msg:'Typ eerst de ionen in de tabel.' };
+  const gelezen = { pos:[], neg:[] };
+  for (const c of ['pos','neg']) for (const x of v[c]){
+    const r = leesIon(x); if (r.leeg) continue;
+    if (r.fout === 'coef') return { ok:false, msg:'Noteer elk ion één keer, zonder coëfficiënt ervoor.' };
+    if (r.fout === 'zout') return { ok:false, msg:`<b>${mooi(x)}</b> is geen los ion. Een opgelost zout is uit elkaar gevallen in losse ionen.` };
+    if (r.fout === 'lading') return { ok:false, msg:`Bij <b>${mooi(x)}</b> ontbreekt de lading. Een ion is geladen.` };
+    if (r.fout) return { ok:false, msg:`Ik kan <b>${x}</b> niet lezen als ion. Typ bijvoorbeeld <code>Ti3+</code> of <code>CrO4 2-</code>.` };
+    if ((r.ion.q > 0) !== (c === 'pos')) return { ok:false, msg:`${ionHTML(r.ion)} staat in de verkeerde kolom. Kijk naar het teken van de lading.` };
+    gelezen[c].push(r.ion.id);
+  }
+  const ids = gelezen.pos.concat(gelezen.neg), s = new Set(ids);
+  if (s.size < ids.length) return { ok:false, msg:'Je hebt een ion twee keer genoteerd. Noteer elke soort ion één keer.' };
+  const G = new Set(goed);
+  const fout = ids.filter(i => !G.has(i)), mis = goed.filter(i => !s.has(i));
+  if (fout.length){
+    const f = ION[fout[0]], zelfde = goed.find(i => ION[i].f === f.f);
+    if (zelfde) return { ok:false, msg:`Controleer de lading van ${ionHTML(f)}.` };
+    return { ok:false, msg:`${ionHTML(f)} zit niet in de oplossing.` };
+  }
+  if (mis.length){
+    const mp = mis.filter(i => ION[i].q > 0).length, mn = mis.length - mp;
+    return { ok:false, msg:'Je mist nog ' + (mp && mn ? 'een positief en een negatief ion.' : mp ? (mp > 1 ? mp + ' positieve ionen.' : 'een positief ion.') : (mn > 1 ? mn + ' negatieve ionen.' : 'een negatief ion.')) };
+  }
+  return { ok:true };
+}
+const ionenAntw = goed => goed.slice().sort((a, b) => ION[b].q - ION[a].q).map(id => ionHTML(ION[id]) + '(aq)').join(' + ');
 
 function koppelOpdracht(w, p){
   const o = p.serie[p.idx], s = p.st[p.idx];
@@ -652,6 +704,21 @@ function koppelOpdracht(w, p){
       setTimeout(() => inp.focus({ preventScroll:true }), 30);
     }
     $$(`#ch${k} .chip`).forEach(c => c.onclick = () => c.classList.toggle('aan'));
+    const im = $('#im' + k);
+    if (im){
+      const koppelCel = inp => {
+        inp.oninput = () => { const r = leesIon(inp.value), l = inp.nextElementSibling; l.innerHTML = r.ion ? ionHTML(r.ion) : r.leeg ? '' : mooi(inp.value); };
+        inp.onkeydown = e => { if (e.key === 'Enter') controleer(w, p, k); };
+      };
+      $$(`#im${k} input.in`).forEach(koppelCel);
+      $$(`#im${k} [data-erbij]`).forEach(b => b.onclick = () => {
+        const c = b.dataset.erbij, kol = b.parentElement, n = kol.querySelectorAll('.cel').length;
+        if (n >= 6) return;
+        b.insertAdjacentHTML('beforebegin', ionCel(k, c, n));
+        const nw = kol.querySelectorAll('input.in')[n]; koppelCel(nw); nw.focus();
+      });
+      setTimeout(() => { const f = $(`#im${k} input.in`); f && f.focus({ preventScroll:true }); }, 30);
+    }
     $$(`#op${k} .optie`).forEach(c => c.onclick = () => {
       if (!st.meer) $$(`#op${k} .optie`).forEach(x => x !== c && x.classList.remove('aan'));
       c.classList.toggle('aan');
@@ -670,6 +737,7 @@ function koppelOpdracht(w, p){
 function invoerTekst(st, v){
   if (st.type === 'tekst') return v;
   if (st.type === 'chips' || st.type === 'keuze') return v.map(j => kaal(st.opties[j].html)).join(' | ');
+  if (st.type === 'ionen') return '+: ' + v.pos.filter(x => x.trim()).join(', ') + ' | −: ' + v.neg.filter(x => x.trim()).join(', ');
   if (st.type === 'selects') return v.map((x, j) => { const o = st.selects[j].opties.find(y => String(y.v) === String(x)); return o ? kaal(o.t) : '—'; }).join(' | ');
   return JSON.stringify(v);
 }
@@ -677,6 +745,7 @@ function waardeVan(st, k){
   if (st.type === 'tekst') return $('#in' + k).value;
   if (st.type === 'chips') return $$(`#ch${k} .chip.aan`).map(c => +c.dataset.j);
   if (st.type === 'keuze') return $$(`#op${k} .optie.aan`).map(c => +c.dataset.j);
+  if (st.type === 'ionen') return { pos: $$(`#im${k} input[data-c="pos"]`).map(x => x.value), neg: $$(`#im${k} input[data-c="neg"]`).map(x => x.value) };
   if (st.type === 'selects') return st.selects.map((x, j) => $(`#se${k}_${j}`).value);
 }
 function controleer(w, p, k){
@@ -1134,21 +1203,10 @@ WPS.push({
     const inventaris = (zouten, titel, ster) => {
       const zz = zouten.map(p => z(...p));
       const goed = new Set(zz.flatMap(x => [x.kat.id, x.an.id]));
-      const pool = new Set(goed);
-      for (const x of zz){ if (x.kat.id === 'Fe3') pool.add('Fe2'); if (x.kat.id === 'Fe2') pool.add('Fe3'); if (x.an.id === 'SO4') pool.add('SO3'); if (x.an.id === 'S') pool.add('SO4'); }
-      const extra = schud(['Na','K','Ca','Mg','Cl','O','OH','NO3','CO3','SO4','Br']).filter(i => !pool.has(i));
-      while (pool.size < (ster ? 9 : 8) && extra.length) pool.add(extra.pop());
-      const opties = schud(Array.from(pool)).map(id => ({ html: ionHTML(ION[id]) + '(aq)', id }));
-      zz.forEach(x => opties.splice(Math.floor(Math.random() * opties.length), 0, { html: x.html + '(aq)', id: 'zout' }));
       const naam = zz.map(x => x.naam).join(' en ');
       return { titel, ster, geheim: zz.map(x => x.f), vraag: zz.length > 1 ? `Je lost <b>${naam}</b> samen op in water. Welke ionen zijn aanwezig in de oplossing?` : `Welke ionen zijn aanwezig in een oplossing van <b>${naam}</b>?`,
-        stappen:[{ type:'chips', vr:'Klik alle deeltjes aan die in de oplossing aanwezig zijn (water niet meegerekend).', opties,
-          check: v => { const sel = v.map(j => opties[j].id);
-            if (sel.includes('zout')) return { ok:false, msg:'Een opgelost zout bestaat niet meer als formule-eenheden: het ionrooster is uit elkaar gevallen.' };
-            const s = new Set(sel); if (s.size === goed.size && [...goed].every(g => s.has(g))) return { ok:true };
-            if ([...s].every(g => goed.has(g))) return { ok:false, msg:'Je mist nog een ion.' };
-            return { ok:false, msg:'Er zit een ion tussen dat niet in de oplossing zit. Controleer de ladingen.' }; },
-          goed: () => opties.map((x, j) => goed.has(x.id) ? j : -1).filter(j => j >= 0), antwoord: () => [...goed].map(id => ionHTML(ION[id]) + '(aq)').join(' + '), hint:'Stel eerst de verhoudingsformule op. Welke ionen zitten in het zout? Die zijn na het oplossen allemaal los aanwezig.' }] };
+        stappen:[{ type:'ionen', vr:'Noteer in de tabel alle ionen die in de oplossing aanwezig zijn. Gebruik <b>+ ion</b> voor een extra vak.',
+          check: v => checkIonen(v, [...goed]), antwoord: () => ionenAntw([...goed]), hint:'Stel eerst de verhoudingsformule op. Welke ionen zitten in het zout? Die zijn na het oplossen allemaal los aanwezig.' }] };
     };
     const tel = (() => { const zz = z(...kies([['Al','SO4'],['Fe3','SO4'],['Ca','PO4'],['Mg','PO4']])); const n = zz.nk + zz.na;
       const opts = schud([2, 3, n, n + 1, zz.nk * zz.na + 1].filter((x, i, a) => a.indexOf(x) === i)).map(x => ({ html: x + ' ionen', v:x }));
@@ -1394,17 +1452,8 @@ WPS.push({
     const opdr = gekozen.map(p => {
       const zA = zoutVan(p.A), zB = zoutVan(p.B), neerP = p.a.neer[0] || null;
       const ionen = [p.A[0], p.A[1], p.B[0], p.B[1]];
-      const pool = new Set(ionen);
-      for (const id of schud(['Na','K','Ca','Ba','Cl','OH','SO4','NO3','CO3','Ag','Fe2','Fe3','S','I'])){ if (pool.size >= 8) break; pool.add(id); }
-      const chipOpt = schud(Array.from(pool)).map(id => ({ html: ionHTML(ION[id]) + '(aq)', id }));
-      chipOpt.splice(2, 0, { html: zA.html + '(aq)', id:'zout' }); chipOpt.splice(6, 0, { html: zB.html + '(aq)', id:'zout' });
-      const stap1 = { type:'chips', vr:'Welke ionen zijn aanwezig in de twee oplossingen samen?', opties: chipOpt,
-        check: v => { const sel = v.map(j => chipOpt[j].id);
-          if (sel.includes('zout')) return { ok:false, msg:'In een oplossing zijn de zouten uit elkaar gevallen in losse ionen.' };
-          const s = new Set(sel); if (s.size === 4 && ionen.every(i => s.has(i))) return { ok:true };
-          if ([...s].every(i => ionen.includes(i))) return { ok:false, msg:'Je mist nog een ion. Er zitten twee zouten in totaal.' };
-          return { ok:false, msg:'Er zit een ion tussen dat niet in de oplossingen zit.' }; },
-        goed: () => chipOpt.map((x, j) => ionen.includes(x.id) ? j : -1).filter(j => j >= 0), antwoord: () => ionen.map(i => ionHTML(ION[i]) + '(aq)').join(' + '), hint:'Welke ionen zitten in het zout van oplossing A, en welke in het zout van oplossing B?' };
+      const stap1 = { type:'ionen', vr:'Noteer in de tabel alle ionen die in de twee oplossingen samen aanwezig zijn.',
+        check: v => checkIonen(v, ionen), antwoord: () => ionenAntw(ionen), hint:'Welke ionen zitten in het zout van oplossing A, en welke in het zout van oplossing B?' };
       const kand = [[p.A[0], p.B[1]], [p.B[0], p.A[1]], p.A, p.B];
       const kOpt = schud(kand).map(q => ({ html: zoutVan(q).html + ' (' + zoutVan(q).naam + ')', p:q })).concat([{ html:'Er ontstaat geen neerslag.', p:null }]);
       const stap2 = { type:'keuze', meer:true, vr:'Welk zout slaat neer? Gebruik tabel 45A. Kies alles wat van toepassing is.', opties: kOpt,
@@ -1445,12 +1494,9 @@ WPS.push({
     /* ★ tribune-ionen */
     const tp = metNeer.find(p => !gekozen.includes(p)) || metNeer[0];
     const tIonen = [tp.A[0], tp.A[1], tp.B[0], tp.B[1]], tNeer = tp.a.neer[0], tGoed = tIonen.filter(i => i !== tNeer[0] && i !== tNeer[1]);
-    const tOpt = schud(tIonen).map(id => ({ html: ionHTML(ION[id]) + '(aq)', id })).concat([{ html:'geen ionen', id:'geen' }]);
     const trib = { titel:'Tribune-ionen', ster:true, vraag:`Je mengt een <b>${zoutVan(tp.A).naam}</b>-oplossing met een <b>${zoutVan(tp.B).naam}</b>-oplossing. Neem aan dat de ionen die reageren precies in de juiste verhouding aanwezig zijn. Welke ionen zitten na afloop nog in de oplossing?`,
-      stappen:[{ type:'chips', vr:'Klik de ionen aan:', opties:tOpt, check: v => { const s = new Set(v.map(j => tOpt[j].id));
-        if (s.size === 2 && tGoed.every(i => s.has(i))) return { ok:true, msg:'Goed: dit zijn de tribune-ionen.' };
-        return { ok:false, msg:'Nog niet goed. Welk zout slaat neer? De ionen daarvan zijn uit de oplossing verdwenen.' }; },
-        goed: () => tOpt.map((x, j) => tGoed.includes(x.id) ? j : -1).filter(j => j >= 0), antwoord: () => tGoed.map(i => ionHTML(ION[i]) + '(aq)').join(' + '), hint:'Bepaal eerst welk zout neerslaat.' }] };
+      stappen:[{ type:'ionen', vr:'Noteer in de tabel de ionen die na afloop nog in de oplossing zitten.', check: v => { const r = checkIonen(v, tGoed); return r.ok ? { ok:true, msg:'Goed: dit zijn de tribune-ionen.' } : r; },
+        antwoord: () => ionenAntw(tGoed), hint:'Bepaal eerst welk zout neerslaat.' }] };
     return opdr.concat([maak, trib]);
   }
 });
