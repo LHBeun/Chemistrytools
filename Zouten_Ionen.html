@@ -320,6 +320,8 @@ function norm(s){
           .replace(/[−–—]/g, '-').replace(/→|=>|-->|⟶/g, '->').replace(/\^/g, '').replace(/\s+/g, '');
 }
 const naamNorm = s => s.toLowerCase().replace(/\s+/g, '').replace(/-/g, '').replace(/^(het|een)/, '');
+/* naam van een opgeloste stof herkennen ('calciumnitraat', 'calciumnitraat-oplossing'); geeft het paar [kat, an] of null */
+const vindOplossing = v => { const s = naamNorm(v).replace(/oplossing$/, ''); return OPL_G.find(q => naamNorm(zoutVan(q).naam) === s) || null; };
 
 /* ---------- vergelijkingen lezen ---------- */
 let SOORTEN = null;
@@ -569,7 +571,7 @@ function nieuweSerie(w){
   PER_WP[w.id] = { serie, nr, sid: String(nr) + (STAAT.klascode ? '@' + STAAT.klascode : '') + '#' + (Date.now() % 100000).toString(36), idx:0, st: serie.map(() => ({ stap:0, getoond:false, klaar:false, pogingen:{} })) };
   logSerie(w, PER_WP[w.id]);
 }
-/* exit-ticket: drie opdrachten, zonder hint en zonder 'toon antwoord', één poging per stap */
+/* exit-ticket: per werkplaats één opdracht per leerdoel (exitSerie) of de eerste drie, zonder hint en zonder 'toon antwoord', één poging per stap */
 function exitP(w){
   const key = w.id + '#E';
   if (!PER_WP[key]){
@@ -593,7 +595,7 @@ function renderTekst(){
   if (STAAT.tab === 'uitleg'){
     h += w.uitleg() + renderVoorbeeld(w);
   } else if (STAAT.tab === 'exit'){
-    h += `<div class="exitband"><b>Exit-ticket.</b> Drie opdrachten zonder hints. Je hebt per stap één poging; daarna zie je het juiste antwoord. Lever daarna je code in (knop links).</div>` + renderOpdracht(w, exitP(w));
+    h += `<div class="exitband"><b>Exit-ticket.</b> Opdrachten zonder hints. Je hebt per stap één poging; daarna zie je het juiste antwoord. Lever daarna je code in (knop links).</div>` + renderOpdracht(w, exitP(w));
   } else {
     h += renderOpdracht(w, p);
   }
@@ -947,7 +949,8 @@ WPS.push({
       if (n === 3 && SIM1.ionen.length){ SIM1.toon = true; SIM1.stat(); }
     }
   },
-  maakSerie(){
+  exitSerie(){ return this.maakSerie('exit'); },
+  maakSerie(modus){
     const z = (k, a) => zout(ION[k], ION[a]);
     const tekst = (vr, check, antwoord, hint, ph) => ({ type:'tekst', vr, check, antwoord, hint, ph });
     const ionF = (titel, ids) => { const ion = ION[kies(ids)]; return { titel, vraag:`Geef de formule van het <b>${ionNaam(ion)}</b>.`,
@@ -966,21 +969,23 @@ WPS.push({
         if (s === zz.f || s === zz.f + '(s)') return { ok:false, msg:'Dit is de verhoudingsformule. In de ionnotatie schrijf je de ladingen erbij.' };
         return { ok:false, msg:'Nog niet goed. Zet haakjes om een ion als het meer dan één keer voorkomt, bijvoorbeeld <code>Ca2+(Br-)2(s)</code>.' };
       }, () => zz.ionHTML, 'Stel eerst de verhoudingsformule op. Schrijf daarna elk ion mét lading; komt een ion meer dan één keer voor, zet het dan tussen haakjes met het aantal erachter.', 'ionnotatie')].map(x => Object.assign(x, { goed: () => zz.ionTyp })) }; })();
-    const hyd = (() => { const [k, a, n, w] = kies([['Cu','SO4',5,'5'],['Na','CO3',10,'10'],['Mg','SO4',7,'7'],['Ca','SO4',2,'2']]); const zz = z(k, a);
-      const naam = zz.naam + '-' + w + '-water';
-      return { titel:'Hydraat', ster:true, vraag:`Sommige zouten bevatten kristalwater: watermoleculen die in het ionrooster zijn ingebouwd. Geef de formule van <b>${naam}</b>.`,
-        stappen:[tekst('Formule (typ de punt als <code>.</code>):', v => {
-          const s = norm(v).replace(/[.*•⋅·]/g, '·'); const goed = zz.f + '·' + n + 'H2O';
-          if (s === goed) return { ok:true };
-          if (s.startsWith(zz.f) && !s.includes('·')) return { ok:false, msg:'Scheid het zout en het kristalwater met een punt: <code>…·' + n + 'H2O</code>.' };
-          if (!s.startsWith(zz.f)) return { ok:false, msg:'Begin met de verhoudingsformule van het zout zelf.' };
-          return { ok:false, msg:'Het getal in de naam geeft aan hoeveel watermoleculen er per formule-eenheid zijn.' };
-        }, () => `<span class="f">${subHTML(zz.f)}·${n}H<sub>2</sub>O</span>`, 'Schrijf eerst de formule van het zout, dan een punt, dan het aantal watermoleculen met de formule van water.', 'formule van het hydraat')].map(x => Object.assign(x, { goed: () => zz.f + '.' + n + 'H2O' })) }; })();
-    const lading = (() => { const [f, q, xs] = kies([['X2(SO4)3', 3], ['XO2', 4], ['X3(PO4)2', 2], ['X2O', 1]]); const fx = subHTML(f).replace(/X/g, '<i>X</i>');
-      const opts = schud([1, 2, 3, 4, 6]).map(n => ({ html:`<span class="f"><i>X</i><sup>${n === 1 ? '' : n}+</sup></span>`, v:n }));
-      return { titel:'Lading afleiden', ster:true, vraag:`Een metaal <i>X</i> vormt het zout <span class="f">${fx}</span>. Welke lading heeft het ion van <i>X</i>?`,
-        stappen:[{ type:'keuze', vr:'Kies de lading:', opties:opts, check: v => v.length !== 1 ? { ok:false, msg:'Kies één antwoord.' } : opts[v[0]].v === q ? { ok:true, msg:'Goed: de totale negatieve lading wordt verdeeld over de metaalionen.' } : { ok:false, msg:'Nog niet goed. Reken de totale negatieve lading uit en verdeel die over het aantal metaalionen.' },
-          goed: () => [opts.findIndex(o => o.v === q)], antwoord: () => `<span class="f"><i>X</i><sup>${q === 1 ? '' : q}+</sup></span>`, hint:'Hoe groot is de totale negatieve lading in één formule-eenheid? Die moet gelijk zijn aan de totale positieve lading.' }] }; })();
+    const lading = (extra) => { const [f, q] = kies([['X2(SO4)3', 3], ['XO2', 4], ['X3(PO4)2', 2], ['X2O', 1], ['X(NO3)2', 2], ['X2(CO3)3', 3]]); const fx = subHTML(f).replace(/X/g, '<i>X</i>');
+      return { titel: extra ? 'Lading afleiden (extra)' : 'Lading afleiden', ster: !extra, vraag:`Een metaal <i>X</i> vormt het zout <span class="f">${fx}</span>. Welke lading heeft het ion van <i>X</i>?`,
+        stappen:[{ type:'tekst', vr:'Lading van het ion van <i>X</i> (bijvoorbeeld <code>2+</code>):', ph:'lading', check: v => {
+            const t = norm(v).replace(/^x/i, '');
+            const m = t.match(/^(\d?)\+$/) || t.match(/^\+(\d)$/);
+            if (!t) return { ok:false, msg:'Typ eerst een lading.' };
+            if (!m) return { ok:false, msg:'Geef de lading met het teken erbij, bijvoorbeeld <code>2+</code>.' };
+            const n = m[1] === '' ? 1 : +m[1];
+            return n === q ? { ok:true, msg:'Goed: de totale negatieve lading wordt verdeeld over de metaalionen.' } : { ok:false, msg:'Nog niet goed. Reken de totale negatieve lading uit en verdeel die over het aantal metaalionen.' }; },
+          goed: () => (q === 1 ? '' : q) + '+', antwoord: () => `<span class="f"><i>X</i><sup>${q === 1 ? '' : q}+</sup></span>`, hint:'Hoe groot is de totale negatieve lading in één formule-eenheid? Die moet gelijk zijn aan de totale positieve lading.' }] }; };
+    if (modus === 'exit'){
+      /* drie verschillende zouten: geen opgave mag het antwoord van een andere weggeven */
+      const P1 = kies([['Ca','PO4'],['Al','SO4'],['NH4','SO4'],['Mg','NO3'],['Ba','OH'],['NH4','PO4'],['Al','NO3']]);
+      const P2 = kies([['Fe3','SO4'],['Cu','NO3'],['Pb','NO3'],['Fe2','PO4'],['Al','SO4'],['NH4','PO4']].filter(p => p[0] !== P1[0]));
+      const P3 = kies([['Fe3','OH'],['Cr3','SO4'],['Fe2','PO4'],['Cu','NO3'],['Fe3','SO4'],['Pb','OH']].filter(p => p[0] !== P2[0] && p[0] !== P1[0]));
+      return [zoutF('Formule met een samengesteld ion', [P1], ''), zoutN('Naam van een zout', [P2], ''), zoutF('Formule met Romeinse cijfers', [P3], ''), lading(true)];
+    }
     return [
       ionF('Formule van een ion', ['Na','K','Mg','Ba','Zn','Al','Li','Cl','Br','I','S','O','F']),
       ionF('Formule van een samengesteld ion', ['NH4','OH','NO3','SO4','CO3','PO4','SO3','HCO3']),
@@ -991,7 +996,7 @@ WPS.push({
       zoutN('Naam met Romeinse cijfers', [['Fe3','Cl'],['Fe3','SO4'],['Cu','O'],['Cu1','O'],['Pb','I'],['Sn4','O'],['Cr3','O'],['Mn4','O']], 'Leid de lading van het metaalion af uit de lading van het negatieve ion. Die lading komt in Romeinse cijfers in de naam.'),
       zoutF('Formule met Romeinse cijfers', [['Fe3','OH'],['Cu','NO3'],['Pb','I'],['Sn4','Cl'],['Fe2','PO4'],['Cr3','SO4']], 'Het Romeinse cijfer is de lading van het metaalion.'),
       ionnot,
-      hyd, lading
+      lading(false)
     ];
   }
 });
@@ -1200,8 +1205,10 @@ WPS.push({
     ],
     bijStap(n){ if (n === 2){ SIM2.zet('Ca', 'Cl'); setTimeout(() => SIM2.oplossen(), 300); } }
   },
-  maakSerie(){
+  exitSerie(){ return this.maakSerie('exit'); },
+  maakSerie(modus){
     const z = (k, a) => zout(ION[k], ION[a]);
+    const tekst = (vr, check, antwoord, hint, ph) => ({ type:'tekst', vr, check, antwoord, hint, ph });
     const vglStap = (vr, verw, hint) => ({ type:'tekst', vr, ph:'vergelijking met toestandsaanduidingen', check: v => checkVgl(v, verw), antwoord: () => vglHTML(verw), hint, goed: () => vglTyp(verw) });
     const opl1 = (() => { const zz = z(...kies([['Mg','Br'],['K','S'],['Al','Cl'],['Ba','I'],['Na','S']])); return { titel:'Oplosvergelijking', geheim:[zz.f],
       vraag:`Geef de vergelijking van het oplossen van <b>${zz.naam}</b> in water.`, stappen:[vglStap('Oplosvergelijking:', oplosVgl(zz), 'Stel eerst de verhoudingsformule op. Welke ionen ontstaan er, en hoeveel van elk per formule-eenheid?')] }; })();
@@ -1209,23 +1216,26 @@ WPS.push({
       vraag:`Geef de vergelijking van het oplossen van <b>${zz.naam}</b> in water.`, stappen:[vglStap('Oplosvergelijking:', oplosVgl(zz), 'Een samengesteld ion blijft bij het oplossen als één geheel bij elkaar. De haakjes verdwijnen; het getal achter de haakjes wordt de coëfficiënt.')] }; })();
     const damp = (() => { const zz = z(...kies([['Zn','Cl'],['K','PO4'],['Ca','NO3'],['Fe3','Br'],['Na','SO4'],['Cu','NO3']])); return { titel:'Indampen', geheim:[zz.f],
       vraag:`Een oplossing van <b>${zz.naam}</b> wordt ingedampt tot er alleen vast zout over is. Geef de vergelijking van het vormen van het vaste zout.`, stappen:[vglStap('Vergelijking:', indampVgl(zz), 'Bij indampen vormen de ionen weer een ionrooster. De vergelijking is het omgekeerde van de oplosvergelijking.')] }; })();
-    const geleid = (() => {
+    const geleid = () => {
       const [toest, zin, goed] = kies([['s', 'vast', 1], ['l', 'gesmolten', 0], ['aq', 'opgelost', 0]]);
-      const zz = z(...kies([['K','Cl'],['Mg','SO4'],['Na','NO3'],['Ca','Br']]));
-      const opties = [
-        { html:'Ja, want de ionen kunnen bewegen.', g: goed === 0 },
-        { html:'Nee, want de ionen zitten vast in het ionrooster.', g: goed === 1 },
-        { html:'Ja, want de ionen zijn geladen.', g:false },
-        { html:'Ja, want er zijn vrije elektronen.', g:false },
-        { html:'Nee, want een zout is opgebouwd uit moleculen.', g:false },
-        { html:'Nee, want er zijn geen geladen deeltjes.', g:false }];
-      const o = schud(opties);
+      const zz = z(...kies([['K','Cl'],['Mg','SO4'],['Na','NO3'],['Ca','Br'],['Ba','Cl'],['Na','Br']]));   /* zouten die echt smelten (geen ammoniumzouten of nitraten van driewaardige metalen) */
       const wat = toest === 'aq' ? `een oplossing van ${zz.naam}` : `${zin} ${zz.naam}`;
+      const geleidt = goed === 0;
+      const deeltjes = [{ v:'ionen', t:'ionen' }, { v:'elektronen', t:'vrije elektronen' }, { v:'moleculen', t:'moleculen' }];
+      const bew = [{ v:'vast', t:'zitten vast' }, { v:'los', t:'kunnen bewegen' }];
       return { titel:'Stroom geleiden', vraag:`Leg uit of <b>${wat}</b> stroom geleidt.`,
-        stappen:[{ type:'keuze', vr:'Kies de juiste uitleg:', opties:o, check: v => v.length !== 1 ? { ok:false, msg:'Kies één antwoord.' } : o[v[0]].g ? { ok:true } :
-          o[v[0]].html.includes('geladen.') ? { ok:false, msg:'Ionen zijn altijd geladen, ook in een vast zout. Waar hangt het dan van af?' } : { ok:false, msg:'Nog niet goed. Stroom is transport van geladen deeltjes.' },
-          goed: () => [o.findIndex(x => x.g)], antwoord: () => o.find(x => x.g).html, hint:'Stroom is transport van geladen deeltjes. Welke geladen deeltjes zijn er, en kunnen ze bewegen?' }] };
-    })();
+        stappen:[
+          { type:'tekst', vr:'Geleidt het? Typ <code>ja</code> of <code>nee</code>.', ph:'ja of nee', check: v => { const t = norm(v).toLowerCase();
+              if (t !== 'ja' && t !== 'nee') return { ok:false, msg:'Typ ja of nee.' };
+              return (t === 'ja') === geleidt ? { ok:true } : { ok:false, msg:'Nog niet goed. Stroom is transport van geladen deeltjes: zijn die er, en kunnen ze bewegen?' }; },
+            goed: () => geleidt ? 'ja' : 'nee', antwoord: () => geleidt ? 'ja' : 'nee', hint:'Stroom is transport van geladen deeltjes. Welke geladen deeltjes zijn er, en kunnen ze bewegen?' },
+          { type:'selects', vr:'Welke geladen deeltjes zijn er, en wat doen ze?', selects:[{ lab:'Er zijn', opties:deeltjes }, { lab:'en die', opties:bew }],
+            check: v => { if (!v[0] || !v[1]) return { ok:false, msg:'Kies bij allebei iets.' };
+              if (v[0] !== 'ionen') return { ok:false, msg: v[0] === 'moleculen' ? 'Een zout is opgebouwd uit ionen, niet uit moleculen.' : 'Vrije elektronen zijn er in een metaal. Een zout is opgebouwd uit ionen.' };
+              if ((v[1] === 'los') !== geleidt) return { ok:false, msg: geleidt ? 'In een gesmolten zout en in een oplossing zitten de ionen niet meer vast in het ionrooster.' : 'In een vast zout zitten de ionen vast in het ionrooster.' };
+              return { ok:true, msg: geleidt ? 'Goed: de ionen kunnen bewegen, dus er is transport van geladen deeltjes.' : 'Goed: de ionen zijn wel geladen, maar zitten vast. Er is dus geen transport van geladen deeltjes.' }; },
+            goed: () => ['ionen', geleidt ? 'los' : 'vast'], antwoord: () => 'ionen, die ' + (geleidt ? 'kunnen bewegen' : 'vastzitten in het ionrooster'), hint:'Ionen zijn altijd geladen. Waar hangt het dan van af?' }] };
+    };
     const inventaris = (zouten, titel, ster) => {
       const zz = zouten.map(p => z(...p));
       const goed = new Set(zz.flatMap(x => [x.kat.id, x.an.id]));
@@ -1235,14 +1245,32 @@ WPS.push({
           check: v => checkIonen(v, [...goed]), antwoord: () => ionenAntw([...goed]), hint:'Stel eerst de verhoudingsformule op. Welke ionen zitten in het zout? Die zijn na het oplossen allemaal los aanwezig.' }] };
     };
     const tel = (() => { const zz = z(...kies([['Al','SO4'],['Fe3','SO4'],['Ca','PO4'],['Mg','PO4']])); const n = zz.nk + zz.na;
-      const opts = schud([2, 3, n, n + 1, zz.nk * zz.na + 1].filter((x, i, a) => a.indexOf(x) === i)).map(x => ({ html: x + ' ionen', v:x }));
       return { titel:'Ionen tellen', ster:true, vraag:`Hoeveel ionen ontstaan er als één formule-eenheid <b>${zz.naam}</b> (${zz.html}) oplost?`,
-        stappen:[{ type:'keuze', vr:'Kies:', opties:opts, check: v => v.length !== 1 ? { ok:false, msg:'Kies één antwoord.' } : opts[v[0]].v === n ? { ok:true, msg:`Goed: ${zz.nk} ${ionHTML(zz.kat)} en ${zz.na} ${ionHTML(zz.an)}.` } : { ok:false, msg:'Nog niet goed. Let op: een samengesteld ion blijft één ion.' },
-          goed: () => [opts.findIndex(o => o.v === n)], antwoord: () => `${n} ionen: ${zz.nk} ${ionHTML(zz.kat)} en ${zz.na} ${ionHTML(zz.an)}`, hint:'Schrijf de oplosvergelijking op en tel de ionen rechts van de pijl.' }] }; })();
-    return [opl1, opl2, damp, geleid,
+        stappen:[{ type:'tekst', vr:'Aantal ionen:', ph:'getal', check: v => { const t = norm(v); if (!/^\d+$/.test(t)) return { ok:false, msg:'Typ een getal.' };
+            return +t === n ? { ok:true, msg:`Goed: ${zz.nk} ${ionHTML(zz.kat)} en ${zz.na} ${ionHTML(zz.an)}.` } : { ok:false, msg:'Nog niet goed. Let op: een samengesteld ion blijft één ion.' }; },
+          goed: () => String(n), antwoord: () => `${n} ionen: ${zz.nk} ${ionHTML(zz.kat)} en ${zz.na} ${ionHTML(zz.an)}`, hint:'Schrijf de oplosvergelijking op en tel de ionen rechts van de pijl.' }] }; })();
+    const TELW = { 1:'mono', 2:'di', 3:'tri', 4:'tetra', 5:'penta', 6:'hexa', 7:'hepta', 8:'octa', 9:'nona', 10:'deca' };
+    const hyd = (extra) => { const [k, a, n] = kies([['Cu','SO4',5],['Na','CO3',10],['Mg','SO4',7],['Ca','SO4',2],['Ba','Cl',2]]); const zz = z(k, a);
+      const naam = zz.naam + '-' + TELW[n] + 'hydraat';
+      return { titel: extra ? 'Hydraat (extra)' : 'Hydraat', ster: !extra, vraag:`Sommige zouten bevatten kristalwater: watermoleculen die in het ionrooster zijn ingebouwd. Geef de formule van <b>${naam}</b>.`,
+        stappen:[Object.assign(tekst('Formule:', v => {
+          const t = norm(v).replace(/[.*•⋅·]/g, '·'); const goed = zz.f + '·' + n + 'H2O';
+          if (t === goed) return { ok:true };
+          if (t.startsWith(zz.f) && !t.includes('·')) return { ok:false, msg:'Scheid het zout en het kristalwater met een punt: <code>…·' + n + 'H2O</code>.' };
+          if (!t.startsWith(zz.f)) return { ok:false, msg:'Begin met de verhoudingsformule van het zout zelf.' };
+          return { ok:false, msg:'Het Griekse telwoord in de naam geeft aan hoeveel watermoleculen er per formule-eenheid zijn: di = 2, penta = 5, hepta = 7, deca = 10.' };
+        }, () => `<span class="f">${subHTML(zz.f)}·${n}H<sub>2</sub>O</span>`, 'Schrijf eerst de formule van het zout, dan een punt, dan het aantal watermoleculen met de formule van water.', 'formule van het hydraat'), { goed: () => zz.f + '.' + n + 'H2O' })] }; };
+    if (modus === 'exit'){
+      const e1 = (() => { const zz = z(...kies([['Al','SO4'],['Fe3','SO4'],['NH4','PO4'],['Ca','NO3'],['Al','NO3'],['NH4','SO4']])); return { titel:'Oplosvergelijking', geheim:[zz.f],
+        vraag:`Geef de vergelijking van het oplossen van <b>${zz.naam}</b> in water.`, stappen:[vglStap('Oplosvergelijking:', oplosVgl(zz), '')] }; })();
+      return [e1,
+        inventaris(kies([[['Fe3','SO4'],['K','NO3']], [['Al','NO3'],['Na','SO4']], [['NH4','PO4'],['Ca','Cl']], [['Cu','NO3'],['Al','SO4']]]), 'Ionen in een oplossing van twee zouten'),
+        geleid(), hyd(true)];
+    }
+    return [opl1, opl2, damp, geleid(),
       inventaris([kies([['Na','CO3'],['Al','Cl'],['K','PO4'],['Ba','NO3'],['Fe3','SO4']])], 'Ionen in een oplossing'),
       inventaris(kies([[['K','Cl'],['Mg','SO4']], [['Na','NO3'],['Ca','Cl']], [['NH4','Cl'],['Na','SO4']], [['Cu','SO4'],['Zn','NO3']]]), 'Twee zouten samen', true),
-      tel];
+      tel, hyd(false)];
   }
 });
 
@@ -1473,7 +1501,7 @@ WPS.push({
       const a = mengAnalyse(A, B);
       if (a.raar || a.matig.length) continue;
       if (a.neer.some(q => q.join() === 'Ag,Cl')) continue;   /* zilverchloride is het voorbeeld */
-      if (EXIT_PAREN.some(([X, Y]) => (X.join() === A.join() && Y.join() === B.join()) || (X.join() === B.join() && Y.join() === A.join()))) continue;   /* bewaard voor het exit-ticket */
+      if (EXIT_PAREN.concat([[['Zn','SO4'], ['NH4','Cl']]]).some(([X, Y]) => (X.join() === A.join() && Y.join() === B.join()) || (X.join() === B.join() && Y.join() === A.join()))) continue;   /* bewaard voor het exit-ticket */
       paren.push({ A, B, a });
     }
     const metNeer = schud(paren.filter(p => p.a.neer.length === 1)), zonder = schud(paren.filter(p => p.a.neer.length === 0));
@@ -1486,18 +1514,23 @@ WPS.push({
     const doel = kies([['Ba','SO4'],['Pb','I'],['Ca','CO3'],['Cu','OH'],['Zn','PO4'],['Fe3','OH'],['Mg','PO4']]);
     const zd = zoutVan(doel);
     const keuzes = schud([['Na','Cl'],['Na','OH'],['Na','SO4'],['Na','CO3'],['Na','PO4'],['K','I'],['Ba','NO3'],['Pb','NO3'],['Ca','NO3'],['Cu','NO3'],['Zn','NO3'],['Fe3','NO3'],['Mg','NO3'],['Ba','Cl'],['Cu','SO4']]);
-    const maak = { titel:'Zelf een neerslag maken', ster:true, vraag:`Je wilt vast <b>${zd.naam}</b> (${zd.html}) maken door twee oplossingen te mengen. Er mag geen ander zout neerslaan. Welke twee oplossingen gebruik je?`,
-      stappen:[{ type:'selects', vr:'Kies twee oplossingen:', selects:[0, 1].map(j => ({ lab: j ? 'en' : 'Meng', opties: keuzes.map(q => ({ v:q.join('|'), t: zoutVan(q).naam + '-oplossing' })) })),
-        check: v => { if (!v[0] || !v[1]) return { ok:false, msg:'Kies twee oplossingen.' };
-          const A = v[0].split('|'), B = v[1].split('|');
-          if (A.join() === B.join()) return { ok:false, msg:'Kies twee verschillende oplossingen.' };
-          const a = mengAnalyse(A, B); const heeft = a.neer.some(q => q.join() === doel.join());
-          if (!heeft) return { ok:false, msg:'Met deze twee oplossingen ontstaat geen ' + zd.naam + '. Welk ion moet uit welke oplossing komen?' };
-          if (a.neer.length > 1 || a.matig.length || a.raar) return { ok:false, msg:'Er ontstaat wel ' + zd.naam + ', maar er slaat (of reageert) ook nog iets anders. Kies oplossingen met ionen die verder niet neerslaan, zoals natrium- of nitraationen.' };
-          return { ok:true, msg:'Goed: de andere ionen blijven als tribune-ionen in de oplossing.' }; },
-        goed: () => { for (const A of keuzes) for (const B of keuzes){ const a = mengAnalyse(A, B); if (A.join() !== B.join() && a.neer.length === 1 && a.neer[0].join() === doel.join() && !a.matig.length && !a.raar) return [A.join('|'), B.join('|')]; } return null; }, antwoord: () => { const Ap = keuzes.find(q => q[0] === doel[0] && opl(q[0], q[1]) === 'g' && ['NO3','Cl','SO4'].includes(q[1])), Bp = keuzes.find(q => q[1] === doel[1] && ['Na','K'].includes(q[0]));
-          return (Ap && Bp) ? zoutVan(Ap).naam + '-oplossing en ' + zoutVan(Bp).naam + '-oplossing (bijvoorbeeld)' : 'een oplossing met ' + ionHTML(ION[doel[0]]) + ' en een oplossing met ' + ionHTML(ION[doel[1]]); },
-        hint:'Je hebt een oplossing nodig met het positieve ion en een oplossing met het negatieve ion. Natrium- en nitraationen slaan nooit neer.' }] };
+    const maak = { titel:'Zelf een neerslag maken', ster:true, eerste:null, vraag:`Je wilt vast <b>${zd.naam}</b> (${zd.html}) maken door twee oplossingen te mengen. Er mag geen ander zout neerslaan. Welke twee oplossingen gebruik je?`, stappen:[] };
+    const herken = v => { if (!norm(v)) return { fout:'Typ eerst een naam.' }; const q = vindOplossing(v); return q ? { q } : { fout:'Deze naam herken ik niet als een goed oplosbaar zout. Typ de naam van het zout dat in de oplossing is opgelost.' }; };
+    maak.stappen.push({ type:'tekst', vr:'Naam van de eerste oplossing:', ph:'naam van een oplossing', check: v => { const r = herken(v); if (r.fout) return { ok:false, msg:r.fout };
+        if (!r.q.includes(doel[0]) && !r.q.includes(doel[1])) return { ok:false, msg:'In deze oplossing zit geen van de ionen die je nodig hebt voor ' + zd.naam + '.' };
+        maak.eerste = r.q; return { ok:true, msg:'Goed.' }; },
+      goed: () => maak.eerste ? zoutVan(maak.eerste).naam : '', antwoord: () => { const Ap = keuzes.find(q => q[0] === doel[0] && ['NO3','Cl','SO4'].includes(q[1]) && opl(q[0], q[1]) === 'g'); maak.eerste = maak.eerste || Ap || null; return Ap ? 'bijvoorbeeld ' + zoutVan(Ap).naam + '-oplossing' : 'een oplossing met ' + ionHTML(ION[doel[0]]); },
+      hint:'Je hebt een oplossing nodig met het positieve ion en een oplossing met het negatieve ion. Natrium- en nitraationen slaan nooit neer.' });
+    maak.stappen.push({ type:'tekst', vr:'Naam van de tweede oplossing:', ph:'naam van een oplossing', check: v => { const r = herken(v); if (r.fout) return { ok:false, msg:r.fout };
+        const A = maak.eerste, B = r.q; if (!A) return { ok:false, msg:'Geef eerst een goede eerste oplossing.' };
+        if (A.join() === B.join()) return { ok:false, msg:'Kies twee verschillende oplossingen.' };
+        const a = mengAnalyse(A, B); const heeft = a.neer.some(q => q.join() === doel.join());
+        if (!heeft) return { ok:false, msg:'Met deze twee oplossingen ontstaat geen ' + zd.naam + '. Welk ion moet uit welke oplossing komen?' };
+        if (a.neer.length > 1 || a.matig.length || a.raar) return { ok:false, msg:'Er ontstaat wel ' + zd.naam + ', maar er slaat (of reageert) ook nog iets anders. Kies oplossingen met ionen die verder niet neerslaan, zoals natrium- of nitraationen.' };
+        return { ok:true, msg:'Goed: de andere ionen blijven als tribune-ionen in de oplossing.' }; },
+      goed: () => { const A = maak.eerste; if (!A) return ''; const B = OPL_G.find(q => { if (q.join() === A.join()) return false; const a = mengAnalyse(A, q); return a.neer.length === 1 && a.neer[0].join() === doel.join() && !a.matig.length && !a.raar; }); return B ? zoutVan(B).naam : ''; },
+      antwoord: () => { const A = maak.eerste; const B = A && OPL_G.find(q => { if (q.join() === A.join()) return false; const a = mengAnalyse(A, q); return a.neer.length === 1 && a.neer[0].join() === doel.join() && !a.matig.length && !a.raar; }); return B ? 'bijvoorbeeld ' + zoutVan(B).naam + '-oplossing' : 'een oplossing met ' + ionHTML(ION[doel[1]]); },
+      hint:'Welk ion heb je nog nodig? Kies een oplossing waarvan het andere ion nergens mee neerslaat.' });
     /* ★ tribune-ionen */
     const tp = metNeer.find(p => !gekozen.includes(p)) || metNeer[0];
     const tIonen = [tp.A[0], tp.A[1], tp.B[0], tp.B[1]], tNeer = tp.a.neer[0], tGoed = tIonen.filter(i => i !== tNeer[0] && i !== tNeer[1]);
@@ -1510,7 +1543,7 @@ WPS.push({
 
 
 /* ---------- werkplaats 3: één mengopdracht (ionen → tabel → vergelijking of 'geen') ---------- */
-const EXIT_PAREN = [[['Fe3','NO3'], ['K','OH']], [['Zn','SO4'], ['NH4','Cl']]];
+const EXIT_PAREN = [[['Fe3','NO3'], ['K','OH']], [['NH4','SO4'], ['Zn','Cl']]];
 function mengOpdracht(A, B, opt = {}){
   const a = mengAnalyse(A, B), neerP = a.neer[0] || null;
   const zA = zoutVan(A), zB = zoutVan(B);
@@ -1542,7 +1575,7 @@ function mengOpdracht(A, B, opt = {}){
     antwoord: () => neerP ? vglHTML(verw) : 'geen: er ontstaat geen neerslag',
     hint:'Is een nieuwe combinatie slecht oplosbaar (s)? Schrijf dan voor de pijl alleen de ionen die het neergeslagen zout vormen, in de verhouding van de formule, en na de pijl het zout met (s). Zo niet, typ dan: geen.' };
   const o = { titel: opt.titel || 'Neerslag of niet?', mengsel:[A, B], neerP, vglStap:2,
-    vraag:`Je mengt een <b>${zA.naam}</b>-oplossing met een <b>${zB.naam}</b>-oplossing.`, stappen:[stap1, stap2, stap3] };
+    vraag: opt.formule ? `Je mengt een oplossing van <b>${zA.html}</b> met een oplossing van <b>${zB.html}</b>.` : `Je mengt een <b>${zA.naam}</b>-oplossing met een <b>${zB.naam}</b>-oplossing.`, stappen:[stap1, stap2, stap3] };
   if (opt.tribune) o.stappen.push({ type:'ionen', vr:'Welke ionen zijn tribune-ionen? Noteer ze in de tabel.',
     check: v => { const r = checkIonen(v, trib); return r.ok ? { ok:true, msg:'Goed: dit zijn de tribune-ionen.' } : r; },
     antwoord: () => ionenAntw(trib), hint:'Tribune-ionen doen niet mee aan de reactie: ze zitten na afloop nog los in de oplossing.' });
@@ -1550,13 +1583,13 @@ function mengOpdracht(A, B, opt = {}){
 }
 /* vast exit-ticket voor werkplaats 3 (gelijk aan het exit-ticket van de les) */
 function exitSerieReacties(){
-  const e1 = mengOpdracht(...EXIT_PAREN[0], { titel:'Neerslag of niet?', tribune:true });
-  const e2 = mengOpdracht(...EXIT_PAREN[1], { titel:'Neerslag of niet?' });
+  const e1 = mengOpdracht(...EXIT_PAREN[0], { titel:'Neerslag of niet?', tribune:true, formule:true });
+  const e2 = mengOpdracht(...EXIT_PAREN[1], { titel:'Neerslag of niet?', formule:true });
   /* extra: fosfaationen verwijderen */
   const kandidaten = OPL_G.filter(q => q[0] !== 'K' && opl(q[0], 'PO4') === 's' && opl('K', q[1]) === 'g');
   const e3 = { titel:'Ionen verwijderen (extra)', kat:'Ca',
     vraag:'Je wilt de fosfaationen uit een <b>kaliumfosfaat</b>-oplossing verwijderen door een andere oplossing toe te voegen. Er mag geen ander zout neerslaan.', stappen:[] };
-  const vindZout = v => { const s = naamNorm(v).replace(/oplossing$/, ''); return OPL_G.find(q => naamNorm(zoutVan(q).naam) === s); };
+  const vindZout = vindOplossing;
   e3.stappen.push({ type:'tekst', vr:'Geef de naam van een oplossing die je kunt toevoegen.', ph:'naam van de oplossing',
     check: v => {
       if (!v.trim()) return { ok:false, msg:'Typ eerst een naam.' };
