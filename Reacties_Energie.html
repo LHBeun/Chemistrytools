@@ -500,8 +500,10 @@ function exitP(w){
   const key = w.id + '#E';
   if (!PER_WP[key]){
     const volle = metZaad(STAAT.klascode && STAAT.klascode + '|' + w.id + '|exit', () => w.maakSerie());
+    /* exit: de opdrachten die het leerdoel (de complexe vraag) meten; een ★-opdracht met exitExtra komt erbij als extra */
     const kand = volle.filter(o => !o.ster && !o.geenExit), ex = kand.filter(o => o.exit);
-    const serie = (ex.length ? ex : kand).slice(0, 3);
+    const extra = volle.filter(o => o.exitExtra).map(o => Object.assign(o, { titel: o.titel + ' (extra)', ster:false }));
+    const serie = (ex.length ? ex : kand).slice(0, 3).concat(extra);
     PER_WP[key] = { serie, exit:true, sid: 'E' + (STAAT.klascode ? '@' + STAAT.klascode : '') + '#' + (Date.now() % 100000).toString(36), idx:0, st: serie.map(() => ({ stap:0, getoond:false, klaar:false, pogingen:{}, fout:{} })) };
     logSerie(w, PER_WP[key]);
   }
@@ -520,7 +522,7 @@ function renderTekst(){
   if (STAAT.tab === 'uitleg'){
     h += w.uitleg() + renderVoorbeeld(w);
   } else if (STAAT.tab === 'exit'){
-    h += `<div class="exitband"><b>Exit-ticket.</b> Drie opdrachten zonder hints. Je hebt per stap één poging; daarna zie je het juiste antwoord. Lever daarna je code in (knop links).</div>` + renderOpdracht(w, exitP(w));
+    h += `<div class="exitband"><b>Exit-ticket.</b> Opdrachten zonder hints. Je hebt per stap één poging; daarna zie je het juiste antwoord. Lever daarna je code in (knop links).</div>` + renderOpdracht(w, exitP(w));
   } else {
     h += renderOpdracht(w, p);
   }
@@ -1164,7 +1166,7 @@ WPS.push({
       typeStap('c   Zilverbromide op fotopapier ontleedt door licht in zilver en broom.', 'f')] });
     /* 2 soort ontleding */
     const [s1, g1] = kies(W2_SOORT);
-    uit.push({ titel:'Soort ontleding', exit:true, vraag: s1, stappen:[keuzeStap('Welke soort reactie is dit?', SOORT.map(x => ({ html:x.t, g: x.v === g1, fb: g1 === 'g' ? 'Er ontstaat hier geen nieuwe stof: het is een faseovergang.' : x.v === 'g' ? 'Er ontstaan nieuwe stoffen, dus het is wel een ontleding.' : '' })),
+    uit.push({ titel:'Soort ontleding', vraag: s1, stappen:[keuzeStap('Welke soort reactie is dit?', SOORT.map(x => ({ html:x.t, g: x.v === g1, fb: g1 === 'g' ? 'Er ontstaat hier geen nieuwe stof: het is een faseovergang.' : x.v === 'g' ? 'Er ontstaan nieuwe stoffen, dus het is wel een ontleding.' : '' })),
       { vast:true, hint:'Ontstaan er nieuwe stoffen? Zo ja: welke energievorm zorgt voor de ontleding?', fout:'Nog niet goed. Welke energievorm zorgt hier voor de reactie?' })] });
     /* 3 element of verbinding */
     const its = schud(W2_EV.filter(x => x.g === 'e')).slice(0, 3).concat(schud(W2_EV.filter(x => x.g === 'v')).slice(0, 2), Math.random() < 0.6 ? schud(W2_EV.filter(x => x.g === 'm')).slice(0, 1) : schud(W2_EV.filter(x => x.g === 'v')).slice(2, 3));
@@ -1182,7 +1184,7 @@ WPS.push({
       vglStap('Maak de vergelijking kloppend.', v3, { ontleding:true, hint:'Begin met een atoomsoort die maar in één stof na de pijl voorkomt.' })] });
     /* 6 afleiden */
     const [prod4, at4] = kies(W2_AFLEID);
-    uit.push({ titel:'Wat zat erin?', vraag:`Een stof ontleedt. Er ontstaan ${prod4}.`, stappen:[
+    uit.push({ titel:'Wat zat erin?', exit:true, vraag:`Een stof ontleedt. Er ontstaan ${prod4}.`, stappen:[
       keuzeStap('Is de beginstof een element of een verbinding?', [{ html:'een verbinding', g:true }, { html:'een element', fb:'Een element kun je niet ontleden.' }, { html:'dat kun je niet weten', fb:'De stof is ontleed, dus je weet het wel.' }], { vast:true }),
       chipsStap('Uit welke atoomsoorten is de beginstof opgebouwd?', ['C','H','O','N','S','Cl','Ag','Cu'].map(a => ({ html:a, g: at4.includes(a), fb:'Deze atoomsoort zit in geen van de producten.' })), { vast:true, hint:'Bij een ontleding komen alle atomen van de producten uit de beginstof. Er komt niets bij uit de lucht.', mist:'Je mist nog een atoomsoort. Kijk naar alle producten.' })] });
     /* ★ onbekende stof onderzoeken */
@@ -1389,11 +1391,11 @@ WPS.push({
         { html:'Aardgas is opgebouwd uit C-atomen en hout niet.', fb:'Hout is ook opgebouwd uit onder andere C-atomen.' }], { vast:true, hint: UIT })] });
     /* 2 fossiel of niet */
     const its2 = schud(W3_SOORT.filter(x => x.g === 'f')).slice(0, 3).concat(schud(W3_SOORT.filter(x => x.g === 'b')).slice(0, 3), schud(W3_SOORT.filter(x => x.g === 'g')).slice(0, 1));
-    uit.push({ titel:'Fossiel of niet?', exit:true, vraag:'Geef bij elke brandstof aan wat voor brandstof het is.', stappen:[selectsStap('Maak een keuze bij elke brandstof.', schud(its2),
+    uit.push({ titel:'Fossiel of niet?', vraag:'Geef bij elke brandstof aan wat voor brandstof het is.', stappen:[selectsStap('Maak een keuze bij elke brandstof.', schud(its2),
       [{ v:'f', t:'fossiele brandstof' }, { v:'b', t:'biobrandstof' }, { v:'g', t:'geen van beide' }], { hint:'Een fossiele brandstof is miljoenen jaren geleden ontstaan in de bodem. Een biobrandstof wordt gemaakt uit planten (of mest) van nu.' })] });
     /* 3 koolstofkringloop */
     const its3 = schud(W3_KRING.filter(x => x.g === 'o')).slice(0, 2).concat(schud(W3_KRING.filter(x => x.g === 'a')).slice(0, 3), schud(W3_KRING.filter(x => x.g === 'g')).slice(0, 1));
-    uit.push({ titel:'De koolstofkringloop', vraag:'In de simulatie zie je de koolstofkringloop.', sim:{ brandstof:'hout' }, stappen:[
+    uit.push({ titel:'De koolstofkringloop', exit:true, vraag:'In de simulatie zie je de koolstofkringloop.', sim:{ brandstof:'hout' }, stappen:[
       simStap('Kies <i>hout of houtpellets</i>, zet <i>nieuwe planten groeien terug</i> uit en laat de tijd minstens 20 jaar lopen. Klik daarna op <i>Controleer</i>.', () => SIMK.brandstof === 'hout' && !SIMK.herplant && SIMK.jaar >= 20, {
         doe: () => { SIMK.zetBrandstof('hout'); SIMK.herplant = false; $('#k_her').checked = false; SIMK.reset(); SIMK.spring(20); },
         antw:'Zie de simulatie: hout, zonder nieuwe planten, 20 jaar.', hint:'Kies eerst de brandstof, haal het vinkje weg en klik op Start.', fout:'Dat klopt nog niet. Staat de brandstof op hout, is het vinkje weg en is het minstens 20 jaar?' }),
@@ -1406,7 +1408,7 @@ WPS.push({
       keuzeStap(`Ontstaat er koolstofdioxide bij het verbranden van ${bio}?`, [{ html:'ja', g:true }, { html:'nee', fb:'CO<sub>2</sub>-neutraal betekent niet dat er geen CO<sub>2</sub> ontstaat.' }], { vast:true, hint:'Uit welke atoomsoorten is een biobrandstof opgebouwd?' })] });
     /* 5 milieu */
     const its = schud(W3_MILIEU).slice(0, 5);
-    uit.push({ titel:'Brandstoffen en het milieu', exit:true, vraag:'Bij het verbranden van fossiele brandstoffen ontstaan verschillende stoffen.', stappen:[selectsStap('Welk milieuprobleem hoort bij welke stof?', its,
+    uit.push({ titel:'Brandstoffen en het milieu', vraag:'Bij het verbranden van fossiele brandstoffen ontstaan verschillende stoffen.', stappen:[selectsStap('Welk milieuprobleem hoort bij welke stof?', its,
       [{ v:'b', t:'versterkt broeikaseffect' }, { v:'z', t:'zure regen' }, { v:'g', t:'giftig gas' }, { v:'f', t:'fijnstof' }], { hint:'Zwavel- en stikstofoxiden vormen met water zuren. Koolstofdioxide houdt warmte vast in de atmosfeer.' })] });
     /* 6 waterstof */
     const goed = schud(W3_H2.filter(x => x[1])).slice(0, 2), fout = schud(W3_H2.filter(x => !x[1])).slice(0, 3);
@@ -1414,7 +1416,7 @@ WPS.push({
     /* ★ rekenen */
     const [nm, f] = kies(W3_REKEN), m = Math.round(rnd(80, 480)) / 10, vgl = verbrandVgl(f);
     const Mb = molmassa(f), nb = m / Mb, r = vgl.R.find(x => x[1] === 'CO2')[0] / vgl.L[0][0], nc = nb * r, Mc = molmassa('CO2'), mc = nc * Mc;
-    uit.push({ titel:'Hoeveel CO₂?', ster:true, vraag:`Er verbrandt ${nl(m, 1)} g ${nm}. De reactievergelijking is: ${vglHTML(vgl)}<br>Bereken hoeveel gram ${fHTML('CO2')} er ontstaat. Gebruik: ${amLijst(f + 'O2')}.`, stappen:[
+    uit.push({ titel:'Hoeveel CO₂?', ster:true, exitExtra:true, vraag:`Er verbrandt ${nl(m, 1)} g ${nm}. De reactievergelijking is: ${vglHTML(vgl)}<br>Bereken hoeveel gram ${fHTML('CO2')} er ontstaat. Gebruik: ${amLijst(f + 'O2')}.`, stappen:[
       getalStap(`Bereken de molaire massa van ${fHTML(f)}.`, Mb, { eh: EH.gmol, antw: `${Object.entries(telAtomen(f)).map(([k, n]) => n + ' × ' + nl(AM[k], AM[k] < 2 ? 3 : 2)).join(' + ')} = ${nl(Mb, 2)} ${EH.gmol}`, hint:'Tel de massa\'s van alle atomen in het molecuul bij elkaar op.' }),
       getalStap(`Bereken het aantal mol ${fHTML(f)}.`, nb, { eh:'mol', fouten:[[Mb / m, 'Je hebt de molaire massa door de massa gedeeld. Het aantal mol is de massa gedeeld door de molaire massa.']], antw: `${br(nl(m, 1) + ' g', nl(Mb, 2) + ' ' + EH.gmol)} = ${sig(nb, 3)} mol`, hint:'Aantal mol = massa gedeeld door molaire massa.' }),
       getalStap(`Bereken het aantal mol ${fHTML('CO2')} dat ontstaat.`, nc, { eh:'mol', fouten: r !== 1 ? [[nb, 'Gebruik de molverhouding uit de reactievergelijking.']] : [], antw: r === 1 ? `De molverhouding ${fHTML(f)} : ${fHTML('CO2')} is 1 : 1, dus ${sig(nc, 3)} mol` : `De molverhouding ${fHTML(f)} : ${fHTML('CO2')} is 1 : ${r}, dus ${r} × ${sig(nb, 3)} mol = ${sig(nc, 3)} mol`, hint:'Kijk naar de coëfficiënten in de reactievergelijking.' }),
