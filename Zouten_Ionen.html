@@ -105,6 +105,7 @@ a.btn{display:inline-block;text-decoration:none}
 .fb.goed{background:var(--goedbg);color:#255c3d}
 .fb.fout{background:var(--foutbg);color:#7c2c22}
 .fb.hint{background:var(--hint);color:#6b4d12}
+.fb.typ{background:#e8eef6;color:#2b4a6b;border:1px dashed #8aa3c0}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
 .chip{border:1.5px solid var(--rand2);background:#fff;border-radius:999px;padding:4px 12px;font-size:14px;cursor:pointer;user-select:none;color:var(--inkt)}
 .chip:hover{border-color:#b9ad93}
@@ -132,7 +133,11 @@ a.btn{display:inline-block;text-decoration:none}
 .optie{border:1.5px solid var(--rand2);background:#fff;border-radius:9px;padding:8px 12px;font-size:14.5px;cursor:pointer;text-align:left;color:var(--inkt)}
 .optie:hover{border-color:#b9ad93}
 .optie.aan{border-color:var(--nacht);background:#eef2f6}
-.typtip{font-size:12.5px;color:var(--grijs);margin-top:14px;line-height:1.5}
+.typtip{font-size:12.5px;color:var(--grijs);margin-top:14px;line-height:1.5;border-top:1px solid #e3dccb;padding-top:8px}
+.typtip summary{cursor:pointer;font-weight:600;color:#5d6b78}
+.typtip ul{margin:6px 0 4px 18px;padding:0}
+.typtip li{margin:2px 0}
+.typtip[open] summary{margin-bottom:2px}
 .typtip code{font-family:var(--mono);background:#ebe4d4;border-radius:4px;padding:0 4px;font-size:12px}
 .klaarbanner{background:var(--goedbg);border:1px solid #bcdcc8;color:#255c3d;border-radius:11px;padding:12px 15px;margin:4px 0 12px}
 
@@ -185,6 +190,15 @@ body.beamer table.b45{font-size:15px}
   .app{grid-template-columns:1fr}
   aside{position:static;height:auto}
 }
+.samenv{margin-top:26px;border-top:2px solid #e3dccb;padding-top:14px}
+.samenv h3{margin:0 0 4px}.samenv .klein{font-size:12.5px;color:var(--grijs)}
+.svwp{background:#fbf8f1;border:1px solid #e6dfcf;border-radius:10px;padding:10px 14px;margin:10px 0}
+.svkop{font-weight:700;margin-bottom:4px}.svkop span{font-weight:400;color:var(--grijs);font-size:13px}
+.svwp ul{list-style:none;margin:0;padding:0}.svwp li{display:flex;gap:10px;align-items:center;padding:5px 0;border-bottom:1px dashed #e6dfcf}
+.svic{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px}
+.svt{flex:1;font-size:14px}.svt small{display:block;font-size:12px;color:var(--grijs)}
+.sv-goed .svic{background:#5aa37c;color:#fff}.sv-hulp .svic{background:#e2a84b;color:#fff}.sv-nog .svic{background:#c0574a;color:#fff}
+.svexit{font-size:13.5px;margin-top:8px}.svlet{font-size:13px;margin-top:6px;background:var(--hint);color:#6b4d12;border-radius:7px;padding:6px 9px}
 @media print{aside,.simkol{display:none}.wp{display:block}}
 </style>
 </head>
@@ -464,13 +478,14 @@ function nieuwLog(){ return { t0: Date.now(), ev: [], ctx: {} }; }
 let LOG = (() => { try { const l = JSON.parse(localStorage.getItem(LOGKEY)); return l && l.ev ? l : nieuwLog(); } catch (e){ return nieuwLog(); } })();
 function bewaarLog(){ if (LOG.ev.length > 4000) LOG.ev = LOG.ev.slice(-4000); try { localStorage.setItem(LOGKEY, JSON.stringify(LOG)); } catch (e){} }
 const kaal = h => String(h == null ? '' : h).replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
-/* gebeurtenis: [tijd s, werkplaats-id, serie, opdracht, stap, soort (c/h/a), invoer, goed 1/0, melding] */
+/* gebeurtenis: [tijd s, werkplaats-id, serie, opdracht, stap, soort, invoer, goed 1/0, melding]
+   soort: c controleer · h hint · a antwoord getoond · v typfout (telt niet als poging) · p plakken · x activiteit */
 function logEv(w, p, k, soort, invoer, ok, msg){
   LOG.ev.push([Math.round((Date.now() - LOG.t0) / 1000), w.id, p.sid, p.idx, k, soort, invoer == null ? '' : String(invoer).slice(0, 160), ok ? 1 : 0, kaal(msg).slice(0, 160)]);
   bewaarLog();
 }
 function logSerie(w, p){
-  LOG.ctx[w.id + '|' + p.sid] = { kc: STAAT.klascode || '', x: p.exit ? 1 : 0, o: p.serie.map(o => [kaal(o.titel), kaal(o.vraag).slice(0, 220), o.ster ? 1 : 0, o.stappen.map(st => kaal(st.vr).slice(0, 140))]) };
+  LOG.ctx[w.id + '|' + p.sid] = { kc: STAAT.klascode || '', x: p.exit ? 1 : 0, o: p.serie.map(o => [kaal(o.titel), kaal(o.vraag).slice(0, 220), o.ster ? 1 : 0, o.stappen.map(st => kaal(st.vr).slice(0, 140)), o.doel || 0]) };
   bewaarLog();
 }
 /* activiteit (lezen, scrollen, simulatie): hoogstens één keer per 30 s, telt mee voor actieve tijd, niet als antwoord */
@@ -604,7 +619,7 @@ function renderTekst(){
   let h = `<div class="kicker">${w.ster ? 'Werkplaats ★ · verdieping' : 'Werkplaats ' + (STAAT.wp + 1) + ' · ' + w.par}</div><h2>${w.titel}</h2>
     <div class="tabs"><button data-t="uitleg" class="${STAAT.tab === 'uitleg' ? 'on' : ''}">Uitleg en voorbeeld</button>
     <button data-t="opd" class="${STAAT.tab === 'opd' ? 'on' : ''}">Opdrachten<span class="tel">${nGoed}/${nTot}</span></button>
-    <button data-t="exit" class="${STAAT.tab === 'exit' ? 'on' : ''}">Exit-ticket<span class="tel">${nExit}/3</span></button></div>`;
+    <button data-t="exit" class="${STAAT.tab === 'exit' ? 'on' : ''}">Exit-ticket<span class="tel">${nExit}/${pe ? pe.serie.length : 3}</span></button></div>`;
   if (STAAT.tab === 'uitleg'){
     h += w.uitleg() + renderVoorbeeld(w);
   } else if (STAAT.tab === 'exit'){
@@ -657,11 +672,16 @@ function renderOpdracht(w, p){
     const volgende = p.idx < p.serie.length - 1;
     h += `<div class="rij" style="margin-top:6px">${volgende ? `<button class="btn" id="volgende">Volgende opdracht ▸</button>` : ''}${o.naKlaar ? `<span class="waarneming">${o.naKlaar()}</span>` : ''}</div>`;
   }
-  h += `<div class="typtip">${w.typtip || TYPTIP}</div>`;
+  h += `<details class="typtip"${p.idx === 0 ? ' open' : ''}><summary>Zo typ je in deze tool</summary>${w.typtip || TYPTIP}</details>`;
   return h;
 }
 let EXITMODUS = false;
-const TYPTIP = 'Zo typ je (voorbeelden met titaan en chromaat): <code>Ti2(CrO4)3</code> · ion <code>Ti3+</code> of <code>CrO4 2-</code> · pijl <code>-></code> · toestand <code>(s)</code> <code>(aq)</code> <code>(l)</code> · coëfficiënt ervoor: <code>3 CrO4 2-(aq)</code>.';
+const TYPTIP = `<ul>
+  <li>Elk elementsymbool begint met een hoofdletter: <code>Na2O</code>, niet <code>na2o</code>. Let op: <code>Co</code> is iets anders dan <code>CO</code>.</li>
+  <li>Een ion: eerst het getal, dan het teken: <code>Ca2+</code>, <code>Ag+</code>. Bij een samengesteld ion een spatie ervoor: <code>CrO4 2-</code>.</li>
+  <li>De pijl typ je als <code>-></code> (min-teken en groter-dan-teken).</li>
+  <li>De toestand tussen haakjes, met kleine letters: <code>(s)</code> <code>(l)</code> <code>(aq)</code>. De coëfficiënt ervoor: <code>2 Na+(aq)</code>.</li></ul>
+  <span>Een typfout telt niet als poging, ook niet in het exit-ticket.</span>`;
 
 function invoerHTML(st, k){
   const knoppen = `<button class="btn" data-ctl="${k}">Controleer</button>` + (EXITMODUS ? '' : `<button class="btn g" data-hint="${k}">Hint</button><button class="btn g" data-toon="${k}" style="display:none">Toon antwoord</button>`);
@@ -791,6 +811,14 @@ function controleer(w, p, k){
   const waarde = waardeVan(st, k);
   const r = st.check(waarde);
   const fb = $('#fb' + k);
+  const leeg = st.type === 'tekst' ? !norm(String(waarde || '')) : st.type === 'ionen' ? !waarde.pos.concat(waarde.neg).some(x => String(x || '').trim())
+    : (st.type === 'chips' || st.type === 'keuze') ? !waarde.length : st.type === 'selects' ? waarde.every(x => !x) : false;
+  if (!r.ok && leeg){ fb.className = 'fb toon typ'; fb.innerHTML = r.msg || 'Vul eerst iets in.'; return; }
+  if (!r.ok){
+    /* typfout (vorm, niet inhoud): melding, telt niet als poging — ook niet in het exit-ticket */
+    const vf = vormFout(st, waarde);
+    if (vf){ logEv(w, p, k, 'v', invoerTekst(st, waarde), false, vf); fb.className = 'fb toon typ'; fb.innerHTML = '<b>Typfout:</b> ' + vf + ' Pas het aan en klik opnieuw op Controleer.'; return; }
+  }
   logEv(w, p, k, 'c', invoerTekst(st, waarde), r.ok, r.ok ? '' : r.msg);
   if (p.exit){
     if (r.ok){ fb.className = 'fb toon goed'; fb.innerHTML = 'Goed.'; setTimeout(() => stapGoed(w, p, k), 650); }
@@ -803,6 +831,37 @@ function controleer(w, p, k){
     fb.className = 'fb toon fout'; fb.innerHTML = r.msg;
     if (s.pogingen[k] >= 2) $(`[data-toon="${k}"]`).style.display = '';
   }
+}
+/* vormfouten: hoe je iets typt, niet wat je antwoordt. Geen automatische correctie: Co ≠ CO.
+   Een lading als +2 of een ontbrekende (…) om aq telt alleen als typfout als het antwoord
+   mét de juiste schrijfwijze goed zou zijn. */
+function vormFout(st, waarde){
+  let goed = '';
+  try { goed = st.goed ? st.goed() : ''; } catch (e){ goed = ''; }
+  if (Array.isArray(goed)) goed = '';
+  goed = String(goed || '');
+  const formule = /[A-Z]/.test(goed) && !/^[a-z]/.test(goed);
+  const laadFix = t => t.replace(/([A-Za-z0-9])([+-])(\d)(?![\d])/g, (m, a, tk, d) => a + d + tk);
+  const okMet = v => { try { return st.check(v).ok; } catch (e){ return false; } };
+  if (st.type === 'ionen' && waarde && waarde.pos){
+    const cellen = waarde.pos.concat(waarde.neg).map(x => String(x || '').trim()).filter(Boolean);
+    if (cellen.some(x => /[a-z]/i.test(x) && !/[A-Z]/.test(x))) return 'elk elementsymbool begint met een hoofdletter, bijvoorbeeld <code>Ca2+</code> en <code>Ag+</code>.';
+    const fix = { pos: waarde.pos.map(x => laadFix(String(x || ''))), neg: waarde.neg.map(x => laadFix(String(x || ''))) };
+    if (JSON.stringify(fix) !== JSON.stringify(waarde) && okMet(fix)) return 'schrijf de lading als getal en dan het teken: <code>Ca2+</code>, niet <code>Ca+2</code>.';
+    return null;
+  }
+  if (st.type !== 'tekst' || !formule) return null;
+  const ruw = String(waarde || ''), t = norm(ruw);
+  if (!t) return null;
+  if (/[a-z]/i.test(t) && !/[A-Z]/.test(t)) return 'elk elementsymbool begint met een hoofdletter, bijvoorbeeld <code>Na2O</code>.';
+  if (t.toLowerCase() === norm(goed).toLowerCase() && t !== norm(goed)) return 'let op hoofdletters en kleine letters: <code>Co</code> (kobalt) is iets anders dan <code>CO</code>.';
+  if (/->/.test(goed)){
+    if (/=/.test(t) || /(^|[^-])>/.test(t)) return 'typ de pijl als <code>-></code> (min-teken en groter-dan-teken).';
+  }
+  if (/\(aq\)/.test(goed) && /aq/i.test(t) && t.replace(/\(aq\)/g, '').match(/aq/i)) return 'zet de toestand tussen haakjes, met kleine letters: <code>(aq)</code>.';
+  const lf = laadFix(t);
+  if (lf !== t && okMet(lf)) return 'schrijf de lading als getal en dan het teken: <code>Ca2+</code>, niet <code>Ca+2</code>.';
+  return null;
 }
 function stapGoed(w, p, k){
   const o = p.serie[p.idx], s = p.st[p.idx];
@@ -1002,7 +1061,7 @@ WPS.push({
     if (modus === 'a') return [
       D(ionF('Formule van een ion', ['Na','K','Mg','Ba','Zn','Al','Li','Cl','Br','I','S','O','F']), 1),
       D(ionNA, 2),
-      D(zoutF('Formule van een zout', [['Al','O'],['Ca','F'],['Al','Br'],['K','S'],['Na','O'],['Li','O'],['Mg','I'],['Al','S']], 'Zoek de ladingen op en maak de totale lading nul.'), 1),
+      D(zoutF('Formule van een zout', [['Al','O'],['Ca','F'],['Al','Br'],['K','S'],['Li','O'],['Mg','I'],['Al','S']], 'Zoek de ladingen op en maak de totale lading nul.'), 1),
       D(zoutN('Naam van een zout', [['Mg','Br'],['Na','S'],['Al','I'],['Li','O'],['Ca','F']], 'Naam van het positieve ion + naam van het negatieve ion, met -ide.'), 2),
       D(zoutN('Naam met Romeinse cijfers', [['Fe3','Cl'],['Cu','O'],['Cu1','O'],['Pb','I'],['Sn4','O'],['Cr3','O'],['Mn4','O']], 'Leid de lading van het metaalion af uit de lading van het negatieve ion. Die lading komt in Romeinse cijfers in de naam.'), 2),
       D(zoutF('Formule met Romeinse cijfers', [['Pb','I'],['Sn4','Cl'],['Fe3','O'],['Cr3','Cl'],['Cu1','S']], 'Het Romeinse cijfer is de lading van het metaalion.'), 2),
@@ -1923,6 +1982,98 @@ $('#kcknop').onclick = () => {
 $('#kcin').onkeydown = e => { if (e.key === 'Enter') $('#kcknop').click(); };
 toonKc();
 
+/* ---------- samenvatting voor de leerling (alleen op het scherm, gaat niet mee in de code) ---------- */
+function samenvatting(wpId){
+  const lijst = WPS.filter(w => !wpId || w.id === wpId);
+  const delen = [];
+  for (const w of lijst){
+    const ev = LOG.ev.filter(e => e[1] === w.id && 'cha'.includes(e[5]));
+    if (!ev.length) continue;
+    /* per opdracht (serie + nummer) */
+    const opd = new Map();
+    for (const e of ev){
+      const key = e[2] + '|' + e[3];
+      if (!opd.has(key)){ const c = LOG.ctx[w.id + '|' + e[2]], o = c && c.o && c.o[e[3]];
+        opd.set(key, { exit: e[2][0] === 'E', titel: o ? o[0] : '', ster: o ? !!o[2] : false, nStap: o ? o[3].length : 1, doel: o && o[4] ? o[4] : 0, ev: [] }); }
+      opd.get(key).ev.push(e);
+    }
+    const res = [];
+    for (const o of opd.values()){
+      let status;
+      if (o.exit){
+        const c = o.ev.filter(e => e[5] === 'c');
+        const goedStap = new Set(c.filter(e => e[7]).map(e => e[4]));
+        status = c.some(e => !e[7]) || goedStap.size < o.nStap ? 'nog' : 'goed';
+      } else {
+        let direct = true, af = true;
+        if (o.ev.some(e => e[5] === 'a')) { status = 'nog'; res.push(Object.assign(o, { status })); continue; }
+        for (let k = 0; k < o.nStap; k++){
+          const es = o.ev.filter(e => e[4] === k), c = es.filter(e => e[5] === 'c');
+          if (!c.some(e => e[7])){ af = false; break; }
+          if (!c[0][7] || es.some(e => e[5] === 'h')) direct = false;
+        }
+        status = !af ? 'nog' : direct ? 'goed' : 'hulp';
+      }
+      res.push(Object.assign(o, { status }));
+    }
+    /* per leerdoel; het exit-ticket telt zwaarder */
+    const doelen = (w.doelen || []).map((t, i) => ({ nr: i + 1, t, opd: res.filter(o => o.doel === i + 1) }));
+    const rest = res.filter(o => !o.doel || !(w.doelen || [])[o.doel - 1]);
+    if (rest.length) doelen.push({ nr: 0, t: w.doelen ? 'Overige opdrachten' : 'Opdrachten', opd: rest });
+    for (const d of doelen){
+      if (!d.opd.length){ d.oordeel = null; continue; }
+      if (d.opd.some(o => o.exit && o.status === 'nog')){ d.oordeel = 'nog'; continue; }
+      let som = 0, gew = 0;
+      for (const o of d.opd){ const g = o.exit ? 2 : 1; gew += g; som += g * (o.status === 'goed' ? 1 : o.status === 'hulp' ? 0.5 : 0); }
+      const sc = som / gew; d.oordeel = sc >= 0.85 ? 'goed' : sc >= 0.45 ? 'hulp' : 'nog';
+    }
+    /* exit-score: het laatst gemaakte exit-ticket */
+    const exitSids = [...new Set(ev.filter(e => e[2][0] === 'E').map(e => e[2]))];
+    let exitTxt = 'Exit-ticket: nog niet gemaakt.';
+    if (exitSids.length){
+      const sid = exitSids[exitSids.length - 1], c = LOG.ctx[w.id + '|' + sid], n = c && c.o ? c.o.length : 0;
+      const eo = res.filter(o => o.exit && [...opd.entries()].some(([k, v]) => v === o && k.startsWith(sid + '|')));
+      exitTxt = `Exit-ticket: ${eo.filter(o => o.status === 'goed').length} van de ${n || eo.length} opdrachten goed` + (eo.length < n ? ` (${n - eo.length} nog niet gedaan)` : '') + '.';
+    }
+    /* meest gegeven melding */
+    const tel = {};
+    for (const e of ev) if (e[5] === 'c' && !e[7] && e[8] && !/^Typ eerst|^Kies /.test(e[8])) tel[e[8]] = (tel[e[8]] || 0) + 1;
+    const top = Object.entries(tel).sort((a, b) => b[1] - a[1])[0];
+    delen.push({ w, doelen: doelen.filter(d => d.oordeel), exitTxt, letop: top && top[1] >= 2 ? top : null });
+  }
+  return delen;
+}
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const OORDEEL = { goed:['✓', 'Gaat goed', 'sv-goed'], hulp:['◐', 'Lukt met hulp', 'sv-hulp'], nog:['✗', 'Nog oefenen', 'sv-nog'] };
+function samenvattingHTML(delen){
+  if (!delen.length) return '';
+  let h = '<div class="samenv"><h3>Jouw samenvatting</h3><p class="klein">Alleen voor jou: dit gaat niet mee in de code. ✓ = in één keer goed zonder hint · ◐ = goed met een hint of na een extra poging · ✗ = antwoord bekeken, niet afgemaakt of fout in het exit-ticket.</p>';
+  const tekst = [];
+  for (const d of delen){
+    h += `<div class="svwp"><div class="svkop">${d.w.titel} <span>${d.w.par}</span></div><ul>`;
+    tekst.push(d.w.titel + ' (' + d.w.par + ')');
+    for (const g of d.doelen){
+      const [ic, lab, cl] = OORDEEL[g.oordeel];
+      const oefen = g.oordeel !== 'goed' && !d.w.ster ? ` <button class="btn g klein" data-oefen="${d.w.id}|${g.nr}">Oefen opnieuw</button>` : '';
+      h += `<li class="${cl}"><span class="svic">${ic}</span><span class="svt">${g.t}<small>${lab} · ${g.opd.length} opdracht${g.opd.length === 1 ? '' : 'en'}</small></span>${oefen}</li>`;
+      tekst.push(`  ${ic} ${g.t} — ${lab}`);
+    }
+    h += `</ul><div class="svexit">${d.exitTxt}</div>`;
+    tekst.push('  ' + d.exitTxt);
+    if (d.letop){ h += `<div class="svlet"><b>Let op</b> (kreeg je ${d.letop[1]} keer): ${esc(d.letop[0])}</div>`; tekst.push(`  Let op (${d.letop[1]}×): ${d.letop[0]}`); }
+    h += '</div>';
+  }
+  h += `<button class="btn klein" id="svkop">Kopieer samenvatting</button></div>`;
+  return { html: h, tekst: tekst.join('\n') };
+}
+function oefenDoel(wpId, nr){
+  const i = WPS.findIndex(w => w.id === wpId); if (i < 0) return;
+  open(i); const w = WPS[i];
+  nieuweSerie(w);
+  const p = PER_WP[w.id], j = p.serie.findIndex(o => o.doel === +nr);
+  p.idx = j < 0 ? 0 : j;
+  STAAT.tab = 'opd'; renderTekst(); zetOpdrachtInSim(); window.scrollTo(0, 0);
+}
 /* ---------- inleveren: code maken ---------- */
 async function comprimeer(t){
   const bytes = new TextEncoder().encode(t);
@@ -1960,28 +2111,138 @@ function toonInleveren(){
     $('#ilcode').innerHTML = (r.delen.length > 1 ? `<p><b>Je code bestaat uit ${r.delen.length} delen.</b> Plak elk deel in een eigen vak in Forms.</p>` : '') +
       r.delen.map((d, i) => `<div class="deel"><b>${r.delen.length > 1 ? 'Deel ' + (i + 1) : 'Code'} (${r.aantal} antwoorden)</b><textarea readonly id="ilt${i}">${d}</textarea><button class="btn klein" data-kop="${i}">Kopieer</button></div>`).join('') +
       (heeftForms() ? `<p style="margin-top:14px"><a class="btn" href="${FORMS_URL}" target="_blank" rel="noopener">Open het inleverformulier ↗</a></p>` : '');
+    const sv = samenvattingHTML(samenvatting($('#ilwp').value));
+    if (sv){ $('#ilcode').insertAdjacentHTML('beforeend', sv.html);
+      $('#svkop').onclick = () => { try { navigator.clipboard.writeText(sv.tekst); } catch (e){ const t = document.createElement('textarea'); t.value = sv.tekst; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); } $('#svkop').textContent = 'Gekopieerd ✓'; };
+      $$('[data-oefen]').forEach(b => b.onclick = () => { const [id, nr] = b.dataset.oefen.split('|'); oefenDoel(id, nr); }); }
     $$('[data-kop]').forEach(b => b.onclick = () => { const t = $('#ilt' + b.dataset.kop); t.select(); try { navigator.clipboard.writeText(t.value); } catch (e){ document.execCommand('copy'); } b.textContent = 'Gekopieerd ✓'; });
   };
   $('#ilwis').onclick = () => { if (confirm('Weet je zeker dat je je logboek wilt wissen? Lever eerst je code in.')){ LOG = nieuwLog(); bewaarLog(); for (const k in PER_WP) delete PER_WP[k]; toonInleveren(); } };
 }
 $('#inleverknop').onclick = toonInleveren;
 $('#resetknop').onclick = () => { if (confirm('Alle voortgang wissen?')){ STAAT.voortgang = {}; bewaar({}); for (const k in PER_WP) delete PER_WP[k]; open(STAAT.wp); } };
+/* ---------- uitleg en voorbeeld per les (4.1a t/m 4.4b) ---------- */
+const LES = {
+  '41a': {
+    uitleg: () => `
+    <p>Een zout is opgebouwd uit <b>ionen</b>: positieve ionen (metaalionen) en negatieve ionen (niet-metaalionen). In een vast zout zitten de ionen vast op hun plek in een <b>ionrooster</b>.</p>
+    <p>Een zout is als geheel <b>ongeladen</b>: de totale positieve lading is even groot als de totale negatieve lading. Daardoor zitten de ionen in een vaste verhouding in het zout.</p>
+    <div class="kader binas">De formules en ladingen van ionen vind je in <b>Binas tabel 45</b>.</div>
+    <h3>De verhoudingsformule</h3>
+    <ul><li>Eerst het positieve ion, dan het negatieve ion.</li><li>Geen ladingen in de formule.</li><li>De kleinst mogelijke gehele getallen: ${zout(ION.Mg, ION.Cl).html}.</li></ul>
+    <h3>De naam</h3>
+    <p>Naam van het positieve ion + naam van het negatieve ion, die eindigt op <b>-ide</b>: ${zout(ION.Mg, ION.Cl).html} heet <b>magnesiumchloride</b>.</p>
+    <p>Sommige metalen kunnen ionen met verschillende ladingen vormen. Dan zet je de lading van het metaalion in Romeinse cijfers in de naam. Die lading leid je af uit de negatieve ionen: in ${zout(ION.Mn2, ION.Cl).html} zitten twee ${ionHTML(ION.Cl)}, samen −2, dus het metaalion is ${ionHTML(ION.Mn2)}. De naam is <b>mangaan(II)chloride</b>. In de formule staat geen Romeins cijfer.</p>`,
+    voorbeeld: {
+      vraag: 'Geef de verhoudingsformule van chroom(III)sulfide.',
+      stappen: [
+        `Het Romeinse cijfer III is de lading van het metaalion: ${ionHTML(ION.Cr3)}. Sulfide is ${ionHTML(ION.S)} (Binas tabel 45).`,
+        `Maak de lading nul. Het kleinste getal dat deelbaar is door 3 en door 2 is 6: twee ${ionHTML(ION.Cr3)} geven +6 en drie ${ionHTML(ION.S)} geven −6. In de simulatie zie je het ionrooster.`,
+        `Verhouding 2 : 3, zonder ladingen: <b>${zout(ION.Cr3, ION.S).html}</b>.`
+      ],
+      bijStap(n){
+        if (n === 1) SIM1.kies('Cr3', 'S');
+        if (n === 2){ SIM1.kies('Cr3', 'S'); for (const i of [ION.Cr3, ION.S, ION.Cr3, ION.S, ION.S]) SIM1.voeg(i); }
+        if (n === 3 && SIM1.ionen.length){ SIM1.toon = true; SIM1.stat(); }
+      }
+    }
+  },
+  '41b': {
+    uitleg: () => `
+    <p>Sommige ionen zijn opgebouwd uit meerdere atomen: <b>samengestelde ionen</b>, zoals ${ionHTML(ION.SO4)} en ${ionHTML(ION.NH4)}. Zo'n ion blijft als één geheel bij elkaar. De lading hoort bij het hele ion.</p>
+    <div class="kader binas">De formules, ladingen en namen van samengestelde ionen vind je in <b>Binas tabel 45</b>.</div>
+    <h3>De verhoudingsformule</h3>
+    <ul><li>Dezelfde regels als bij 4.1a: positief ion eerst, geen ladingen, kleinste gehele getallen.</li>
+    <li>Zit een samengesteld ion er <b>meer dan één keer</b> in, dan zet je het tussen <b>haakjes</b> met het aantal erachter: ${zout(ION.Ca, ION.OH).html}.</li>
+    <li>Zit het er één keer in, dan geen haakjes: ${zout(ION.K, ION.SO4).html}.</li>
+    <li>Om een ion van één atoom zet je nooit haakjes.</li></ul>
+    <h3>De naam</h3>
+    <p>Naam van het positieve ion + naam van het negatieve ion. Een samengesteld ion houdt zijn eigen naam: sulfaat, nitraat, hydroxide, carbonaat, fosfaat.</p>
+    <p>Romeinse cijfers leid je weer af uit de negatieve ionen: in ${zout(ION.Mn2, ION.SO4).html} zit één ${ionHTML(ION.SO4)}, dus het metaalion is ${ionHTML(ION.Mn2)}: <b>mangaan(II)sulfaat</b>.</p>`,
+    voorbeeld: {
+      vraag: 'Geef de verhoudingsformule en de naam van het zout dat is opgebouwd uit magnesiumionen en fosfaationen.',
+      stappen: [
+        `Zoek de ionen op: ${ionHTML(ION.Mg)} en ${ionHTML(ION.PO4)}.`,
+        `Maak de lading nul. Het kleinste getal dat deelbaar is door 2 en door 3 is 6: drie ${ionHTML(ION.Mg)} geven +6 en twee ${ionHTML(ION.PO4)} geven −6. In de simulatie zie je het ionrooster.`,
+        `Verhouding 3 : 2. Fosfaat is samengesteld en zit er twee keer in, dus haakjes: <b>${zout(ION.Mg, ION.PO4).html}</b>. Naam: <b>magnesiumfosfaat</b> (magnesium vormt maar één soort ion, dus geen Romeins cijfer).`
+      ],
+      bijStap(n){
+        if (n === 1) SIM1.kies('Mg', 'PO4');
+        if (n === 2){ SIM1.kies('Mg', 'PO4'); for (const i of [ION.Mg, ION.PO4, ION.Mg, ION.PO4, ION.Mg]) SIM1.voeg(i); }
+        if (n === 3 && SIM1.ionen.length){ SIM1.toon = true; SIM1.stat(); }
+      }
+    }
+  },
+  '42a': {
+    uitleg: () => `
+    <p>Als een zout oplost in water, valt het ionrooster uit elkaar. Elk ion wordt omringd door watermoleculen: dat heet <b>hydratatie</b>.</p>
+    <p>Watermoleculen zijn polair. De O-kant (δ−) richt zich naar een positief ion, de H-kant (δ+) naar een negatief ion. In de simulatie neem je dat waar als je het zout laat oplossen.</p>
+    <h3>De oplosvergelijking</h3>
+    <p>Links het vaste zout met <b>(s)</b>, rechts de losse ionen in water met <b>(aq)</b>. De coëfficiënten volgen uit de verhoudingsformule. Een samengesteld ion blijft bij het oplossen één geheel. Water schrijf je niet als deeltje in de vergelijking.</p>
+    <h3>Stroom geleiden</h3>
+    <p>Elektrische stroom is transport van geladen deeltjes. Een stof geleidt dus alleen als er geladen deeltjes zijn die kunnen bewegen.</p>
+    <ul><li>Vast zout <b>(s)</b>: de ionen zitten vast in het ionrooster → geen stroom.</li><li>Gesmolten zout <b>(l)</b> en een zoutoplossing <b>(aq)</b>: de ionen kunnen bewegen → wel stroom.</li></ul>`
+  },
+  '42b': {
+    uitleg: () => `
+    <h3>Kristalwater</h3>
+    <p>Bij sommige zouten zitten er watermoleculen in het ionrooster: <b>kristalwater</b>. Zo'n zout heet een <b>hydraat</b>. In de formule zet je het aantal watermoleculen per formule-eenheid achter een punt.</p>
+    <p>De naam: naam van het zout, een streepje, een Grieks telwoord en <b>-hydraat</b>. Telwoorden: mono (1), di (2), tri (3), tetra (4), penta (5), hexa (6), hepta (7), octa (8), nona (9), deca (10).</p>
+    <p>Lost een hydraat op, dan komt het kristalwater vrij. Dat schrijf je rechts in de vergelijking als H<sub>2</sub>O(l).</p>
+    <h3>Oplosbaarheid</h3>
+    <div class="kader binas">Of een zout goed, matig of slecht oplost, zoek je op in <b>Binas tabel 45A</b>: het positieve ion in de rij, het negatieve ion in de kolom. <b>g</b> = goed, <b>m</b> = matig, <b>s</b> = slecht oplosbaar.</div>
+    <h3>Indampen</h3>
+    <p>Bij <b>indampen</b> verdampt het water en vormen de ionen weer een ionrooster. De vergelijking is precies andersom als de oplosvergelijking: links de ionen met (aq), rechts het zout met (s).</p>
+    <h3>Een zoutoplossing noteren</h3>
+    <p>Welke deeltjes in een zoutoplossing zitten, noteer je in een tabel met een kolom positieve ionen en een kolom negatieve ionen. Elke soort ion noteer je één keer, met de lading en zonder coëfficiënt. Een samengesteld ion blijft één geheel.</p>
+    <p>Voorbeeld: een oplossing van bariumnitraat, ${zout(ION.Ba, ION.NO3).html}.</p>
+    ${ionTabel(['Ba'], ['NO3'])}
+    <p>Er ontstaan twee nitraationen per formule-eenheid, maar je noteert ${ionHTML(ION.NO3)} één keer: de tabel geeft aan <i>welke</i> ionen aanwezig zijn, niet <i>hoeveel</i>.</p>`,
+    voorbeeld: {
+      vraag: `Geef de naam van ${zout(ION.Mg, ION.Cl).html}·6H<sub>2</sub>O en de vergelijking van het oplossen in water.`,
+      stappen: [
+        `Het zout zonder kristalwater is ${zout(ION.Mg, ION.Cl).html}: magnesiumchloride. Er zitten 6 watermoleculen per formule-eenheid: hexa. Naam: <b>magnesiumchloride-hexahydraat</b>.`,
+        `Bij het oplossen valt het ionrooster uit elkaar en komt het kristalwater vrij. Per formule-eenheid ontstaan één ${ionHTML(ION.Mg)}, twee ${ionHTML(ION.Cl)} en zes H<sub>2</sub>O.`,
+        `<b>${vglHTML({ L:[{ n:1, sp:'MgCl2·6H2O', st:'s' }], R:[{ n:1, sp:ionTyp(ION.Mg), st:'aq' }, { n:2, sp:ionTyp(ION.Cl), st:'aq' }, { n:6, sp:'H2O', st:'l' }] })}</b>`
+      ],
+      bijStap(n){ if (n === 2){ SIM2.zet('Mg', 'Cl'); setTimeout(() => SIM2.oplossen(), 300); } }
+    }
+  },
+  '44b': {
+    uitleg: () => `
+    <p>Met een neerslagreactie kun je drie dingen doen. Steeds zoek je in <b>Binas tabel 45A</b> een combinatie die slecht oplosbaar (<b>s</b>) is.</p>
+    <h3>Een ion verwijderen</h3>
+    <p>Zoek een ion dat met het ion dat weg moet een slecht oplosbaar zout vormt. Voeg een oplossing toe met dat ion. Kies een oplossing waarvan het andere ion nergens mee neerslaat: natrium-, kalium- en nitraationen slaan nooit neer. Daarna filtreer je de neerslag af.</p>
+    <h3>Een slecht oplosbaar zout maken</h3>
+    <p>Je hebt twee oplossingen nodig: één met het positieve ion en één met het negatieve ion van het zout. Kies oplossingen waarvan de andere ionen niet neerslaan; die blijven als toeschouwerionen in de oplossing. Meng de oplossingen, filtreer, spoel de neerslag na met water en laat hem drogen.</p>
+    <h3>Een ion aantonen</h3>
+    <p>Voeg een oplossing toe met een ion dat met het gezochte ion een neerslag vormt. Neem je een neerslag waar, dan zit het gezochte ion in de oplossing. Kies een oplossing waarvan het andere ion niet kan neerslaan: anders weet je niet welk ion de neerslag heeft gevormd.</p>`,
+    voorbeeld: {
+      vraag: 'Je wilt de ijzer(II)ionen verwijderen uit een ijzer(II)sulfaat-oplossing. Welke oplossing voeg je toe? Geef ook de vergelijking van de reactie.',
+      stappen: [
+        `Zoek in tabel 45A een negatief ion dat met ${ionHTML(ION.Fe2)} een slecht oplosbaar zout vormt, bijvoorbeeld ${ionHTML(ION.OH)}: ijzer(II)hydroxide is <b>s</b>.`,
+        `Kies een oplossing met ${ionHTML(ION.OH)} waarvan het positieve ion nergens mee neerslaat: <b>natriumhydroxide-oplossing</b> (natronloog). ${ionHTML(ION.Na)} en ${ionHTML(ION.SO4)} blijven als toeschouwerionen in de oplossing.`,
+        `Vergelijking: <b>${vglHTML(neerVgl(zout(ION.Fe2, ION.OH)))}</b>. Filtreer de neerslag af: de ijzer(II)ionen zijn uit de oplossing verwijderd.`
+      ]
+    }
+  }
+};
 splitsWerkplaats('formules', [
-  { id:'formules-a', titel:'Formules van zouten', par:'§ 4.1a', modus:'a', exitModus:'exitA',
+  { id:'formules-a', titel:'Formules van zouten', par:'§ 4.1a', modus:'a', exitModus:'exitA', uitleg: LES['41a'].uitleg, voorbeeld: LES['41a'].voorbeeld,
     doelen:['Ik kan uitleggen hoe een zout is opgebouwd.', 'Ik kan de verhoudingsformule van een zout opstellen uit de ladingen van de ionen.', 'Ik kan de naam van een zout geven bij een formule, en andersom.'] },
-  { id:'formules', titel:'Samengestelde ionen', par:'§ 4.1b', modus:'b', exitModus:'exit',
+  { id:'formules', titel:'Samengestelde ionen', par:'§ 4.1b', modus:'b', exitModus:'exit', uitleg: LES['41b'].uitleg, voorbeeld: LES['41b'].voorbeeld,
     doelen:['Ik kan formules en namen opstellen van zouten met samengestelde ionen.', 'Ik kan haakjes goed gebruiken in een verhoudingsformule.'] }
 ]);
 splitsWerkplaats('water', [
-  { id:'water', titel:'Zouten oplossen', par:'§ 4.2a', modus:'a', exitModus:'exitA',
+  { id:'water', titel:'Zouten oplossen', par:'§ 4.2a', modus:'a', exitModus:'exitA', uitleg: LES['42a'].uitleg,
     doelen:['Ik kan een oplosvergelijking van een zout opstellen.', 'Ik kan uitleggen hoe ionen in water worden omringd door watermoleculen.'] },
-  { id:'water-b', titel:'Kristalwater en oplosbaarheid', par:'§ 4.2b', modus:'b', exitModus:'exitB',
+  { id:'water-b', titel:'Kristalwater en oplosbaarheid', par:'§ 4.2b', modus:'b', exitModus:'exitB', uitleg: LES['42b'].uitleg, voorbeeld: LES['42b'].voorbeeld,
     doelen:['Ik kan de formule en de naam geven van een zout met kristalwater.', 'Ik kan met Binas bepalen of een zout goed of slecht oplost.', 'Ik kan een vergelijking voor het indampen opstellen.'] }
 ]);
 splitsWerkplaats('reacties', [
   { id:'reacties', titel:'Reacties tussen ionen', par:'§ 4.4a', modus:undefined, exit: () => exitSerieReacties(),
     doelen:['Ik kan een zoutoplossing inventariseren: welke ionen zitten erin?', 'Ik kan met Binas tabel 45A bepalen of er een neerslag ontstaat.', 'Ik kan de vergelijking van een neerslagreactie opstellen en de toeschouwerionen noemen.', 'Ik kan bedenken welke oplossing ik moet toevoegen om een ion te verwijderen.'] },
-  { id:'reacties-b', titel:'Neerslagreacties gebruiken', par:'§ 4.4b', modus:'b', exitModus:'exitB',
+  { id:'reacties-b', titel:'Neerslagreacties gebruiken', par:'§ 4.4b', modus:'b', exitModus:'exitB', uitleg: LES['44b'].uitleg, voorbeeld: LES['44b'].voorbeeld,
     doelen:['Ik kan een neerslagreactie kiezen om een ion uit een oplossing te verwijderen.', 'Ik kan beschrijven hoe je met een neerslagreactie een slecht oplosbaar zout maakt.', 'Ik kan met een neerslagreactie aantonen dat een ion in een oplossing zit.'] }
 ]);
 open(0);
