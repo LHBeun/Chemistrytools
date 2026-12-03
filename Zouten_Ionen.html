@@ -203,6 +203,29 @@ body.beamer table.b45{font-size:15px}
 .br>span:first-child{border-bottom:1.3px solid currentColor;padding:0 3px}.br>span:last-child{padding:0 3px}
 input.in.getal{flex:0 1 150px}.simkol input[type=range]{accent-color:var(--goud2)}
 .eenh{font-size:14px;color:var(--inkt2);align-self:center;margin-right:6px}
+.nivblok{background:var(--vel);border:1px solid var(--rand);border-radius:11px;padding:7px 12px;margin:4px 0 12px}
+.nivrij{display:flex;align-items:center;gap:10px;padding:3px 0;font-size:14px}
+.nivlab{flex:1;min-width:0}.nivlab span{color:var(--grijs);font-size:13px}
+.meter{display:inline-flex;gap:3px;flex:none}.meter i{width:17px;height:9px;border-radius:3px;background:#e6dfcf}
+.meter i.aan.n1{background:#d39a6a}.meter i.aan.n2{background:#e2a84b}.meter i.aan.n3{background:#6fae84}.meter i.aan.n4{background:#3f8f63}
+.nivnaam{flex:none;width:118px;font-size:12.5px;color:var(--grijs)}
+.nivster{font-size:12.5px;color:var(--goud);margin-top:2px;font-weight:600}
+#nivtoast{position:fixed;right:22px;bottom:22px;background:var(--nacht);color:#fff;padding:11px 16px;border-radius:11px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transform:translateY(10px);transition:opacity .25s,transform .25s;pointer-events:none;z-index:60;font-size:14.5px;line-height:1.5}
+#nivtoast.toon{opacity:1;transform:none}
+.exitscore{margin-top:8px;color:var(--inkt)}.exitscore ul{list-style:none;padding:0;margin:6px 0 2px}.exitscore li{font-size:13.5px;padding:2px 0}
+.exitscore li span{display:inline-block;width:20px;font-weight:700}.exitscore li.ok span{color:var(--goed)}.exitscore li.nok span{color:var(--fout)}
+.schrift{margin:8px 0 4px;background:#fdf8ea;border:1px dashed #d9c48f;border-radius:8px;padding:7px 10px;font-size:13px;color:var(--inkt2)}
+.schrift code{display:block;font-family:var(--mono,ui-monospace,monospace);font-size:15px;margin-top:3px;color:var(--inkt);white-space:pre-wrap}
+.nivkaart{background:#fbf8f1;border:1px solid #e6dfcf;border-radius:10px;padding:10px 14px;margin:10px 0}.nivkaart.leeg{opacity:.55}
+.nkkop{font-weight:700;margin-bottom:4px}.nkkop span{font-weight:400;color:var(--grijs);font-size:13px}.nkkop .st{color:var(--goud);font-size:15px}
+.nkexit{font-size:13.5px;margin-top:5px}
+.nivtip{background:var(--hint);border-radius:9px;padding:8px 12px;margin:10px 0;font-size:14px}
+.nivuitleg{border-collapse:collapse;margin:6px 0 8px}.nivuitleg td{padding:3px 10px 3px 0;font-size:14px}
+.terugzet{margin-top:20px}.terugzet summary{cursor:pointer;font-weight:600}
+.tzregel{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:8px 0}.tzregel label{font-size:14px}
+input.in.tzin{width:44px;flex:none;text-align:center;padding:5px 2px}
+.svwp li.svniv .nivnaam{width:104px}.svwp li.svniv{flex-wrap:wrap;row-gap:4px}.svwp li.svniv .svt{flex:1 1 100%}.svwp li.svniv .btn{flex:none;white-space:nowrap}
+aside .voet button.voortgang{border-color:#6fae84;color:#cfe9d6}
 @media print{aside,.simkol{display:none}.wp{display:block}}
 </style>
 </head>
@@ -215,6 +238,7 @@ input.in.getal{flex:0 1 150px}.simkol input[type=range]{accent-color:var(--goud2
     <div class="voet">
       <div class="kc"><input id="kcin" placeholder="klascode (optioneel)" autocomplete="off"><button id="kcknop">Gebruik</button></div>
       <div class="kcinfo" id="kcinfo"></div>
+      <button id="voortgangknop" class="voortgang">Mijn voortgang</button>
       <button id="inleverknop" class="inlever">Inleveren: maak je code</button>
       <button id="beamerknop">Beamerstand</button>
       <button id="resetknop">Voortgang wissen</button>
@@ -618,16 +642,17 @@ const curP = w => STAAT.tab === 'exit' ? exitP(w) : PER_WP[w.id];
 
 function renderTekst(){
   const w = WPS[STAAT.wp], p = PER_WP[w.id];
+  nivMelding(w);
   const pe = PER_WP[w.id + '#E'], nExit = pe ? pe.st.filter(x => x.klaar).length : 0;
   const nGoed = p.st.filter((s, k) => s.klaar && !s.getoond && !p.serie[k].ster).length, nTot = p.serie.filter(o => !o.ster).length;
-  let h = `<div class="kicker">${w.ster ? 'Werkplaats ★ · verdieping' : 'Werkplaats ' + (STAAT.wp + 1) + ' · ' + w.par}</div><h2>${w.titel}</h2>
+  let h = `<div class="kicker">${w.ster ? 'Werkplaats ★ · verdieping' : 'Werkplaats ' + (STAAT.wp + 1) + ' · ' + w.par}</div><h2>${w.titel}</h2>${nivBlok(w)}
     <div class="tabs"><button data-t="uitleg" class="${STAAT.tab === 'uitleg' ? 'on' : ''}">Uitleg en voorbeeld</button>
     <button data-t="opd" class="${STAAT.tab === 'opd' ? 'on' : ''}">Opdrachten<span class="tel">${nGoed}/${nTot}</span></button>
     <button data-t="exit" class="${STAAT.tab === 'exit' ? 'on' : ''}">Exit-ticket<span class="tel">${pe ? nExit + '/' + pe.serie.length : ''}</span></button></div>`;
   if (STAAT.tab === 'uitleg'){
     h += w.uitleg() + renderVoorbeeld(w);
   } else if (STAAT.tab === 'exit'){
-    h += `<div class="exitband"><b>Exit-ticket.</b> Opdrachten zonder hints. Je hebt per stap één poging; daarna zie je het juiste antwoord. Lever daarna je code in (knop links).</div>` + renderOpdracht(w, exitP(w));
+    h += `<div class="exitband"><b>Exit-ticket.</b> Opdrachten zonder hints. Je hebt per stap één poging, net als bij een toets: elke stap die in één keer goed is, is 1 punt. Daarna zie je het juiste antwoord. Lever daarna je code in (knop links).</div>` + renderOpdracht(w, exitP(w));
   } else {
     h += renderOpdracht(w, p);
   }
@@ -657,7 +682,7 @@ function renderOpdracht(w, p){
   const nTot = p.serie.filter(x => !x.ster).length;
   let h = '';
   EXITMODUS = !!p.exit;
-  if (p.exit && p.st.every(x => x.klaar)) h += `<div class="klaarbanner"><b>Exit-ticket klaar.</b> Klik links op <b>Inleveren: maak je code</b>.</div>`;
+  if (p.exit && p.st.every(x => x.klaar)) h += `<div class="klaarbanner"><b>Exit-ticket klaar.</b> Klik links op <b>Inleveren: maak je code</b>.${exitScoreHTML(w, p)}</div>`;
   else if (!p.exit && STAAT.voortgang[w.id] && STAAT.voortgang[w.id].klaar && p.st.every((x, k) => p.serie[k].ster || (x.klaar && !x.getoond)))
     h += `<div class="klaarbanner"><b>Werkplaats afgerond.</b> Probeer ook de ★-opdrachten, of oefen met een nieuwe serie.</div>`;
   h += `<div class="oknop">` + p.serie.map((x, k) => {
@@ -1071,17 +1096,17 @@ WPS.push({
     const D = (o, d) => Object.assign(o, { doel:d });
     if (modus === 'a') return [
       D(ionF('Formule van een ion', ['Na','K','Mg','Ba','Zn','Al','Li','Cl','Br','I','S','O','F']), 1),
-      D(ionNA, 2),
-      D(zoutF('Formule van een zout', [['Al','O'],['Ca','F'],['Al','Br'],['K','S'],['Li','O'],['Mg','I'],['Al','S']], 'Zoek de ladingen op en maak de totale lading nul.'), 1),
-      D(zoutN('Naam van een zout', [['Mg','Br'],['Na','S'],['Al','I'],['Li','O'],['Ca','F']], 'Naam van het positieve ion + naam van het negatieve ion, met -ide.'), 2),
-      D(zoutN('Naam met Romeinse cijfers', [['Fe3','Cl'],['Cu','O'],['Cu1','O'],['Pb','I'],['Sn4','O'],['Cr3','O'],['Mn4','O']], 'Leid de lading van het metaalion af uit de lading van het negatieve ion. Die lading komt in Romeinse cijfers in de naam.'), 2),
+      D(ionNA, 3),
+      D(zoutF('Formule van een zout', [['Al','O'],['Ca','F'],['Al','Br'],['K','S'],['Li','O'],['Mg','I'],['Al','S']], 'Zoek de ladingen op en maak de totale lading nul.'), 2),
+      D(zoutN('Naam van een zout', [['Mg','Br'],['Na','S'],['Al','I'],['Li','O'],['Ca','F']], 'Naam van het positieve ion + naam van het negatieve ion, met -ide.'), 3),
+      D(zoutN('Naam met Romeinse cijfers', [['Fe3','Cl'],['Cu','O'],['Cu1','O'],['Pb','I'],['Sn4','O'],['Cr3','O'],['Mn4','O']], 'Leid de lading van het metaalion af uit de lading van het negatieve ion. Die lading komt in Romeinse cijfers in de naam.'), 3),
       D(zoutF('Formule met Romeinse cijfers', [['Pb','I'],['Sn4','Cl'],['Fe3','O'],['Cr3','Cl'],['Cu1','S']], 'Het Romeinse cijfer is de lading van het metaalion.'), 2),
-      D(ladingA(false), 1)
+      D(ladingA(false), 2)
     ];
     if (modus === 'exitA'){
       const P1 = kies([['Al','S'],['Al','O'],['Ca','N'],['Mg','N'],['Li','N']].filter(p => ION[p[1]]));
       const P2 = kies([['Cu1','O'],['Fe3','S'],['Sn4','O'],['Cr3','O'],['Fe3','O'],['Mn4','O']].filter(p => p[0] !== P1[0]));
-      return [D(zoutF('Formule van een zout', [P1], ''), 1), D(zoutN('Naam met Romeinse cijfers', [P2], ''), 2), D(ladingA(true), 1)];
+      return [D(zoutF('Formule van een zout', [P1], ''), 2), D(zoutN('Naam met Romeinse cijfers', [P2], ''), 3), D(ladingA(true), 2)];
     }
     if (modus === 'exit'){
       /* drie verschillende zouten: geen opgave mag het antwoord van een andere weggeven */
@@ -1783,7 +1808,7 @@ function mengOpdracht(A, B, opt = {}){
       if (w.some(([, x]) => !'gms'.includes(x))) return { ok:false, msg:'Vul in elk vakje g, m of s in.' };
       const fout = w.filter(([c, x]) => opl(...c.split('|')) !== x).length;
       if (fout) return { ok:false, msg: fout > 1 ? 'Er kloppen nog ' + fout + ' vakjes niet. Zoek elke combinatie op in tabel 45A: positief ion in de rij, negatief ion in de kolom.' : 'Er klopt nog één vakje niet. Zoek elke combinatie op in tabel 45A: positief ion in de rij, negatief ion in de kolom.' };
-      return { ok:true, msg:'Goed: het rooster klopt.' }; },
+      return { ok:true, msg:'Goed: de tabel klopt.' }; },
     goed: () => null, antwoord: () => roosterHTML(rijen, kols, (r, q) => vast.has(r + '|' + q) ? { vast:'g' } : { w: opl(r, q) }),
     hint:'De zouten waarmee je begon, waren opgelost: daar staat al g. Zoek de twee nieuwe combinaties op in tabel 45A.' };
   const trib = ionen.filter(i => !neerP || (i !== neerP[0] && i !== neerP[1]));
@@ -1800,8 +1825,8 @@ function mengOpdracht(A, B, opt = {}){
     antwoord: () => neerP ? vglHTML(verw) : 'geen: er ontstaat geen neerslag',
     hint:'Is een nieuwe combinatie slecht oplosbaar (s)? Schrijf dan voor de pijl alleen de ionen die het neergeslagen zout vormen, in de verhouding van de formule, en na de pijl het zout met (s). Zo niet, typ dan: geen.' };
   const o = { titel: opt.titel || 'Neerslag of niet?', mengsel:[A, B], neerP, vglStap:2,
-    vraag: opt.formule ? `Je mengt een oplossing van <b>${zA.html}</b> met een oplossing van <b>${zB.html}</b>.` : `Je mengt een <b>${zA.naam}</b>-oplossing met een <b>${zB.naam}</b>-oplossing.`, stappen:[stap1, stap2, stap3] };
-  if (opt.tribune) o.stappen.push({ type:'ionen', vr:'Welke ionen zijn toeschouwerionen? Noteer ze in de tabel.',
+    vraag: opt.formule ? `Je mengt een oplossing van <b>${zA.html}</b> met een oplossing van <b>${zB.html}</b>.` : `Je mengt een <b>${zA.naam}</b>-oplossing met een <b>${zB.naam}</b>-oplossing.`, stappen:[Object.assign(stap1, { doel:1 }), Object.assign(stap2, { doel:2 }), Object.assign(stap3, { doel:3 })] };
+  if (opt.tribune) o.stappen.push({ type:'ionen', doel:3, vr:'Welke ionen zijn toeschouwerionen? Noteer ze in de tabel.',
     check: v => { const r = checkIonen(v, trib); return r.ok ? { ok:true, msg:'Goed: dit zijn de toeschouwerionen.' } : r; },
     antwoord: () => ionenAntw(trib), hint:'Toeschouwerionen doen niet mee aan de reactie: ze zitten na afloop nog los in de oplossing.' });
   return o;
@@ -1993,55 +2018,233 @@ $('#kcknop').onclick = () => {
 $('#kcin').onkeydown = e => { if (e.key === 'Enter') $('#kcknop').click(); };
 toonKc();
 
+const NIVKEY = 'zouten-ionen-niveau-v1';
+/* label per leerdoel: [vakterm, makkelijke uitleg] */
+const LABELS = {
+  "formules-a": [["ionrooster", "hoe een zout is opgebouwd"], ["verhoudingsformule", "formule uit de ladingen"], ["naamgeving", "van naam naar formule en terug"]],
+  "formules": [["samengestelde ionen", "ionen met meer atomen"], ["haakjes", "meer dan één samengesteld ion in de formule"]],
+  "water": [["oplosvergelijking", "zout valt uiteen in losse ionen"], ["hydratatie", "ionen omringd door watermoleculen"]],
+  "water-b": [["hydraat", "zout met kristalwater"], ["oplosbaarheid", "lost het zout goed of slecht op?"], ["indampen", "water weg, zout blijft over"]],
+  "rekenen": [["ondermaat", "welke stof is het eerst op?"], ["productberekening", "hoeveel product ontstaat er"]],
+  "rekenen-b": [["maximale opbrengst", "hoeveel gram product kan er hooguit ontstaan"], ["rendement", "hoeveel procent je echt krijgt"]],
+  "reacties": [["inventariseren", "welke ionen zitten in de oplossing?"], ["neerslag", "ontstaat er een vaste stof?"], ["neerslagvergelijking", "met de toeschouwerionen"], ["verwijderen", "welke oplossing voeg je toe?"]],
+  "reacties-b": [["scheiden", "een ion uit een oplossing halen"], ["bereiden", "een slecht oplosbaar zout maken"], ["aantonen", "zit dit ion erin?"]]
+};
+/* =====================================================================
+   Niveaus per leerdoel (0–4) en het exit-ticket in toetspunten.
+   Niveau: je laatste drie resultaten voor een leerdoel (het exit-ticket telt als twee).
+     0 nog niet geoefend · 1 begonnen · 2 met hulp: minstens één van de laatste drie goed
+     3 zelfstandig: twee van de laatste drie in één keer goed, zonder hint
+     4 beheerst: zelfstandig, én een ★-opdracht in één keer goed of op een latere dag weer in één keer goed
+   Exit: 1 punt per stap, alleen bij de eerste poging goed (typfouten tellen niet). Het eerste exit-ticket telt.
+   Alles staat in de browser; met de regel uit het schrift zet je het terug op een andere laptop.
+   ===================================================================== */
+const NIVNAAM = ['nog niet geoefend', 'begonnen', 'met hulp', 'zelfstandig', 'beheerst'];
+let NIV = (() => { try { const n = JSON.parse(localStorage.getItem(NIVKEY)); return n && n.basis ? n : { basis:{} }; } catch (e){ return { basis:{} }; } })();
+function bewaarNiv(){ try { localStorage.setItem(NIVKEY, JSON.stringify(NIV)); } catch (e){} }
+const dagNr = ms => { const d = new Date(ms); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+const lesNaam = w => String(w.par || '').replace(/^§\s*/, '');
+const labelsVan = w => w.doelen ? w.doelen.map((t, i) => (LABELS[w.id] && LABELS[w.id][i]) || ['leerdoel ' + (i + 1), '']) : [];
+const heeftDoel = (o, nr) => Array.isArray(o.doel) ? o.doel.includes(nr) : o.doel === nr;
+
+/* resultaat per opdracht (en per leerdoel als de stappen bij verschillende leerdoelen horen) */
+function opdrachtResultaten(w){
+  const ev = LOG.ev.filter(e => e[1] === w.id && 'cha'.includes(e[5]));
+  const opd = new Map();
+  for (const e of ev){
+    const key = e[2] + '|' + e[3];
+    if (!opd.has(key)){ const c = LOG.ctx[w.id + '|' + e[2]], o = c && c.o && c.o[e[3]];
+      opd.set(key, { exit: e[2][0] === 'E', sid: e[2], titel: o ? o[0] : '', ster: o ? !!o[2] : false, nStap: o ? o[3].length : 1, doel: o && o[4] ? o[4] : 0, stapDoel: o && o[5] && o[5].some(Boolean) ? o[5] : null, ev: [] }); }
+    opd.get(key).ev.push(e);
+  }
+  for (const [key, o] of [...opd.entries()]){
+    if (!o.stapDoel) continue;
+    opd.delete(key);
+    for (const d of [...new Set(o.stapDoel.filter(Boolean))]){
+      const st = o.stapDoel.map((x, k) => x === d ? k : -1).filter(k => k >= 0);
+      const evD = o.ev.filter(e => st.includes(e[4]));
+      if (evD.length) opd.set(key + '|d' + d, Object.assign({}, o, { doel:d, stapDoel:null, stappen:st, nStap:st.length, ev:evD }));
+    }
+  }
+  const res = [];
+  for (const o of opd.values()){
+    const stappen = o.stappen || [...Array(o.nStap).keys()];
+    let status;
+    if (o.exit){
+      const c = o.ev.filter(e => e[5] === 'c'), gedaan = new Set(c.map(e => e[4]));
+      o.compleet = stappen.every(k => gedaan.has(k));
+      status = c.some(e => !e[7]) || new Set(c.filter(e => e[7]).map(e => e[4])).size < o.nStap ? 'nog' : 'goed';
+    } else if (o.ev.some(e => e[5] === 'a')){ status = 'nog'; o.compleet = true; }
+    else {
+      let direct = true, af = true;
+      for (const k of stappen){
+        const es = o.ev.filter(e => e[4] === k), c = es.filter(e => e[5] === 'c');
+        if (!c.some(e => e[7])){ af = false; break; }
+        if (!c[0][7] || es.some(e => e[5] === 'h')) direct = false;
+      }
+      o.compleet = af;
+      status = !af ? 'nog' : direct ? 'goed' : 'hulp';
+    }
+    o.t = Math.max(...o.ev.map(e => e[0]));
+    res.push(Object.assign(o, { status }));
+  }
+  return { ev, res };
+}
+
+/* exit-ticket in punten: het eerste exit-ticket van deze werkplaats telt */
+function exitPunten(w){
+  const ev = LOG.ev.filter(e => e[1] === w.id && e[2][0] === 'E' && e[5] === 'c');
+  if (!ev.length) return null;
+  const sid = ev[0][2], c = LOG.ctx[w.id + '|' + sid];
+  if (!c || !c.o) return null;
+  const stappen = []; let b = 0;
+  c.o.forEach((o, i) => o[3].forEach((vr, k) => {
+    const e1 = ev.find(e => e[2] === sid && e[3] === i && e[4] === k), ok = !!(e1 && e1[7]);
+    if (ok) b++;
+    stappen.push({ titel:o[0], vr, ok, gedaan: !!e1 });
+  }));
+  return { sid, b, m: stappen.length, stappen, klaar: stappen.every(s => s.gedaan) };
+}
+
+function niveaus(w){
+  const nD = (w.doelen || []).length, bas = NIV.basis[w.id] || null;
+  const { res } = opdrachtResultaten(w);
+  const sterGoed = res.some(o => o.ster && o.compleet && o.status === 'goed') || !!(bas && bas.ster);
+  const n = [];
+  for (let i = 1; i <= nD; i++){
+    const bn = bas && bas.n ? (bas.n[i - 1] || 0) : 0, bd = bas ? (bas.dag || 0) : 0, rij = [];
+    if (bn >= 3) rij.push({ r:'goed', dag:bd }, { r:'goed', dag:bd });
+    else if (bn === 2) rij.push({ r:'hulp', dag:bd });
+    else if (bn === 1) rij.push({ r:'nog', dag:bd });
+    for (const o of res.filter(o => o.compleet && heeftDoel(o, i)).sort((a, c) => a.t - c.t)){
+      const x = { r:o.status, dag: dagNr(LOG.t0 + o.t * 1000) };
+      rij.push(x); if (o.exit) rij.push(x);
+    }
+    let v = 0;
+    if (rij.length){
+      const l3 = rij.slice(-3), g = l3.filter(x => x.r === 'goed').length, ok = l3.filter(x => x.r !== 'nog').length;
+      v = g >= 2 ? 3 : ok ? 2 : 1;
+      if (v === 3){ const eerste = Math.min(...rij.map(x => x.dag)); if (sterGoed || bn === 4 || rij.some(x => x.r === 'goed' && x.dag > eerste)) v = 4; }
+    }
+    n.push(v);
+  }
+  const ex = exitPunten(w);
+  return { n, ster: sterGoed, exit: ex || (bas && bas.e ? { b: bas.e[0], m: bas.e[1], stappen: [], klaar: true, basis: true } : null) };
+}
+const meterHTML = n => `<span class="meter" title="niveau ${n} van 4">${[1, 2, 3, 4].map(j => `<i class="${j <= n ? 'aan n' + n : ''}"></i>`).join('')}</span>`;
+function schriftregel(w, nv){
+  nv = nv || niveaus(w);
+  const L = labelsVan(w);
+  return [lesNaam(w), ...L.map((l, i) => l[0] + ' ' + nv.n[i]), 'exit ' + (nv.exit ? nv.exit.b + '/' + nv.exit.m : '–')].join('   ');
+}
+/* leerdoelen met niveau, bovenaan elke werkplaats */
+function nivBlok(w){
+  if (!w.doelen || !w.doelen.length) return '';
+  const nv = niveaus(w), L = labelsVan(w);
+  return `<div class="nivblok">` + w.doelen.map((t, i) => `<div class="nivrij" title="${esc(t)}"><span class="nivlab"><b>${L[i][0]}</b>${L[i][1] ? ` <span>(${L[i][1]})</span>` : ''}</span>${meterHTML(nv.n[i])}<span class="nivnaam">${NIVNAAM[nv.n[i]]}</span></div>`).join('')
+    + (nv.ster ? `<div class="nivster">★ ster gehaald</div>` : '') + `</div>`;
+}
+/* korte melding als een niveau stijgt */
+const NIVVORIG = {};
+function nivMelding(w){
+  if (!w.doelen || !w.doelen.length) return;
+  const nv = niveaus(w).n, vorig = NIVVORIG[w.id], L = labelsVan(w);
+  NIVVORIG[w.id] = nv;
+  if (!vorig) return;
+  const m = nv.map((n, i) => n > vorig[i] ? `<b>${L[i][0]}</b> → niveau ${n} · ${NIVNAAM[n]}` : '').filter(Boolean);
+  if (!m.length) return;
+  let t = document.getElementById('nivtoast');
+  if (!t){ t = document.createElement('div'); t.id = 'nivtoast'; document.body.appendChild(t); }
+  t.innerHTML = m.join('<br>'); t.classList.add('toon');
+  clearTimeout(t._tm); t._tm = setTimeout(() => t.classList.remove('toon'), 4200);
+}
+/* uitslag onder een afgerond exit-ticket */
+function exitScoreHTML(w, p){
+  const e = exitPunten(w); if (!e) return '';
+  const herkansing = p && p.sid !== e.sid;
+  return `<div class="exitscore"><div class="eskop">Exit-ticket: <b>${e.b} van ${e.m} punten</b></div><ul>${e.stappen.map(s => `<li class="${s.ok ? 'ok' : 'nok'}"><span>${s.ok ? '✓' : '✗'}</span>${esc(s.titel)}${s.vr && s.vr !== s.titel ? ' · ' + esc(s.vr.replace(/:$/, '')) : ''}</li>`).join('')}</ul>`
+    + (herkansing ? `<div class="klein">Dit was een tweede exit-ticket. Voor je punten telt het eerste.</div>` : '') + `</div>`;
+}
+/* fold de niveaus in de basis (bij logboek wissen), zodat ze niet verloren gaan */
+function bewaarNiveausInBasis(){
+  for (const w of WPS){
+    if (!w.doelen || !w.doelen.length) continue;
+    const nv = niveaus(w);
+    if (nv.n.some(Boolean) || nv.exit || nv.ster) NIV.basis[w.id] = { n: nv.n, e: nv.exit ? [nv.exit.b, nv.exit.m] : null, ster: nv.ster, dag: 0 };
+  }
+  bewaarNiv();
+}
+
+/* ---------- pagina: Mijn voortgang ---------- */
+function toonVoortgang(){
+  SIM = null;
+  $$('#nav a').forEach(a => a.classList.remove('on'));
+  const lijst = WPS.filter(w => w.doelen && w.doelen.length);
+  const data = lijst.map(w => ({ w, nv: niveaus(w) }));
+  /* tip: eerst het laagste geoefende doel onder 3, anders een doel op 3 naar 4 */
+  let tip = '';
+  const laag = []; data.forEach(({ w, nv }) => nv.n.forEach((n, i) => { if (n >= 1 && n <= 2) laag.push([w, i, n]); }));
+  const drie = []; data.forEach(({ w, nv }) => nv.n.forEach((n, i) => { if (n === 3) drie.push([w, i]); }));
+  if (laag.length){ const [w, i] = laag.sort((a, b) => a[2] - b[2])[0]; tip = `<div class="nivtip"><b>Oefen eerst:</b> ${lesNaam(w)} · ${labelsVan(w)[i][0]} <button class="btn klein" data-oefen="${w.id}|${i + 1}">Oefen nu</button></div>`; }
+  else if (drie.length){ const [w, i] = drie[0]; tip = `<div class="nivtip"><b>Naar niveau 4:</b> ${lesNaam(w)} · ${labelsVan(w)[i][0]}. Maak een ★-opdracht in één keer goed, of oefen op een andere dag opnieuw. <button class="btn klein" data-oefen="${w.id}|${i + 1}">Oefen nu</button></div>`; }
+  const uitleg = `<div class="simkop"><b>Zo werkt je niveau</b></div>
+    <p>Je niveau kijkt naar je <b>laatste drie resultaten</b> voor een leerdoel. Het exit-ticket telt als twee resultaten.</p>
+    <table class="nivuitleg">
+      <tr><td>${meterHTML(0)}</td><td><b>0 · nog niet geoefend</b></td></tr>
+      <tr><td>${meterHTML(1)}</td><td><b>1 · begonnen</b>: geoefend, maar nog niet goed gelukt</td></tr>
+      <tr><td>${meterHTML(2)}</td><td><b>2 · met hulp</b>: minstens één van je laatste drie goed</td></tr>
+      <tr><td>${meterHTML(3)}</td><td><b>3 · zelfstandig</b>: twee van je laatste drie in één keer goed, zonder hint</td></tr>
+      <tr><td>${meterHTML(4)}</td><td><b>4 · beheerst</b>: zelfstandig, én een ★-opdracht in één keer goed of op een latere dag weer in één keer goed</td></tr>
+    </table>
+    <p><b>Exit-ticket:</b> 1 punt per stap, alleen als die stap in één keer goed is. Een typfout telt niet als poging. Je eerste exit-ticket telt.</p>
+    <p>Schrijf na elke les de regel uit het gele vak over in je schrift. Zo zie je hoe je groeit.</p>
+    <details class="terugzet"><summary>Voortgang terugzetten (andere laptop)</summary>
+    <p>Neem een regel uit je schrift over. Kies de les en vul de getallen in.</p>
+    <div class="rij"><label>Les <select class="sel" id="tzwp"><option value="">kies…</option>${lijst.map(w => `<option value="${w.id}">${lesNaam(w)} · ${w.titel}</option>`).join('')}</select></label></div>
+    <div id="tzvelden"></div></details>`;
+  let h = `<div class="wp"><section class="tekst inleverpaneel voortgangpaneel"><div class="kicker">Mijn voortgang</div><h2>Hoe ver ben je per leerdoel?</h2>${tip}`;
+  for (const { w, nv } of data){
+    const leeg = !nv.n.some(Boolean) && !nv.exit, L = labelsVan(w);
+    h += `<div class="nivkaart ${leeg ? 'leeg' : ''}"><div class="nkkop">${w.titel} <span>${w.par}</span>${nv.ster ? ' <span class="st">★</span>' : ''}</div>`;
+    h += w.doelen.map((t, i) => `<div class="nivrij" title="${esc(t)}"><span class="nivlab"><b>${L[i][0]}</b> <span>(${L[i][1]})</span></span>${meterHTML(nv.n[i])}<span class="nivnaam">${NIVNAAM[nv.n[i]]}</span></div>`).join('');
+    h += `<div class="nkexit">Exit-ticket: ${nv.exit ? `<b>${nv.exit.b} van ${nv.exit.m} punten</b>${nv.exit.klaar ? '' : ' (nog niet af)'}` : 'nog niet gemaakt'}</div>`;
+    if (!leeg) h += `<div class="schrift"><span>✏️ Schrijf over in je schrift:</span><code>${esc(schriftregel(w, nv))}</code></div>`;
+    h += `</div>`;
+  }
+  h += `</section><section class="simkol">${uitleg}</section></div>`;
+  $('#main').innerHTML = h;
+  $$('[data-oefen]').forEach(b => b.onclick = () => { const [id, nr] = b.dataset.oefen.split('|'); oefenDoel(id, nr); });
+  $('#tzwp').onchange = () => {
+    const w = WPS.find(x => x.id === $('#tzwp').value);
+    if (!w){ $('#tzvelden').innerHTML = ''; return; }
+    const L = labelsVan(w);
+    $('#tzvelden').innerHTML = `<div class="tzregel"><code>${lesNaam(w)}</code>` + L.map((l, i) => `<label>${l[0]} <input class="in tzin" id="tz${i}" inputmode="numeric" maxlength="1"></label>`).join('')
+      + `<label>exit <input class="in tzin" id="tzb" inputmode="numeric" maxlength="2"> / <input class="in tzin" id="tzm" inputmode="numeric" maxlength="2"></label></div>
+      <div class="rij"><button class="btn" id="tzok">Zet terug</button><span class="fb toon" id="tzfb" style="display:none"></span></div>`;
+    $('#tzok').onclick = () => {
+      const n = L.map((_, i) => $('#tz' + i).value.trim());
+      const fb = $('#tzfb'); fb.style.display = '';
+      if (n.some(x => !/^[0-4]$/.test(x))){ fb.className = 'fb toon fout'; fb.innerHTML = 'Vul bij elk leerdoel een niveau van 0 tot en met 4 in.'; return; }
+      const b = $('#tzb').value.trim(), m = $('#tzm').value.trim();
+      if ((b || m) && !(/^\d+$/.test(b) && /^\d+$/.test(m) && +b <= +m)){ fb.className = 'fb toon fout'; fb.innerHTML = 'Vul bij exit twee getallen in, zoals 4 / 5. Heb je geen exit, laat ze dan leeg.'; return; }
+      NIV.basis[w.id] = { n: n.map(Number), e: b ? [+b, +m] : null, ster: false, dag: 0 };
+      bewaarNiv(); toonVoortgang();
+    };
+  };
+}
+
 /* ---------- samenvatting voor de leerling (alleen op het scherm, gaat niet mee in de code) ---------- */
 function samenvatting(wpId){
   const lijst = WPS.filter(w => !wpId || w.id === wpId);
   const delen = [];
   for (const w of lijst){
-    const ev = LOG.ev.filter(e => e[1] === w.id && 'cha'.includes(e[5]));
+    const { ev, res } = opdrachtResultaten(w);
     if (!ev.length) continue;
-    /* per opdracht (serie + nummer) */
-    const opd = new Map();
-    for (const e of ev){
-      const key = e[2] + '|' + e[3];
-      if (!opd.has(key)){ const c = LOG.ctx[w.id + '|' + e[2]], o = c && c.o && c.o[e[3]];
-        opd.set(key, { exit: e[2][0] === 'E', titel: o ? o[0] : '', ster: o ? !!o[2] : false, nStap: o ? o[3].length : 1, doel: o && o[4] ? o[4] : 0, stapDoel: o && o[5] && o[5].some(Boolean) ? o[5] : null, ev: [] }); }
-      opd.get(key).ev.push(e);
-    }
-    /* een opdracht met stappen voor verschillende leerdoelen telt per leerdoel apart */
-    for (const [key, o] of [...opd.entries()]){
-      if (!o.stapDoel) continue;
-      opd.delete(key);
-      for (const d of [...new Set(o.stapDoel.filter(Boolean))]){
-        const st = o.stapDoel.map((x, k) => x === d ? k : -1).filter(k => k >= 0);
-        const evD = o.ev.filter(e => st.includes(e[4]));
-        if (evD.length) opd.set(key + '|d' + d, Object.assign({}, o, { doel:d, stapDoel:null, stappen:st, nStap:st.length, ev:evD }));
-      }
-    }
-    const res = [];
-    for (const o of opd.values()){
-      let status;
-      if (o.exit){
-        const c = o.ev.filter(e => e[5] === 'c');
-        const goedStap = new Set(c.filter(e => e[7]).map(e => e[4]));
-        status = c.some(e => !e[7]) || goedStap.size < o.nStap ? 'nog' : 'goed';
-      } else {
-        let direct = true, af = true;
-        if (o.ev.some(e => e[5] === 'a')) { status = 'nog'; res.push(Object.assign(o, { status })); continue; }
-        for (const k of (o.stappen || [...Array(o.nStap).keys()])){
-          const es = o.ev.filter(e => e[4] === k), c = es.filter(e => e[5] === 'c');
-          if (!c.some(e => e[7])){ af = false; break; }
-          if (!c[0][7] || es.some(e => e[5] === 'h')) direct = false;
-        }
-        status = !af ? 'nog' : direct ? 'goed' : 'hulp';
-      }
-      res.push(Object.assign(o, { status }));
-    }
     /* per leerdoel; het exit-ticket telt zwaarder */
     const heeft = (o, nr) => Array.isArray(o.doel) ? o.doel.includes(nr) : o.doel === nr;
     const doelen = (w.doelen || []).map((t, i) => ({ nr: i + 1, t, opd: res.filter(o => heeft(o, i + 1)) }));
     const rest = res.filter(o => !(w.doelen || []).some((_, i) => heeft(o, i + 1)));
-    if (rest.length) doelen.push({ nr: 0, t: w.doelen ? 'Overige opdrachten' : 'Opdrachten', opd: rest });
+    if (rest.length) doelen.push({ nr: 0, t: !w.doelen ? 'Opdrachten' : rest.every(o => o.ster) ? '★-opdrachten' : 'Overige opdrachten', opd: rest });
     for (const d of doelen){
       if (!d.opd.length){ d.oordeel = null; continue; }
       if (d.opd.some(o => o.exit && o.status === 'nog')){ d.oordeel = 'nog'; continue; }
@@ -2062,7 +2265,7 @@ function samenvatting(wpId){
     const tel = {};
     for (const e of ev) if (e[5] === 'c' && !e[7] && e[8] && !/^Typ eerst|^Kies /.test(e[8])) tel[e[8]] = (tel[e[8]] || 0) + 1;
     const top = Object.entries(tel).sort((a, b) => b[1] - a[1])[0];
-    delen.push({ w, doelen: doelen.filter(d => d.oordeel), exitTxt, letop: top && top[1] >= 2 ? top : null });
+    delen.push({ w, nv: niveaus(w), doelen: doelen.filter(d => d.oordeel), exitTxt, letop: top && top[1] >= 2 ? top : null });
   }
   return delen;
 }
@@ -2070,19 +2273,28 @@ const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 const OORDEEL = { goed:['✓', 'Gaat goed', 'sv-goed'], hulp:['◐', 'Lukt met hulp', 'sv-hulp'], nog:['✗', 'Nog oefenen', 'sv-nog'] };
 function samenvattingHTML(delen){
   if (!delen.length) return '';
-  let h = '<div class="samenv"><h3>Jouw samenvatting</h3><p class="klein">Alleen voor jou: dit gaat niet mee in de code. ✓ = in één keer goed zonder hint · ◐ = goed met een hint of na een extra poging · ✗ = antwoord bekeken, niet afgemaakt of fout in het exit-ticket.</p>';
+  let h = '<div class="samenv"><h3>Jouw samenvatting</h3><p class="klein">Alleen voor jou: dit gaat niet mee in de code. Niveau per leerdoel: 0 nog niet geoefend · 1 begonnen · 2 met hulp · 3 zelfstandig · 4 beheerst. Bij <b>Mijn voortgang</b> (links) zie je alle lessen.</p>';
   const tekst = [];
   for (const d of delen){
-    h += `<div class="svwp"><div class="svkop">${d.w.titel} <span>${d.w.par}</span></div><ul>`;
+    const L = labelsVan(d.w), metDoelen = d.w.doelen && d.w.doelen.length, ex = d.nv.exit;
+    h += `<div class="svwp"><div class="svkop">${d.w.titel} <span>${d.w.par}</span></div>`;
     tekst.push(d.w.titel + ' (' + d.w.par + ')');
+    if (metDoelen){ h += `<div class="schrift"><span>✏️ Schrijf over in je schrift:</span><code>${esc(schriftregel(d.w, d.nv))}</code></div>`; tekst.push('  ' + schriftregel(d.w, d.nv)); }
+    h += '<ul>';
     for (const g of d.doelen){
-      const [ic, lab, cl] = OORDEEL[g.oordeel];
-      const oefen = g.oordeel !== 'goed' && !d.w.ster ? ` <button class="btn g klein" data-oefen="${d.w.id}|${g.nr}">Oefen opnieuw</button>` : '';
-      h += `<li class="${cl}"><span class="svic">${ic}</span><span class="svt">${g.t}<small>${lab} · ${g.opd.length} opdracht${g.opd.length === 1 ? '' : 'en'}</small></span>${oefen}</li>`;
-      tekst.push(`  ${ic} ${g.t} — ${lab}`);
+      if (!metDoelen || g.nr === 0){
+        const [ic, lab, cl] = OORDEEL[g.oordeel];
+        h += `<li class="${cl}"><span class="svic">${ic}</span><span class="svt">${g.t}<small>${lab} · ${g.opd.length} opdracht${g.opd.length === 1 ? '' : 'en'}</small></span></li>`;
+        tekst.push(`  ${ic} ${g.t} — ${lab}`); continue;
+      }
+      const n = d.nv.n[g.nr - 1], l = L[g.nr - 1];
+      const oefen = n < 3 && !d.w.ster ? ` <button class="btn g klein" data-oefen="${d.w.id}|${g.nr}">Oefen opnieuw</button>` : '';
+      h += `<li class="svniv"><span class="svt"><b>${l[0]}</b> (${l[1]})<small>${g.t}</small></span>${meterHTML(n)}<span class="nivnaam">${NIVNAAM[n]}</span>${oefen}</li>`;
+      tekst.push(`  ${l[0]}: niveau ${n} (${NIVNAAM[n]})`);
     }
-    h += `</ul><div class="svexit">${d.exitTxt}</div>`;
-    tekst.push('  ' + d.exitTxt);
+    const exitTxt = metDoelen ? (ex ? `Exit-ticket: ${ex.b} van ${ex.m} punten${ex.klaar ? '' : ' (nog niet af)'}.` : 'Exit-ticket: nog niet gemaakt.') : d.exitTxt;
+    h += `</ul><div class="svexit">${exitTxt}</div>`;
+    tekst.push('  ' + exitTxt);
     if (d.letop){ h += `<div class="svlet"><b>Let op</b> (kreeg je ${d.letop[1]} keer): ${esc(d.letop[0])}</div>`; tekst.push(`  Let op (${d.letop[1]}×): ${d.letop[0]}`); }
     h += '</div>';
   }
@@ -2109,7 +2321,7 @@ async function maakCode(wpId){
   const ev = LOG.ev.filter(e => !wpId || e[1] === wpId);
   const keys = [], ctx = [];
   const kev = ev.map(e => { const key = e[1] + '|' + e[2]; let i = keys.indexOf(key); if (i < 0){ i = keys.length; keys.push(key); ctx.push(LOG.ctx[key] || null); } return [e[0], i, e[3], e[4], e[5], e[6], e[7], e[8]]; });
-  const pakket = { v:2, tool:'ZI', tn:'Zouten en ionen', wpn: Object.fromEntries(WPS.map(w => [w.id, w.titel])), kc: STAAT.klascode || '', t0: LOG.t0, keys, ctx, ev: kev };
+  const pakket = { v:2, tool:'ZI', tn:'Zouten en ionen', wpn: Object.fromEntries(WPS.map(w => [w.id, w.titel])), les: Object.fromEntries(WPS.map(w => [w.id, lesNaam(w)])), dl: Object.fromEntries(WPS.filter(w => w.doelen && w.doelen.length).map(w => [w.id, labelsVan(w).map(l => l[0])])), nb: NIV.basis, kc: STAAT.klascode || '', t0: LOG.t0, keys, ctx, ev: kev };
   const body = await comprimeer(JSON.stringify(pakket));
   const chk = (hashStr(body) % 46656).toString(36).toUpperCase().padStart(3, '0');
   const MAX = 3900, n = Math.max(1, Math.ceil(body.length / MAX)), delen = [];
@@ -2140,9 +2352,10 @@ function toonInleveren(){
       $$('[data-oefen]').forEach(b => b.onclick = () => { const [id, nr] = b.dataset.oefen.split('|'); oefenDoel(id, nr); }); }
     $$('[data-kop]').forEach(b => b.onclick = () => { const t = $('#ilt' + b.dataset.kop); t.select(); try { navigator.clipboard.writeText(t.value); } catch (e){ document.execCommand('copy'); } b.textContent = 'Gekopieerd ✓'; });
   };
-  $('#ilwis').onclick = () => { if (confirm('Weet je zeker dat je je logboek wilt wissen? Lever eerst je code in.')){ LOG = nieuwLog(); bewaarLog(); for (const k in PER_WP) delete PER_WP[k]; toonInleveren(); } };
+  $('#ilwis').onclick = () => { if (confirm('Weet je zeker dat je je logboek wilt wissen? Lever eerst je code in.')){ bewaarNiveausInBasis(); LOG = nieuwLog(); bewaarLog(); for (const k in PER_WP) delete PER_WP[k]; toonInleveren(); } };
 }
 $('#inleverknop').onclick = toonInleveren;
+$('#voortgangknop').onclick = toonVoortgang;
 $('#resetknop').onclick = () => { if (confirm('Alle voortgang wissen?')){ STAAT.voortgang = {}; bewaar({}); for (const k in PER_WP) delete PER_WP[k]; open(STAAT.wp); } };
 /* ---------- uitleg en voorbeeld per les (4.1a t/m 4.4b) ---------- */
 const LES = {
