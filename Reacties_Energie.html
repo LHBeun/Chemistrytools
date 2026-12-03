@@ -105,6 +105,7 @@ a.btn{display:inline-block;text-decoration:none}
 .fb.goed{background:var(--goedbg);color:#255c3d}
 .fb.fout{background:var(--foutbg);color:#7c2c22}
 .fb.hint{background:var(--hint);color:#6b4d12}
+.fb.typ{background:#e8eef6;color:#2b4a6b;border:1px dashed #8aa3c0}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
 .chip{border:1.5px solid var(--rand2);background:#fff;border-radius:999px;padding:4px 12px;font-size:14px;cursor:pointer;user-select:none;color:var(--inkt)}
 .chip:hover{border-color:#b9ad93}
@@ -113,7 +114,10 @@ a.btn{display:inline-block;text-decoration:none}
 .optie{border:1.5px solid var(--rand2);background:#fff;border-radius:9px;padding:8px 12px;font-size:14.5px;cursor:pointer;text-align:left;color:var(--inkt)}
 .optie:hover{border-color:#b9ad93}
 .optie.aan{border-color:var(--nacht);background:#eef2f6}
-.typtip{font-size:12.5px;color:var(--grijs);margin-top:14px;line-height:1.5}
+.typtip{font-size:12.5px;color:var(--grijs);margin-top:14px;line-height:1.5;border-top:1px solid #e3dccb;padding-top:8px}
+.typtip summary{cursor:pointer;font-weight:600;color:#5d6b78}
+.typtip ul{margin:6px 0 4px 18px;padding:0}
+.typtip li{margin:2px 0}
 .typtip code{font-family:var(--mono);background:#ebe4d4;border-radius:4px;padding:0 4px;font-size:12px}
 .klaarbanner{background:var(--goedbg);border:1px solid #bcdcc8;color:#255c3d;border-radius:11px;padding:12px 15px;margin:4px 0 12px}
 
@@ -171,6 +175,19 @@ body.beamer table.b45{font-size:15px}
   .app{grid-template-columns:1fr}
   aside{position:static;height:auto}
 }
+.samenv{margin-top:26px;border-top:2px solid #e3dccb;padding-top:14px}
+.samenv h3{margin:0 0 4px}.samenv .klein{font-size:12.5px;color:var(--grijs)}
+.svwp{background:#fbf8f1;border:1px solid #e6dfcf;border-radius:10px;padding:10px 14px;margin:10px 0}
+.svkop{font-weight:700;margin-bottom:4px}.svkop span{font-weight:400;color:var(--grijs);font-size:13px}
+.svwp ul{list-style:none;margin:0;padding:0}.svwp li{display:flex;gap:10px;align-items:center;padding:5px 0;border-bottom:1px dashed #e6dfcf}
+.svic{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px}
+.svt{flex:1;font-size:14px}.svt small{display:block;font-size:12px;color:var(--grijs)}
+.sv-goed .svic{background:#5aa37c;color:#fff}.sv-hulp .svic{background:#e2a84b;color:#fff}.sv-nog .svic{background:#c0574a;color:#fff}
+.svexit{font-size:13.5px;margin-top:8px}.svlet{font-size:13px;margin-top:6px;background:var(--hint);color:#6b4d12;border-radius:7px;padding:6px 9px}
+.br{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 3px;line-height:1.25}
+.br>span:first-child{border-bottom:1.3px solid currentColor;padding:0 3px}.br>span:last-child{padding:0 3px}
+input.in.getal{flex:0 1 150px}.simkol input[type=range]{accent-color:var(--goud2)}
+.eenh{font-size:14px;color:var(--inkt2);align-self:center;margin-right:6px}
 @media print{aside,.simkol{display:none}.wp{display:block}}
 </style>
 </head>
@@ -386,6 +403,20 @@ function vglStap(vr, verw, o = {}){
   return tekstStap(vr, { ph: o.alleenStoffen ? 'bijvoorbeeld: CH4 + O2 -> CO2 + H2O' : 'bijvoorbeeld: 2 H2 + O2 -> 2 H2O', hint: o.hint,
     check: v => checkMolVgl(v, verw, o), antw: o.alleenStoffen ? stoffenHTML(verw) : vglHTML(verw), goedTyp: o.alleenStoffen ? stoffenTyp(verw) : vglTyp(verw) });
 }
+/* een woord of korte naam typen (geen meerkeuze). goed/fouten: lijsten met genormaliseerde antwoorden */
+const woordNorm = s => String(s || '').toLowerCase().replace(/[.!?]/g, '').replace(/\s+/g, ' ').replace(/^(de|het|een) /, '').replace(/[-–]/g, '').trim();
+function woordStap(vr, o){
+  const n = o.hoofd ? (x => String(x || '').trim()) : woordNorm;
+  const goed = o.goed.map(n), zelfde = (x, lijst) => lijst.map(n).includes(x);
+  return { type:'tekst', woord:true, vr, ph: o.ph || '', hint: o.hint || '',
+    check: v => { const t = n(v);
+      if (!t) return { ok:false, msg:'Typ eerst een antwoord.' };
+      if (goed.includes(t)) return { ok:true, msg: o.goedMsg };
+      for (const [lijst, m] of (o.fouten || []).concat(o.extra || [])) if (zelfde(t, lijst)) return { ok:false, msg:m };
+      if (o.hoofd && goed.some(g => g.toLowerCase() === t.toLowerCase())) return { ok:false, msg:'Let op hoofdletters: een symbool begint met een hoofdletter.' };
+      return { ok:false, msg: o.onbekend || 'Nog niet goed.' }; },
+    antwoord: () => o.antw, goed: () => o.goed[0] };
+}
 /* stap die in de simulatie wordt uitgevoerd; test() leest de simulatie, doe() zet hem goed (voor 'toon antwoord') */
 function simStap(vr, test, o = {}){
   return { type:'sim', vr, hint: o.hint || '', check: () => test() ? { ok:true, msg:o.goedMsg } : { ok:false, msg: o.fout || 'Nog niet goed. Stel de simulatie in zoals gevraagd.' },
@@ -403,13 +434,14 @@ function nieuwLog(){ return { t0: Date.now(), ev: [], ctx: {} }; }
 let LOG = (() => { try { const l = JSON.parse(localStorage.getItem(LOGKEY)); return l && l.ev ? l : nieuwLog(); } catch (e){ return nieuwLog(); } })();
 function bewaarLog(){ if (LOG.ev.length > 4000) LOG.ev = LOG.ev.slice(-4000); try { localStorage.setItem(LOGKEY, JSON.stringify(LOG)); } catch (e){} }
 const kaal = h => String(h == null ? '' : h).replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<span class="br"><span>(.*?)<\/span><span>(.*?)<\/span><\/span>/g, '$1/$2').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
-/* gebeurtenis: [tijd s, werkplaats-id, serie, opdracht, stap, soort (c/h/a), invoer, goed 1/0, melding] */
+/* gebeurtenis: [tijd s, werkplaats-id, serie, opdracht, stap, soort, invoer, goed 1/0, melding]
+   soort: c controleer · h hint · a antwoord getoond · v typfout (telt niet als poging) · p plakken · x activiteit */
 function logEv(w, p, k, soort, invoer, ok, msg){
   LOG.ev.push([Math.round((Date.now() - LOG.t0) / 1000), w.id, p.sid, p.idx, k, soort, invoer == null ? '' : String(invoer).slice(0, 160), ok ? 1 : 0, kaal(msg).slice(0, 160)]);
   bewaarLog();
 }
 function logSerie(w, p){
-  LOG.ctx[w.id + '|' + p.sid] = { kc: STAAT.klascode || '', x: p.exit ? 1 : 0, o: p.serie.map(o => [kaal(o.titel), kaal(o.vraag).slice(0, 220), o.ster ? 1 : 0, o.stappen.map(st => kaal(st.vr).slice(0, 140))]) };
+  LOG.ctx[w.id + '|' + p.sid] = { kc: STAAT.klascode || '', x: p.exit ? 1 : 0, o: p.serie.map(o => [kaal(o.titel), kaal(o.vraag).slice(0, 220), o.ster ? 1 : 0, o.stappen.map(st => kaal(st.vr).slice(0, 140)), o.doel || 0, o.stappen.map(st => st.doel || 0)]) };
   bewaarLog();
 }
 /* activiteit (lezen, scrollen, simulatie): hoogstens één keer per 30 s, telt mee voor actieve tijd, niet als antwoord */
@@ -499,7 +531,8 @@ function nieuweSerie(w){
 function exitP(w){
   const key = w.id + '#E';
   if (!PER_WP[key]){
-    const volle = metZaad(STAAT.klascode && STAAT.klascode + '|' + w.id + '|exit', () => w.maakSerie());
+    const volle = metZaad(STAAT.klascode && STAAT.klascode + '|' + w.id + '|exit', () => w.exitSerie ? w.exitSerie() : w.maakSerie());
+    if (w.exitSerie) volle.forEach(o => o.exit = true);
     /* exit: de opdrachten die het leerdoel (de complexe vraag) meten; een ★-opdracht met exitExtra komt erbij als extra */
     const kand = volle.filter(o => !o.ster && !o.geenExit), ex = kand.filter(o => o.exit);
     const extra = volle.filter(o => o.exitExtra).map(o => Object.assign(o, { titel: o.titel + ' (extra)', ster:false }));
@@ -510,6 +543,15 @@ function exitP(w){
   return PER_WP[key];
 }
 const curP = w => STAAT.tab === 'exit' ? exitP(w) : PER_WP[w.id];
+/* één werkplaats per les: dezelfde simulatie en uitleg-basis, eigen opdrachten, exit en leerdoelen */
+function splitsWerkplaats(id, delen){
+  const i = WPS.findIndex(w => w.id === id), basis = WPS[i];
+  const nieuw = delen.map(d => { const w = Object.create(basis); Object.assign(w, d);
+    w.maakSerie = function(){ return basis.maakSerie.call(this, d.modus); };
+    w.exitSerie = function(){ return basis.maakSerie.call(this, d.exitModus); };
+    return w; });
+  WPS.splice(i, 1, ...nieuw);
+}
 
 function renderTekst(){
   const w = WPS[STAAT.wp], p = PER_WP[w.id];
@@ -518,7 +560,7 @@ function renderTekst(){
   let h = `<div class="kicker">${w.ster ? 'Werkplaats ★ · verdieping' : 'Werkplaats ' + (STAAT.wp + 1) + ' · ' + w.par}</div><h2>${w.titel}</h2>
     <div class="tabs"><button data-t="uitleg" class="${STAAT.tab === 'uitleg' ? 'on' : ''}">Uitleg en voorbeeld</button>
     <button data-t="opd" class="${STAAT.tab === 'opd' ? 'on' : ''}">Opdrachten<span class="tel">${nGoed}/${nTot}</span></button>
-    <button data-t="exit" class="${STAAT.tab === 'exit' ? 'on' : ''}">Exit-ticket<span class="tel">${nExit}/3</span></button></div>`;
+    <button data-t="exit" class="${STAAT.tab === 'exit' ? 'on' : ''}">Exit-ticket<span class="tel">${pe ? nExit + '/' + pe.serie.length : ''}</span></button></div>`;
   if (STAAT.tab === 'uitleg'){
     h += w.uitleg() + renderVoorbeeld(w);
   } else if (STAAT.tab === 'exit'){
@@ -571,11 +613,16 @@ function renderOpdracht(w, p){
     const volgende = p.idx < p.serie.length - 1;
     h += `<div class="rij" style="margin-top:6px">${volgende ? `<button class="btn" id="volgende">Volgende opdracht ▸</button>` : ''}${o.naKlaar ? `<span class="waarneming">${o.naKlaar()}</span>` : ''}</div>`;
   }
-  h += `<div class="typtip">${w.typtip || TYPTIP}</div>`;
+  h += `<details class="typtip"${p.idx === 0 ? ' open' : ''}><summary>Zo typ je in deze tool</summary>${w.typtip || TYPTIP}</details>`;
   return h;
 }
 let EXITMODUS = false;
-const TYPTIP = 'Zo typ je: <code>2 H2 + O2 -> 2 H2O</code> · getallen met een komma: <code>0,250</code>.';
+const TYPTIP = `<ul>
+  <li>Elk elementsymbool begint met een hoofdletter: <code>CO2</code>, <code>H2O</code>. Let op: <code>Co</code> (kobalt) is iets anders dan <code>CO</code>.</li>
+  <li>Een vergelijking: <code>2 H2 + O2 -> 2 H2O</code>. De pijl typ je als <code>-></code>, de coëfficiënt ervoor.</li>
+  <li>Meer antwoorden: scheid ze met komma’s, bijvoorbeeld <code>CO2, H2O</code>.</li>
+  <li>Een woord, zoals <code>zuurstof</code> of <code>thermolyse</code>: hoofdletters maken dan niet uit.</li></ul>
+  <span>Een typfout telt niet als poging, ook niet in het exit-ticket.</span>`;
 
 function invoerHTML(st, k){
   const knoppen = `<button class="btn" data-ctl="${k}">Controleer</button>` + (EXITMODUS ? '' : `<button class="btn g" data-hint="${k}">Hint</button><button class="btn g" data-toon="${k}" style="display:none">Toon antwoord</button>`);
@@ -597,7 +644,7 @@ function koppelOpdracht(w, p){
     if (k !== s.stap || s.klaar) return;
     const inp = $('#in' + k);
     if (inp){
-      inp.oninput = () => { const vw = $('#vw' + k); if (vw) vw.innerHTML = inp.value.trim() ? 'Zo lees ik het: <b>' + mooi(inp.value) + '</b>' : ''; };
+      inp.oninput = () => { const vw = $('#vw' + k), isVgl = (() => { try { return String(st.goed ? st.goed() : '').includes('->'); } catch (e){ return false; } })(); if (vw && isVgl) vw.innerHTML = inp.value.trim() ? 'Zo lees ik het: <b>' + mooi(inp.value) + '</b>' : ''; };
       inp.onkeydown = e => { if (e.key === 'Enter') controleer(w, p, k); };
       setTimeout(() => inp.focus({ preventScroll:true }), 30);
     }
@@ -638,6 +685,12 @@ function controleer(w, p, k){
   const fb = $('#fb' + k);
   /* in het exit-ticket mag je een proef in de simulatie overdoen: alleen het goede resultaat telt */
   if (p.exit && st.type === 'sim' && !r.ok){ fb.className = 'fb toon hint'; fb.innerHTML = r.msg; return; }
+  const leeg = (st.type === 'tekst' || st.type === 'getal') ? !String(waarde || '').trim() : (st.type === 'chips' || st.type === 'keuze') ? !waarde.length : st.type === 'selects' ? waarde.some(x => !x) : false;
+  if (!r.ok && leeg){ fb.className = 'fb toon typ'; fb.innerHTML = r.msg || 'Vul eerst iets in.'; return; }
+  if (!r.ok){
+    const vf = vormFout(st, waarde);
+    if (vf){ logEv(w, p, k, 'v', invoerTekst(st, waarde), false, vf); fb.className = 'fb toon typ'; fb.innerHTML = '<b>Typfout:</b> ' + vf + ' Pas het aan en klik opnieuw op Controleer.'; return; }
+  }
   logEv(w, p, k, 'c', invoerTekst(st, waarde), r.ok, r.ok ? '' : r.msg);
   if (p.exit){
     if (r.ok){ fb.className = 'fb toon goed'; fb.innerHTML = 'Goed.'; setTimeout(() => stapGoed(w, p, k), 650); }
@@ -651,18 +704,34 @@ function controleer(w, p, k){
     if (s.pogingen[k] >= 2) $(`[data-toon="${k}"]`).style.display = '';
   }
 }
+/* vormfouten: hoe je iets typt, niet wat je antwoordt. Geen automatische correctie. */
+function vormFout(st, waarde){
+  const t = String(waarde == null ? '' : waarde).trim();
+  if (st.type === 'getal'){
+    if (/[a-z]/i.test(t.replace(/[×x]\s*10\^?-?\d+$/i, ''))) return 'typ alleen het getal, zonder eenheid. De eenheid staat al achter het vak.';
+    if (/^\d+[.,]\d+[.,]\d+$/.test(t.replace(/\s/g, ''))) return 'gebruik één decimaalteken: een komma.';
+    return null;
+  }
+  if (st.type !== 'tekst' || st.woord) return null;
+  let goed = ''; try { goed = String(st.goed ? st.goed() : ''); } catch (e){}
+  if (!/[A-Z]/.test(goed)) return null;
+  if (/[a-z]/i.test(t) && !/[A-Z]/.test(t)) return 'elk elementsymbool begint met een hoofdletter, bijvoorbeeld <code>CO2</code>.';
+  if (/->|→/.test(goed) && (/=/.test(t.replace(/=>/g, '')) || /(^|[^-=])>/.test(t))) return 'typ de pijl als <code>-></code> (min-teken en groter-dan-teken).';
+  return null;
+}
 function stapGoed(w, p, k){
   const o = p.serie[p.idx], s = p.st[p.idx];
   if (s.stap !== k) return;
   s.stap = k + 1;
   if (s.stap >= o.stappen.length) s.klaar = true;
-  SIM.stapGoed && SIM.stapGoed(o, k);
+  SIM && SIM.stapGoed && SIM.stapGoed(o, k);
   if (s.klaar && !p.exit){
     const nietSter = p.serie.map((x, j) => [x, p.st[j]]).filter(([x]) => !x.ster);
     if (nietSter.every(([, y]) => y.klaar && !y.getoond)){
       STAAT.voortgang[w.id] = { klaar:true }; bewaar(STAAT.voortgang); renderNav();
     }
   }
+  if (!$('#tekst')) return;
   renderTekst();
 }
 function zetOpdrachtInSim(){
@@ -867,7 +936,6 @@ const W1_ONVOLLEDIG = [
 
 WPS.push({
   id:'verbranding', titel:'Verbranding', par:'§ 4.1', sim: SIMV,
-  typtip:'Zo typ je: <code>C3H8 + O2 -> CO2 + H2O</code> · coëfficiënt ervoor: <code>5 O2</code> · toestanden mogen, hoeven niet: <code>(g)</code> <code>(l)</code> <code>(s)</code>.',
   uitleg: () => `
     <p>Een <b>verbranding</b> is een reactie van een stof met zuurstof, waarbij vuurverschijnselen optreden. Een verbranding is exotherm: er komt energie vrij.</p>
     <h3>Voorwaarden en blussen</h3>
@@ -891,61 +959,80 @@ WPS.push({
       `Maak als laatste de O-atomen kloppend. Na de pijl staan 3 × 2 + 4 × 1 = 10 O-atomen. Een zuurstofmolecuul heeft er 2, dus er komt 5 voor ${fHTML('O2')}:<br><b>${fHTML('C3H8')} + 5 ${fHTML('O2')} → 3 ${fHTML('CO2')} + 4 ${fHTML('H2O')}</b>`,
       `Controleer: voor en na de pijl 3 C-atomen, 8 H-atomen en 10 O-atomen.`]
   },
-  maakSerie(){
+  maakSerie(modus){
     const uit = [], UIT = 'Dit voorbeeld hebben we in de les gedaan. Kijk in je schrift.';
-    const VW = [{ v:'b', t:'Er is geen brandstof meer.' }, { v:'z', t:'Er kan geen zuurstof meer bij het vuur.' }, { v:'t', t:'De temperatuur daalt onder de ontbrandingstemperatuur.' }, { v:'g', t:'Er valt geen voorwaarde weg.' }];
-    const blusStap = (vr, g) => keuzeStap(vr, VW.map(x => ({ html:x.t, g: x.v === g })), { vast:true, hint: UIT });
-    /* 1 uit de les (les 1): blussen */
-    uit.push({ titel:'Uit de les: blussen', geenExit:true, vraag:'Welke voorwaarde voor verbranding neem je weg?', stappen:[
-      blusStap('a   een deksel op een brandende pan', 'z'), blusStap('b   een houtvuur natspuiten met water', 't'), blusStap('c   de gaskraan dichtdraaien', 'b')] });
-    /* 2 blussen */
-    const [sit, vw] = kies(W1_BLUS);
-    uit.push({ titel:'Blussen', vraag: sit, stappen:[keuzeStap('Welke voorwaarde voor verbranding valt hier weg?', [
-      { html:'Er is geen brandstof meer.', g: vw === 'b' }, { html:'Er kan geen zuurstof meer bij het vuur.', g: vw === 'z' },
-      { html:'De temperatuur daalt onder de ontbrandingstemperatuur.', g: vw === 't' }, { html:'Er valt geen voorwaarde weg.', fb:'Het vuur gaat uit, dus er valt wel een voorwaarde weg.' }],
-      { vast:true, hint:'Bedenk wat er precies verandert: is er nog brandstof, kan er nog zuurstof bij het vuur, is het nog heet genoeg?', fout:'Nog niet goed. Wat verandert er precies bij het vuur?' })] });
-    /* 3 verbrandingsproducten */
-    const [nm2, f2] = kies(W1_BRANDSTOF.filter(x => !['CH4', 'CS2', 'C6H12O6'].includes(x[1])));
-    const a2 = telAtomen(f2);
-    uit.push({ titel:'Verbrandingsproducten', exit:true, vraag:`${nm2[0].toUpperCase() + nm2.slice(1)} (${fHTML(f2)}) verbrandt volledig.`, stappen:[chipsStap('Klik alle stoffen aan die bij deze verbranding ontstaan.',
-      W1_PRODUCTEN.map(([p, fb]) => ({ html: fHTML(p), g: (p === 'CO2' && a2.C) || (p === 'H2O' && a2.H) || (p === 'SO2' && a2.S), fb: (p === 'CO2' && !a2.C) ? 'Er zitten geen C-atomen in deze brandstof.' : (p === 'H2O' && !a2.H) ? 'Er zitten geen H-atomen in deze brandstof.' : (p === 'SO2' && !a2.S) ? 'Er zitten geen S-atomen in deze brandstof.' : fb })),
-      { vast:true, hint:'Kijk welke atoomsoorten in de brandstof zitten. Elke atoomsoort (behalve O) vormt met zuurstof een eigen oxide.', mist:'Je mist nog een verbrandingsproduct. Kijk naar alle atoomsoorten in de brandstof.' })] });
-    /* 4 aantonen */
-    const co2 = Math.random() < 0.5;
-    uit.push({ titel:'Aantonen', vraag: co2 ? 'Een onbekende brandstof verbrandt. Je leidt de gassen die ontstaan door helder kalkwater. Het kalkwater wordt troebel.' : 'Een onbekende brandstof verbrandt. Je leidt de gassen die ontstaan langs wit kopersulfaat. Het kopersulfaat kleurt blauw.', stappen:[
-      keuzeStap('Welke stof heb je aangetoond?', [
-        { html:'koolstofdioxide', g: co2 }, { html:'water', g: !co2 }, { html:'zuurstof' }, { html:'koolstofmono-oxide' }, { html:'zwaveldioxide' }],
-        { hint:'Kalkwater en wit kopersulfaat zijn allebei een aantoningsreactie voor één bepaalde stof.' }),
-      chipsStap('Welke atoomsoort zat dus met zekerheid in de brandstof?', ['C','H','O','S'].map(a => ({ html:a, g: a === (co2 ? 'C' : 'H'), fb: a === 'O' ? 'Het O-atoom kan ook uit de zuurstof komen. Dan weet je niet zeker of het in de brandstof zat.' : '' })),
-        { vast:true, hint:'Welke atoomsoort zit in de aangetoonde stof en kan alleen uit de brandstof komen?' })] });
-    /* 5 uit de les (les 2): ethanol */
-    const ve = verbrandVgl('C2H6O');
-    uit.push({ titel:'Uit de les: ethanol', geenExit:true, vraag:`Geef de vergelijking voor de volledige verbranding van ethanol (${fHTML('C2H6O')}).`, sim:{ brandstof:'ethanol' }, stappen:[
+    const D = (o, d) => Object.assign(o, { doel:d });
+    const VW = { b:'brandstof', z:'zuurstof', t:'temperatuur (boven de ontbrandingstemperatuur)' };
+    const blusStap = (vr, g, hint) => woordStap(vr, { ph:'voorwaarde', hint: hint || 'Bedenk wat er precies verandert: is er nog brandstof, kan er nog zuurstof bij het vuur, is het nog heet genoeg?',
+      goed: { b:['brandstof'], z:['zuurstof', 'o2', 'lucht'], t:['temperatuur', 'ontbrandingstemperatuur', 'warmte', 'hitte', 'temperatuur ontbrandingstemperatuur'] }[g],
+      fouten: Object.entries({ b:['brandstof'], z:['zuurstof', 'o2', 'lucht'], t:['temperatuur', 'ontbrandingstemperatuur', 'warmte', 'hitte'] }).filter(([k]) => k !== g).map(([, w]) => [w, 'Nog niet goed. Wat verandert er precies bij het vuur?']),
+      onbekend:'Typ een van de drie voorwaarden: brandstof, zuurstof of temperatuur.', antw: VW[g] });
+    /* ---- les 4.1a ---- */
+    const uitBlus = () => ({ titel:'Uit de les: blussen', geenExit:true, vraag:'Welke voorwaarde voor verbranding neem je weg? Typ de voorwaarde.', stappen:[
+      blusStap('a   een deksel op een brandende pan', 'z', UIT), blusStap('b   een houtvuur natspuiten met water', 't', UIT), blusStap('c   de gaskraan dichtdraaien', 'b', UIT)] });
+    const voorwaarden = () => ({ titel:'De branddriehoek', vraag:'Een vuur kan alleen branden als er aan drie voorwaarden is voldaan.', stappen:[
+      tekstStap('Noem de drie voorwaarden. Scheid ze met komma’s.', { ph:'voorwaarde, voorwaarde, voorwaarde', hint:'Denk aan de branddriehoek: wat heeft een vuur nodig om te kunnen branden?',
+        antw:'brandstof, zuurstof en een temperatuur boven de ontbrandingstemperatuur', goedTyp:'brandstof, zuurstof, temperatuur',
+        check: v => { const t = woordNorm(v); if (!t) return { ok:false, msg:'Typ eerst de voorwaarden.' };
+          const heeft = { b: /brandstof/.test(t), z: /zuurstof|lucht|\bo2\b/.test(t), t: /temperatuur|warmte|hitte/.test(t) };
+          const n = Object.values(heeft).filter(Boolean).length;
+          if (n === 3) return { ok:true, msg: /ontbranding/.test(t) ? 'Goed!' : 'Goed. Preciezer: de temperatuur moet boven de ontbrandingstemperatuur liggen.' };
+          return { ok:false, msg: n === 2 ? 'Je hebt er twee. Welke voorwaarde mis je nog?' : n === 1 ? 'Je hebt er één. Welke twee voorwaarden mis je nog?' : 'Nog niet goed. Denk aan de branddriehoek.' }; } })] });
+    const blussen = (sitPool) => { const [sit, vw] = kies(sitPool || W1_BLUS); return { titel:'Blussen', vraag: sit, stappen:[blusStap('Welke voorwaarde voor verbranding valt hier weg? Typ de voorwaarde.', vw)] }; };
+    const producten = (pool) => { const [nm2, f2] = kies(pool); const a2 = telAtomen(f2), juist = [a2.C && 'CO2', a2.H && 'H2O', a2.S && 'SO2'].filter(Boolean);
+      return { titel:'Verbrandingsproducten', vraag:`${nm2[0].toUpperCase() + nm2.slice(1)} (${fHTML(f2)}) verbrandt volledig.`, stappen:[
+        tekstStap('Geef de formules van alle stoffen die bij deze verbranding ontstaan. Scheid ze met komma’s.', { ph:'bijvoorbeeld: CO2, H2O', goedTyp: juist.join(', '), antw: juist.map(fHTML).join(', '),
+          hint:'Kijk welke atoomsoorten in de brandstof zitten. Elke atoomsoort (behalve O) vormt met zuurstof een eigen oxide.',
+          check: v => { const lijst = v.split(/[,;]|\ben\b|\+/).map(x => norm(x)).filter(Boolean);
+            if (!lijst.length) return { ok:false, msg:'Typ eerst de formules.' };
+            const fb = { CO:'Koolstofmono-oxide ontstaat alleen bij een onvolledige verbranding.', C:'Roet (koolstof) ontstaat alleen bij een onvolledige verbranding.', O2:'Zuurstof is geen verbrandingsproduct, maar een beginstof.', H2:'Waterstof verbrandt zelf ook: daar blijft niets van over.', NO2:'Er zitten geen N-atomen in deze brandstof.' };
+            for (const x of lijst){ if (juist.includes(x)) continue;
+              if (fb[x]) return { ok:false, msg: fb[x] };
+              if (x === 'CO2' || x === 'H2O' || x === 'SO2') return { ok:false, msg:'Er staat een stof tussen die hier niet ontstaat: er zitten geen ' + { CO2:'C', H2O:'H', SO2:'S' }[x] + '-atomen in de brandstof.' };
+              if (juist.some(j => j.toUpperCase() === x.toUpperCase())) return { ok:false, msg:'Let op hoofdletters en kleine letters.' };
+              if (x === f2) return { ok:false, msg:'De brandstof zelf is geen verbrandingsproduct.' };
+              return { ok:false, msg:`Ik ken <code>${x.replace(/</g, '&lt;')}</code> hier niet als verbrandingsproduct. Welke oxiden ontstaan er?` }; }
+            if (juist.some(j => !lijst.includes(j))) return { ok:false, msg:'Je mist nog een verbrandingsproduct. Kijk naar alle atoomsoorten in de brandstof.' };
+            return { ok:true, msg: a2.O ? 'Goed. De O-atomen uit de brandstof gaan mee in de verbrandingsproducten.' : 'Goed!' }; } })] }; };
+    const aantonen = () => { const co2 = Math.random() < 0.5;
+      return { titel:'Aantonen', vraag: co2 ? 'Een onbekende brandstof verbrandt. Je leidt de gassen die ontstaan door helder kalkwater. Het kalkwater wordt troebel.' : 'Een onbekende brandstof verbrandt. Je leidt de gassen die ontstaan langs wit kopersulfaat. Het kopersulfaat kleurt blauw.', stappen:[
+        woordStap('Welke stof heb je aangetoond?', { ph:'naam of formule', hint:'Kalkwater en wit kopersulfaat zijn allebei een aantoningsreactie voor één bepaalde stof.',
+          goed: co2 ? ['koolstofdioxide', 'co2', 'koolzuurgas'] : ['water', 'h2o', 'waterdamp'],
+          fouten:[[co2 ? ['water', 'h2o', 'waterdamp'] : ['koolstofdioxide', 'co2', 'koolzuurgas'], co2 ? 'Water toon je aan met wit kopersulfaat, niet met kalkwater.' : 'Koolstofdioxide toon je aan met kalkwater, niet met kopersulfaat.'], [['zuurstof', 'o2'], 'Zuurstof is een beginstof; die toon je zo niet aan.']],
+          antw: co2 ? 'koolstofdioxide (CO<sub>2</sub>)' : 'water (H<sub>2</sub>O)' }),
+        woordStap('Welke atoomsoort zat dus met zekerheid in de brandstof? Typ het symbool.', { ph:'symbool', hoofd:true, hint:'Welke atoomsoort zit in de aangetoonde stof en kan alleen uit de brandstof komen?',
+          goed:[co2 ? 'C' : 'H'], fouten:[[['O'], 'Het O-atoom kan ook uit de zuurstof komen. Dan weet je niet zeker of het in de brandstof zat.']], antw: co2 ? 'C' : 'H' })] }; };
+    const sterBrandstof = () => { const prod = kies([['CO2','H2O'],['CO2','H2O','SO2'],['H2O','SO2'],['CO2','SO2']]); const zeker = { CO2:'C', H2O:'H', SO2:'S' };
+      return { titel:'Wat zat er in de brandstof?', ster:true, vraag:`Een stof verbrandt volledig. Er ontstaan uitsluitend ${prod.map(fHTML).join(prod.length > 2 ? ', ' : ' en ').replace(/, ([^,]*)$/, ' en $1')}.`, stappen:[
+        chipsStap('Welke atoomsoorten zitten met zekerheid in de stof?', ['C','H','O','S','N'].map(a => ({ html:a, g: prod.some(p => zeker[p] === a), fb: a === 'O' ? 'De O-atomen in de producten kunnen ook uit de zuurstof komen.' : a === 'N' ? 'Er ontstaat geen stof met N-atomen.' : 'Deze atoomsoort zit in geen van de verbrandingsproducten.' })), { vast:true, hint:'Elke atoomsoort in de producten komt uit de stof of uit de zuurstof.' }),
+        keuzeStap('Kan de stof ook O-atomen bevatten?', [
+          { html:'Ja, dat kan, maar je weet het niet zeker.', g:true }, { html:'Ja, zeker: in de producten zitten O-atomen.', fb:'De O-atomen in de producten kunnen allemaal uit de zuurstof komen.' }, { html:'Nee, dat kan niet.', fb:'Ethanol (C<sub>2</sub>H<sub>6</sub>O) bevat O-atomen en geeft bij verbranding ook alleen CO<sub>2</sub> en H<sub>2</sub>O.' }], { vast:true })] }; };
+    const POOL_A = W1_BRANDSTOF.filter(x => !['CH4', 'CS2', 'C6H12O6', 'C2H6O'].includes(x[1]));
+    if (modus === 'a') return [D(uitBlus(), 2), D(voorwaarden(), 1), D(blussen(), 2), D(producten(POOL_A), 3), D(producten(POOL_A), 3), D(aantonen(), 4), sterBrandstof()];
+    if (modus === 'exitA') return [D(blussen(), 2), D(producten(POOL_A.filter(x => /O|S/.test(x[1]))), 3), D(aantonen(), 4)];
+    /* ---- les 4.1b ---- */
+    const uitEthanol = () => { const ve = verbrandVgl('C2H6O'); return { titel:'Uit de les: ethanol', geenExit:true, vraag:`Geef de vergelijking voor de volledige verbranding van ethanol (${fHTML('C2H6O')}).`, sim:{ brandstof:'ethanol' }, stappen:[
       vglStap('Schrijf de formules van de beginstoffen en de reactieproducten op, met een pijl ertussen. Nog zonder coëfficiënten.', ve, { alleenStoffen:true, verbranding:true, hint: UIT }),
-      vglStap('Maak de vergelijking kloppend.', ve, { verbranding:true, hint: UIT })] });
-    /* 6 vergelijking */
-    const [nm3, f3] = kies(W1_BRANDSTOF.filter(x => x[1] !== f2 && x[1] !== 'C2H6O'));
-    const v3 = verbrandVgl(f3);
-    uit.push({ titel:'Reactievergelijking', exit:true, vraag:`${nm3[0].toUpperCase() + nm3.slice(1)} (${fHTML(f3)}) verbrandt volledig.`, sim: W1_SIMSTOF[f3] ? { brandstof: W1_SIMSTOF[f3] } : null, stappen:[
-      vglStap('Schrijf de formules van de beginstoffen en de reactieproducten op, met een pijl ertussen. Nog zonder coëfficiënten.', v3, { alleenStoffen:true, verbranding:true, hint:'Voor de pijl: de brandstof en zuurstof. Na de pijl: een oxide van elke atoomsoort uit de brandstof (behalve O).' }),
-      vglStap('Maak de vergelijking kloppend.', v3, { verbranding:true, hint:'Begin met de C-atomen, dan de H-atomen (en S-atomen). Doe de O-atomen als laatste: die tel je na de pijl op.' })] });
-    /* 7 onvolledige verbranding */
-    const [sit4, f4] = kies(W1_ONVOLLEDIG.filter(x => x[1] !== 'C4H10'));
-    uit.push({ titel:'Onvolledige verbranding', exit:true, vraag: sit4, stappen:[
-      keuzeStap('Welk gas ontstaat nu extra, en is gevaarlijk omdat je het niet kunt ruiken?', [
-        { html:'koolstofmono-oxide, ' + fHTML('CO'), g:true }, { html:'koolstofdioxide, ' + fHTML('CO2'), fb:'Koolstofdioxide ontstaat ook bij een volledige verbranding.' },
-        { html:'roet, C', fb:'Roet ontstaat wel, maar het is geen gas: je neemt het waar als zwarte deeltjes.' }, { html:'waterdamp, ' + fHTML('H2O'), fb:'Water ontstaat ook bij een volledige verbranding.' }, { html:'zuurstof, ' + fHTML('O2'), fb:'Zuurstof is juist te weinig aanwezig.' }],
-        { hint:'Bij te weinig zuurstof krijgen de C-atomen niet genoeg O-atomen mee.' }),
-      vglStap(`Neem aan dat bij deze verbranding alleen koolstofmono-oxide en water ontstaan. Geef de reactievergelijking.`, verbrandVgl(f4, true), { verbranding:true, hint:'Werk zoals bij een volledige verbranding, maar nu met CO in plaats van CO2.' })] });
-    /* ★ atoomsoorten afleiden */
-    const sets = [['CO2','H2O'],['CO2','H2O','SO2'],['H2O','SO2'],['CO2','SO2']];
-    const prod = kies(sets);
-    const zeker = { CO2:'C', H2O:'H', SO2:'S' };
-    uit.push({ titel:'Wat zat er in de brandstof?', ster:true, vraag:`Een stof verbrandt volledig. Er ontstaan uitsluitend ${prod.map(fHTML).join(prod.length > 2 ? ', ' : ' en ').replace(/, ([^,]*)$/, ' en $1')}.`, stappen:[
-      chipsStap('Welke atoomsoorten zitten met zekerheid in de stof?', ['C','H','O','S','N'].map(a => ({ html:a, g: prod.some(p => zeker[p] === a), fb: a === 'O' ? 'De O-atomen in de producten kunnen ook uit de zuurstof komen.' : a === 'N' ? 'Er ontstaat geen stof met N-atomen.' : 'Deze atoomsoort zit in geen van de verbrandingsproducten.' })), { vast:true, hint:'Elke atoomsoort in de producten komt uit de stof of uit de zuurstof.' }),
-      keuzeStap('Kan de stof ook O-atomen bevatten?', [
-        { html:'Ja, dat kan, maar je weet het niet zeker.', g:true }, { html:'Ja, zeker: in de producten zitten O-atomen.', fb:'De O-atomen in de producten kunnen allemaal uit de zuurstof komen.' }, { html:'Nee, dat kan niet.', fb:'Ethanol (C<sub>2</sub>H<sub>6</sub>O) bevat O-atomen en geeft bij verbranding ook alleen CO<sub>2</sub> en H<sub>2</sub>O.' }], { vast:true })] });
-    return uit;
+      vglStap('Maak de vergelijking kloppend.', ve, { verbranding:true, hint: UIT })] }; };
+    const vergelijking = (pool, inEen) => { const [nm3, f3] = kies(pool); const v3 = verbrandVgl(f3);
+      const st2 = vglStap(inEen ? 'Geef de kloppende reactievergelijking.' : 'Maak de vergelijking kloppend.', v3, { verbranding:true, hint:'Begin met de C-atomen, dan de H-atomen (en S-atomen). Doe de O-atomen als laatste: die tel je na de pijl op.' });
+      return { titel: inEen ? 'Reactievergelijking in één keer' : 'Reactievergelijking', vraag:`${nm3[0].toUpperCase() + nm3.slice(1)} (${fHTML(f3)}) verbrandt volledig.`, sim: W1_SIMSTOF[f3] ? { brandstof: W1_SIMSTOF[f3] } : null, stappen: inEen ? [st2] : [
+        vglStap('Schrijf de formules van de beginstoffen en de reactieproducten op, met een pijl ertussen. Nog zonder coëfficiënten.', v3, { alleenStoffen:true, verbranding:true, hint:'Voor de pijl: de brandstof en zuurstof. Na de pijl: een oxide van elke atoomsoort uit de brandstof (behalve O).' }), st2] }; };
+    const onvolledig = () => { const [sit4, f4] = kies(W1_ONVOLLEDIG.filter(x => x[1] !== 'C4H10'));
+      return { titel:'Onvolledige verbranding', vraag: sit4, stappen:[
+        Object.assign(woordStap('Welk gas ontstaat nu extra, en is gevaarlijk omdat je het niet kunt ruiken? Geef de naam of de formule.', { ph:'naam of formule', hint:'Bij te weinig zuurstof krijgen de C-atomen niet genoeg O-atomen mee.',
+          goed:['koolstofmono-oxide', 'koolstofmonoxide', 'koolmonoxide', 'koolstofmonooxide', 'co'], fouten:[[['koolstofdioxide', 'co2', 'koolzuurgas'], 'Koolstofdioxide ontstaat ook bij een volledige verbranding.'], [['roet', 'koolstof', 'c'], 'Roet ontstaat wel, maar het is geen gas: je neemt het waar als zwarte deeltjes.'], [['water', 'waterdamp', 'h2o'], 'Water ontstaat ook bij een volledige verbranding.']],
+          antw:'koolstofmono-oxide, CO' }), { doel:2 }),
+        Object.assign(vglStap('Neem aan dat bij deze verbranding alleen koolstofmono-oxide en water ontstaan. Geef de reactievergelijking.', verbrandVgl(f4, true), { verbranding:true, hint:'Werk zoals bij een volledige verbranding, maar nu met CO in plaats van CO2.' }), { doel:3 })] }; };
+    const sterRoet = () => { const [nm, f] = kies([['propaan', 'C3H8'], ['pentaan', 'C5H12'], ['hexaan', 'C6H14']]); const a = telAtomen(f);
+      const v = { L:[[2, f], [a.H / 2, 'O2']], R:[[2 * a.C, 'C'], [a.H, 'H2O']] };
+      return { titel:'Alleen roet', ster:true, vraag:`In een kaarsvlam met heel weinig zuurstof verbrandt ${nm} (${fHTML(f)}). Neem aan dat er alleen roet (koolstof, C) en water ontstaan.`, stappen:[
+        vglStap('Geef de reactievergelijking.', v, { verbranding:true, hint:'Roet schrijf je als C. Maak eerst C en H kloppend, dan O.' })] }; };
+    const POOL_B = W1_BRANDSTOF.filter(x => x[1] !== 'C2H6O');
+    const MET_O_S = POOL_B.filter(x => /O|S/.test(x[1]));
+    if (modus === 'b') return [D(uitEthanol(), 1), D(vergelijking(POOL_B.filter(x => !/O|S/.test(x[1]))), 1), D(vergelijking(MET_O_S), 1), D(onvolledig(), [2, 3]), D(vergelijking(POOL_B, true), 1), sterRoet()];
+    if (modus === 'exitB') return [D(vergelijking(MET_O_S), 1), D(onvolledig(), [2, 3])];
+    return [];
   }
 });
 
@@ -1113,6 +1200,18 @@ const W2_SOORT = [
   ['Je verwarmt jodium. Er ontstaat een paarse damp, die op een koude plaat weer kristallen vormt.', 'g'],
   ['In een fabriek wordt natriumchloride gesmolten. Daarna gaat er een stroom doorheen; er ontstaan natrium en chloor.', 'e'],
   ['Kalksteen (calciumcarbonaat) wordt in een oven sterk verhit. Er ontstaan ongebluste kalk en koolstofdioxide.', 't']];
+const W2_TYPE = [
+  ['Een bolletje ijzerwol wordt in een vlam gehouden. Het gloeit fel op en er vliegen vonken af.', 'v'],
+  ['Een gasfornuis brandt op aardgas.', 'v'],
+  ['Boter smelt in een warme pan.', 'g'],
+  ['Water verdampt uit een pan op het vuur.', 'g'],
+  ['Zilverchloride op een stuk papier kleurt in de zon langzaam grijs: er ontstaan zilver en chloor.', 'f'],
+  ['Je stuurt stroom door een oplossing van koperchloride. Er ontstaan koper en chloor.', 'e'],
+  ['Natriumwaterstofcarbonaat (bakpoeder) wordt in de oven verhit. Er ontstaan onder andere koolstofdioxide en water.', 't']];
+const W2_EV_STER = [
+  { lab:'ozon, ' + fHTML('O3'), g:'e', fb:'Ozon is opgebouwd uit één atoomsoort.' }, { lab:'Co', g:'e', fb:'Co is het symbool van kobalt: één atoomsoort.' }, { lab:fHTML('S8'), g:'e' }, { lab:'diamant', g:'e' }, { lab:fHTML('P4'), g:'e' },
+  { lab:'CO', g:'v', fb:'CO is koolstofmono-oxide: opgebouwd uit C- en O-atomen.' }, { lab:'gedestilleerd water', g:'v' }, { lab:fHTML('NH3'), g:'v' }, { lab:'roest (ijzeroxide)', g:'v' },
+  { lab:'lucht', g:'m' }, { lab:'messing', g:'m' }, { lab:'suikerwater', g:'m' }, { lab:'staal', g:'m' }];
 const W2_EV = [
   { lab:'zwavel', g:'e' }, { lab:'koper', g:'e' }, { lab:'neon', g:'e' }, { lab:'kwik', g:'e' },
   { lab:fHTML('P4'), g:'e' }, { lab:fHTML('S8'), g:'e' }, { lab:'diamant (koolstof)', g:'e' }, { lab:fHTML('Cl2'), g:'e' },
@@ -1132,7 +1231,6 @@ const W2_AFLEID = [
 
 WPS.push({
   id:'ontleding', titel:'Ontleding', par:'§ 4.2', sim: SIMO,
-  typtip:'Zo typ je: <code>H2O -> H2 + O2</code> · coëfficiënt ervoor: <code>2 H2O</code> · toestanden mogen, hoeven niet: <code>(g)</code> <code>(l)</code> <code>(s)</code>.',
   uitleg: () => `
     <p>Bij een <b>ontledingsreactie</b> ontstaan uit één beginstof twee of meer reactieproducten. Een ontleding kost altijd energie: ontledingsreacties zijn endotherm.</p>
     <h3>Drie soorten ontleding</h3>
@@ -1153,48 +1251,56 @@ WPS.push({
       `Maak de H-atomen kloppend. Voor de pijl staan nu 4 H-atomen, dus 2 ${fHTML('H2')}:<br><b>2 ${fHTML('H2O')} → 2 ${fHTML('H2')} + ${fHTML('O2')}</b>`,
       `Controleer met de simulatie: het volume waterstof is twee keer zo groot als het volume zuurstof. Dat klopt met de coëfficiënten: er ontstaan twee keer zoveel moleculen ${fHTML('H2')} als moleculen ${fHTML('O2')}.`]
   },
-  maakSerie(){
-    const uit = [];
-    const SOORT = [{ v:'t', t:'thermolyse' }, { v:'e', t:'elektrolyse' }, { v:'f', t:'fotolyse' }, { v:'g', t:'geen ontleding' }];
+  maakSerie(modus){
     const UIT = 'Dit voorbeeld hebben we in de les gedaan. Kijk in je schrift.';
-    const TYPE = [{ v:'v', t:'verbranding' }, { v:'t', t:'ontleding: thermolyse' }, { v:'e', t:'ontleding: elektrolyse' }, { v:'f', t:'ontleding: fotolyse' }, { v:'g', t:'geen van beide' }];
-    const typeStap = (vr, g) => keuzeStap(vr, TYPE.map(x => ({ html:x.t, g: x.v === g })), { vast:true, hint: UIT });
-    /* 1 uit de les (les 3): type reactie */
-    uit.push({ titel:'Uit de les: type reactie', geenExit:true, vraag:'Welk type reactie is dit?', stappen:[
-      typeStap('a   Suiker wordt verhit. Er ontstaan koolstof en water.', 't'),
-      typeStap('b   Magnesium brandt in lucht.', 'v'),
-      typeStap('c   Zilverbromide op fotopapier ontleedt door licht in zilver en broom.', 'f')] });
-    /* 2 soort ontleding */
-    const [s1, g1] = kies(W2_SOORT);
-    uit.push({ titel:'Soort ontleding', vraag: s1, stappen:[keuzeStap('Welke soort reactie is dit?', SOORT.map(x => ({ html:x.t, g: x.v === g1, fb: g1 === 'g' ? 'Er ontstaat hier geen nieuwe stof: het is een faseovergang.' : x.v === 'g' ? 'Er ontstaan nieuwe stoffen, dus het is wel een ontleding.' : '' })),
-      { vast:true, hint:'Ontstaan er nieuwe stoffen? Zo ja: welke energievorm zorgt voor de ontleding?', fout:'Nog niet goed. Welke energievorm zorgt hier voor de reactie?' })] });
-    /* 3 element of verbinding */
-    const its = schud(W2_EV.filter(x => x.g === 'e')).slice(0, 3).concat(schud(W2_EV.filter(x => x.g === 'v')).slice(0, 2), Math.random() < 0.6 ? schud(W2_EV.filter(x => x.g === 'm')).slice(0, 1) : schud(W2_EV.filter(x => x.g === 'v')).slice(2, 3));
-    uit.push({ titel:'Element of verbinding', exit:true, vraag:'Geef bij elke stof aan of het een element, een verbinding of een mengsel is.', stappen:[selectsStap('Maak een keuze bij elke stof.', schud(its),
-      [{ v:'e', t:'element' }, { v:'v', t:'verbinding' }, { v:'m', t:'mengsel' }], { hint:'Een element is opgebouwd uit één atoomsoort, een verbinding uit twee of meer atoomsoorten. Een mengsel bestaat uit meer dan één stof.' })] });
-    /* 4 uit de les (les 4): kwikoxide */
-    const vh = { L:[[2,'HgO']], R:[[2,'Hg'],[1,'O2']] };
-    uit.push({ titel:'Uit de les: kwikoxide', geenExit:true, vraag:`Kwikoxide (${fHTML('HgO')}) ontleedt in kwik en zuurstof.`, sim:{ stof:'hgo' }, stappen:[
+    const D = (o, d) => Object.assign(o, { doel:d });
+    const TYPEWOORD = { v:['verbranding'], t:['thermolyse', 'ontleding thermolyse', 'thermolyse ontleding'], e:['elektrolyse', 'electrolyse', 'ontleding elektrolyse'], f:['fotolyse', 'ontleding fotolyse'], g:['geen van beide', 'geen', 'geen reactie', 'geen ontleding', 'faseovergang'] };
+    const TYPENAAM = { v:'verbranding', t:'ontleding: thermolyse', e:'ontleding: elektrolyse', f:'ontleding: fotolyse', g:'geen van beide' };
+    const typeStap = (vr, g, hint) => woordStap(vr, { ph:'verbranding, thermolyse, elektrolyse, fotolyse of geen van beide', hint: hint || 'Reageert de stof met zuurstof? Of valt één stof uiteen in nieuwe stoffen, en zo ja: door welke energievorm?',
+      goed: TYPEWOORD[g], fouten: Object.entries(TYPEWOORD).filter(([k]) => k !== g).map(([k, w]) => [w, g === 'g' ? 'Er ontstaat hier geen nieuwe stof.' : k === 'g' ? 'Er ontstaan hier wel nieuwe stoffen.' : (g !== 'v' && k !== 'v') ? 'Het is wel een ontleding. Welke energievorm zorgt hier voor de reactie?' : 'Nog niet goed. Reageert de stof met zuurstof, of valt één stof uiteen?']),
+      extra:[[['ontleding'], 'Het is een ontleding, maar welke soort? Typ thermolyse, elektrolyse of fotolyse.']],
+      onbekend:'Typ: verbranding, thermolyse, elektrolyse, fotolyse of geen van beide.', antw: TYPENAAM[g] });
+    /* ---- les 4.2a ---- */
+    const uitType = () => ({ titel:'Uit de les: type reactie', geenExit:true, vraag:'Welk type reactie is dit? Typ verbranding, thermolyse, elektrolyse, fotolyse of geen van beide.', stappen:[
+      typeStap('a   Suiker wordt verhit. Er ontstaan koolstof en water.', 't', UIT),
+      typeStap('b   Magnesium brandt in lucht.', 'v', UIT),
+      typeStap('c   Zilverbromide op fotopapier ontleedt door licht in zilver en broom.', 'f', UIT)] });
+    const soort = (pool) => { const [s1, g1] = kies(pool); return { titel:'Welk type reactie?', vraag: s1, stappen:[typeStap('Welk type reactie is dit?', g1)] }; };
+    const ev = (ster) => { const pool = ster ? W2_EV_STER : W2_EV;
+      const its = schud(pool.filter(x => x.g === 'e')).slice(0, 3).concat(schud(pool.filter(x => x.g === 'v')).slice(0, 2), Math.random() < 0.6 ? schud(pool.filter(x => x.g === 'm')).slice(0, 1) : schud(pool.filter(x => x.g === 'v')).slice(2, 3));
+      return { titel: ster ? 'Element, verbinding of mengsel: lastig' : 'Element of verbinding', ster: !!ster, vraag:'Geef bij elke stof aan of het een element, een verbinding of een mengsel is.', stappen:[selectsStap('Maak een keuze bij elke stof.', schud(its),
+        [{ v:'e', t:'element' }, { v:'v', t:'verbinding' }, { v:'m', t:'mengsel' }], { hint:'Een element is opgebouwd uit één atoomsoort, een verbinding uit twee of meer atoomsoorten. Een mengsel bestaat uit meer dan één stof.' })] }; };
+    const SIT_TYPE = W2_SOORT.concat(W2_TYPE);
+    if (modus === 'a'){ const o = schud(SIT_TYPE.filter(x => 'tef'.includes(x[1]))), s = schud(SIT_TYPE.filter(x => x[1] !== o[0][1] || x[0] !== o[0][0])); return [D(uitType(), 3), D(soort([o[0]]), 2), D(soort([s[0]]), 3), D(soort([s[1]]), 3), D(ev(), 4), ev(true)]; }
+    if (modus === 'exitA'){ const s = schud(SIT_TYPE.filter(x => 'tef'.includes(x[1]))), g = schud(SIT_TYPE.filter(x => x[1] === 'g' || x[1] === 'v')); return [D(soort([s[0]]), 2), D(soort([g[0]]), 3), D(ev(), 4)]; }
+    /* ---- les 4.2b ---- */
+    const uitKwik = () => { const vh = { L:[[2,'HgO']], R:[[2,'Hg'],[1,'O2']] }; return { titel:'Uit de les: kwikoxide', geenExit:true, vraag:`Kwikoxide (${fHTML('HgO')}) ontleedt in kwik en zuurstof.`, sim:{ stof:'hgo' }, stappen:[
       vglStap('Schrijf de formules van de beginstof en de reactieproducten op, met een pijl ertussen. Nog zonder coëfficiënten.', vh, { alleenStoffen:true, ontleding:true, hint: UIT }),
-      vglStap('Maak de vergelijking kloppend.', vh, { ontleding:true, hint: UIT })] });
-    /* 5 ontledingsvergelijking */
-    const [nm3, f3, prod3, v3, simstof] = kies(W2_VGL.filter(x => !['HgO', 'H2O2'].includes(x[1])));
-    uit.push({ titel:'Ontledingsvergelijking', exit:true, vraag:`${nm3[0].toUpperCase() + nm3.slice(1)} (${fHTML(f3)}) ontleedt in ${prod3}.`, sim: simstof ? { stof: simstof } : null, stappen:[
-      vglStap('Schrijf de formules van de beginstof en de reactieproducten op, met een pijl ertussen. Nog zonder coëfficiënten.', v3, { alleenStoffen:true, ontleding:true, hint:'Elementen als zuurstof, waterstof, stikstof, chloor en broom schrijf je als moleculen van twee atomen. Metalen en koolstof schrijf je met alleen het symbool.' }),
-      vglStap('Maak de vergelijking kloppend.', v3, { ontleding:true, hint:'Begin met een atoomsoort die maar in één stof na de pijl voorkomt.' })] });
-    /* 6 afleiden */
-    const [prod4, at4] = kies(W2_AFLEID);
-    uit.push({ titel:'Wat zat erin?', exit:true, vraag:`Een stof ontleedt. Er ontstaan ${prod4}.`, stappen:[
-      keuzeStap('Is de beginstof een element of een verbinding?', [{ html:'een verbinding', g:true }, { html:'een element', fb:'Een element kun je niet ontleden.' }, { html:'dat kun je niet weten', fb:'De stof is ontleed, dus je weet het wel.' }], { vast:true }),
-      chipsStap('Uit welke atoomsoorten is de beginstof opgebouwd?', ['C','H','O','N','S','Cl','Ag','Cu'].map(a => ({ html:a, g: at4.includes(a), fb:'Deze atoomsoort zit in geen van de producten.' })), { vast:true, hint:'Bij een ontleding komen alle atomen van de producten uit de beginstof. Er komt niets bij uit de lucht.', mist:'Je mist nog een atoomsoort. Kijk naar alle producten.' })] });
-    /* ★ onbekende stof onderzoeken */
-    const onb = kies(['X1', 'X2', 'X3']);
-    const AT = { X1:['C','H','O'], X2:['H','Cl'], X3:['Hg','O'] }, SRT = { X1:'t', X2:'e', X3:'t' };
-    uit.push({ titel:'Onbekende stof X', ster:true, geenExit:true, sim:{ onb }, vraag:'In de simulatie staat een onbekende stof X klaar. Onderzoek de stof: probeer de energievormen en test de producten.', stappen:[
-      simStap('Ontleed stof X in de simulatie. Klik daarna op <i>Controleer</i>.', () => SIMO.gelukt.onb && SIMO.gelukt.onb.startsWith(onb + '|'), { fout:'Stof X is nog niet ontleed. Kies <i>onbekende stof X</i> en probeer de drie energievormen.', hint:'Een stof die bij een energievorm niet verandert, kan bij een andere energievorm wel ontleden.', doe: () => { SIMO.zetOnb(onb); SIMO.start({ t:'warmte', e:'stroom' }[SRT[onb]]); SIMO.t = 1; SIMO.gelukt.onb = onb + '|x'; SIMO.toon(); }, antw:'Stof X ontleedt bij ' + ({ t:'verhitten', e:'stroom erdoor' }[SRT[onb]]) + '.' }),
-      keuzeStap('Welke soort ontleding is dit?', SOORT.slice(0, 3).map(x => ({ html:x.t, g: x.v === SRT[onb] })), { vast:true }),
-      chipsStap('Uit welke atoomsoorten is stof X opgebouwd? Gebruik je testen.', ['C','H','O','N','S','Cl','Cu','Hg'].map(a => ({ html:a, g: AT[onb].includes(a), fb:'Daar heb je geen product van aangetoond.' })), { vast:true, hint:'Welke producten heb je met de testen aangetoond? Uit welke atoomsoorten zijn die opgebouwd?', mist:'Je mist nog een atoomsoort. Heb je alle producten getest?' })] });
-    return uit;
+      vglStap('Maak de vergelijking kloppend.', vh, { ontleding:true, hint: UIT })] }; };
+    const POOL = W2_VGL.filter(x => !['HgO', 'H2O2'].includes(x[1]));
+    const ontlVgl = (pool, inEen) => { const [nm3, f3, prod3, v3, simstof] = kies(pool);
+      const st2 = vglStap(inEen ? 'Geef de kloppende ontledingsvergelijking.' : 'Maak de vergelijking kloppend.', v3, { ontleding:true, hint:'Begin met een atoomsoort die maar in één stof na de pijl voorkomt.' });
+      return { titel: inEen ? 'Ontledingsvergelijking in één keer' : 'Ontledingsvergelijking', vraag:`${nm3[0].toUpperCase() + nm3.slice(1)} (${fHTML(f3)}) ontleedt in ${prod3}.`, sim: simstof ? { stof: simstof } : null, stappen: inEen ? [st2] : [
+        vglStap('Schrijf de formules van de beginstof en de reactieproducten op, met een pijl ertussen. Nog zonder coëfficiënten.', v3, { alleenStoffen:true, ontleding:true, hint:'Elementen als zuurstof, waterstof, stikstof, chloor en broom schrijf je als moleculen van twee atomen. Metalen en koolstof schrijf je met alleen het symbool.' }), st2] }; };
+    const afleiden = () => { const [prod4, at4] = kies(W2_AFLEID);
+      return { titel:'Wat zat erin?', vraag:`Een stof ontleedt. Er ontstaan ${prod4}.`, stappen:[
+        woordStap('Is de beginstof een element of een verbinding?', { ph:'element of verbinding', goed:['verbinding', 'een verbinding'], fouten:[[['element', 'een element'], 'Een element kun je niet ontleden.']], onbekend:'Typ element of verbinding.', antw:'een verbinding', hint:'Kun je een element ontleden?' }),
+        tekstStap('Uit welke atoomsoorten is de beginstof opgebouwd? Typ de symbolen, gescheiden door komma’s.', { ph:'bijvoorbeeld: C, H', goedTyp: at4.join(', '), antw: at4.join(', '), hint:'Bij een ontleding komen alle atomen van de producten uit de beginstof. Er komt niets bij uit de lucht.',
+          check: v => { const l = v.split(/[,;\s]+|\ben\b/).map(x => x.trim()).filter(Boolean);
+            if (!l.length) return { ok:false, msg:'Typ eerst de symbolen.' };
+            const fout = l.find(x => !at4.includes(x));
+            if (fout){ if (at4.some(a => a.toLowerCase() === fout.toLowerCase())) return { ok:false, msg:'Let op hoofdletters en kleine letters: een symbool begint met een hoofdletter.' }; return { ok:false, msg:`${fout.replace(/</g, '&lt;')} zit in geen van de producten.` }; }
+            if (at4.some(a => !l.includes(a))) return { ok:false, msg:'Je mist nog een atoomsoort. Kijk naar alle producten.' };
+            return { ok:true }; } })] }; };
+    const sterX = () => { const onb = kies(['X1', 'X2', 'X3']);
+      const AT = { X1:['C','H','O'], X2:['H','Cl'], X3:['Hg','O'] }, SRT = { X1:'t', X2:'e', X3:'t' };
+      return { titel:'Onbekende stof X', ster:true, geenExit:true, sim:{ onb }, vraag:'In de simulatie staat een onbekende stof X klaar. Onderzoek de stof: probeer de energievormen en test de producten.', stappen:[
+        simStap('Ontleed stof X in de simulatie. Klik daarna op <i>Controleer</i>.', () => SIMO.gelukt.onb && SIMO.gelukt.onb.startsWith(onb + '|'), { fout:'Stof X is nog niet ontleed. Kies <i>onbekende stof X</i> en probeer de drie energievormen.', hint:'Een stof die bij een energievorm niet verandert, kan bij een andere energievorm wel ontleden.', doe: () => { SIMO.zetOnb(onb); SIMO.start({ t:'warmte', e:'stroom' }[SRT[onb]]); SIMO.t = 1; SIMO.gelukt.onb = onb + '|x'; SIMO.toon(); }, antw:'Stof X ontleedt bij ' + ({ t:'verhitten', e:'stroom erdoor' }[SRT[onb]]) + '.' }),
+        typeStap('Welke soort ontleding is dit?', SRT[onb]),
+        chipsStap('Uit welke atoomsoorten is stof X opgebouwd? Gebruik je testen.', ['C','H','O','N','S','Cl','Cu','Hg'].map(a => ({ html:a, g: AT[onb].includes(a), fb:'Daar heb je geen product van aangetoond.' })), { vast:true, hint:'Welke producten heb je met de testen aangetoond? Uit welke atoomsoorten zijn die opgebouwd?', mist:'Je mist nog een atoomsoort. Heb je alle producten getest?' })] }; };
+    if (modus === 'b'){ const p = schud(POOL); return [D(uitKwik(), 1), D(ontlVgl([p[0]]), 1), D(ontlVgl([p[1]]), 1), D(afleiden(), 2), D(ontlVgl([p[2]], true), 1), sterX()]; }
+    if (modus === 'exitB'){ const p = schud(POOL); return [D(ontlVgl([p[0]]), 1), D(afleiden(), 2)]; }
+    return [];
   }
 });
 
@@ -1354,7 +1460,7 @@ const W3_REKEN = [['methaan (aardgas)', 'CH4'], ['propaan', 'C3H8'], ['butaan', 
 
 WPS.push({
   id:'energie', titel:'Energie en milieu', par:'§ 4.3', sim: SIMK,
-  typtip:'Typ getallen met een komma, bijvoorbeeld <code>16,04</code>. De eenheid staat er al achter.',
+  typtip:`<ul><li>Typ alleen het getal, met een komma: <code>16,04</code>. De eenheid staat er al achter.</li><li>Formules met hoofdletters: <code>CO2</code>.</li></ul><span>Een typfout telt niet als poging, ook niet in het exit-ticket.</span>`,
   uitleg: () => `
     <p>Bij het verbranden van een brandstof komt energie vrij. Maar er ontstaan ook stoffen die slecht zijn voor het milieu.</p>
     <h3>Fossiele brandstoffen</h3>
@@ -1382,7 +1488,7 @@ WPS.push({
   maakSerie(){
     const uit = [], UIT = 'Dit voorbeeld hebben we in de les gedaan. Kijk in je schrift.';
     /* 1 uit de les (les 5): houtpellets en aardgas */
-    uit.push({ titel:'Uit de les: CO₂-neutraal', geenExit:true, vraag:'Een huis kan verwarmd worden met een ketel op aardgas of met een kachel op houtpellets.', stappen:[
+    uit.push({ titel:'Uit de les: CO₂-neutraal', geenExit:true, doel:2, vraag:'Een huis kan verwarmd worden met een ketel op aardgas of met een kachel op houtpellets.', stappen:[
       keuzeStap('Welke brandstof is CO<sub>2</sub>-neutraal?', [{ html:'houtpellets', g:true }, { html:'aardgas' }, { html:'allebei' }, { html:'geen van beide' }], { vast:true, hint: UIT }),
       keuzeStap('Waarom?', [
         { html:'Nieuwe bomen nemen evenveel koolstofdioxide op als er bij het verbranden van de pellets vrijkomt.', g:true },
@@ -1391,28 +1497,28 @@ WPS.push({
         { html:'Aardgas is opgebouwd uit C-atomen en hout niet.', fb:'Hout is ook opgebouwd uit onder andere C-atomen.' }], { vast:true, hint: UIT })] });
     /* 2 fossiel of niet */
     const its2 = schud(W3_SOORT.filter(x => x.g === 'f')).slice(0, 3).concat(schud(W3_SOORT.filter(x => x.g === 'b')).slice(0, 3), schud(W3_SOORT.filter(x => x.g === 'g')).slice(0, 1));
-    uit.push({ titel:'Fossiel of niet?', vraag:'Geef bij elke brandstof aan wat voor brandstof het is.', stappen:[selectsStap('Maak een keuze bij elke brandstof.', schud(its2),
+    uit.push({ titel:'Fossiel of niet?', doel:1, vraag:'Geef bij elke brandstof aan wat voor brandstof het is.', stappen:[selectsStap('Maak een keuze bij elke brandstof.', schud(its2),
       [{ v:'f', t:'fossiele brandstof' }, { v:'b', t:'biobrandstof' }, { v:'g', t:'geen van beide' }], { hint:'Een fossiele brandstof is miljoenen jaren geleden ontstaan in de bodem. Een biobrandstof wordt gemaakt uit planten (of mest) van nu.' })] });
     /* 3 koolstofkringloop */
     const its3 = schud(W3_KRING.filter(x => x.g === 'o')).slice(0, 2).concat(schud(W3_KRING.filter(x => x.g === 'a')).slice(0, 3), schud(W3_KRING.filter(x => x.g === 'g')).slice(0, 1));
-    uit.push({ titel:'De koolstofkringloop', exit:true, vraag:'In de simulatie zie je de koolstofkringloop.', sim:{ brandstof:'hout' }, stappen:[
-      simStap('Kies <i>hout of houtpellets</i>, zet <i>nieuwe planten groeien terug</i> uit en laat de tijd minstens 20 jaar lopen. Klik daarna op <i>Controleer</i>.', () => SIMK.brandstof === 'hout' && !SIMK.herplant && SIMK.jaar >= 20, {
+    uit.push({ titel:'De koolstofkringloop', exit:true, doel:[1, 2], vraag:'In de simulatie zie je de koolstofkringloop.', sim:{ brandstof:'hout' }, stappen:[
+      Object.assign(simStap('Kies <i>hout of houtpellets</i>, zet <i>nieuwe planten groeien terug</i> uit en laat de tijd minstens 20 jaar lopen. Klik daarna op <i>Controleer</i>.', () => SIMK.brandstof === 'hout' && !SIMK.herplant && SIMK.jaar >= 20, {
         doe: () => { SIMK.zetBrandstof('hout'); SIMK.herplant = false; $('#k_her').checked = false; SIMK.reset(); SIMK.spring(20); },
-        antw:'Zie de simulatie: hout, zonder nieuwe planten, 20 jaar.', hint:'Kies eerst de brandstof, haal het vinkje weg en klik op Start.', fout:'Dat klopt nog niet. Staat de brandstof op hout, is het vinkje weg en is het minstens 20 jaar?' }),
-      keuzeStap('Wat gebeurt er nu met de hoeveelheid koolstofdioxide in de lucht?', [{ html:'die stijgt', g:true }, { html:'die blijft gelijk', fb:'Neem nog eens waar in de grafiek.' }, { html:'die daalt' }], { vast:true, hint:'Neem waar in de grafiek.' }),
-      selectsStap('Geef bij elk proces aan wat er met koolstofdioxide gebeurt.', schud(its3), [{ v:'o', t:'neemt CO₂ op' }, { v:'a', t:'geeft CO₂ af' }, { v:'g', t:'geen van beide' }], { hint:'Planten nemen bij fotosynthese CO2 op. Bij verbranden, ademhaling en rotten komt CO2 vrij.' })] });
+        antw:'Zie de simulatie: hout, zonder nieuwe planten, 20 jaar.', hint:'Kies eerst de brandstof, haal het vinkje weg en klik op Start.', fout:'Dat klopt nog niet. Staat de brandstof op hout, is het vinkje weg en is het minstens 20 jaar?' }), { doel:1 }),
+      Object.assign(keuzeStap('Wat gebeurt er nu met de hoeveelheid koolstofdioxide in de lucht?', [{ html:'die stijgt', g:true }, { html:'die blijft gelijk', fb:'Neem nog eens waar in de grafiek.' }, { html:'die daalt' }], { vast:true, hint:'Neem waar in de grafiek.' }), { doel:1 }),
+      Object.assign(selectsStap('Geef bij elk proces aan wat er met koolstofdioxide gebeurt.', schud(its3), [{ v:'o', t:'neemt CO₂ op' }, { v:'a', t:'geeft CO₂ af' }, { v:'g', t:'geen van beide' }], { hint:'Planten nemen bij fotosynthese CO2 op. Bij verbranden, ademhaling en rotten komt CO2 vrij.' }), { doel:2 })] });
     /* 4 CO2-neutraal */
     const [bio, fos, ctx] = kies(W3_PAAR), opts = schud([bio, fos]);
-    uit.push({ titel:'CO₂-neutraal?', exit:true, vraag: ctx, stappen:[
+    uit.push({ titel:'CO₂-neutraal?', exit:true, doel:2, vraag: ctx, stappen:[
       keuzeStap('Welke brandstof kan CO<sub>2</sub>-neutraal zijn?', opts.map(x => ({ html:x, g: x === bio })).concat([{ html:'allebei' }, { html:'geen van beide' }]), { vast:true, hint:'Welke brandstof wordt gemaakt uit planten van nu?' }),
       keuzeStap(`Ontstaat er koolstofdioxide bij het verbranden van ${bio}?`, [{ html:'ja', g:true }, { html:'nee', fb:'CO<sub>2</sub>-neutraal betekent niet dat er geen CO<sub>2</sub> ontstaat.' }], { vast:true, hint:'Uit welke atoomsoorten is een biobrandstof opgebouwd?' })] });
     /* 5 milieu */
     const its = schud(W3_MILIEU).slice(0, 5);
-    uit.push({ titel:'Brandstoffen en het milieu', vraag:'Bij het verbranden van fossiele brandstoffen ontstaan verschillende stoffen.', stappen:[selectsStap('Welk milieuprobleem hoort bij welke stof?', its,
+    uit.push({ titel:'Brandstoffen en het milieu', doel:3, vraag:'Bij het verbranden van fossiele brandstoffen ontstaan verschillende stoffen.', stappen:[selectsStap('Welk milieuprobleem hoort bij welke stof?', its,
       [{ v:'b', t:'versterkt broeikaseffect' }, { v:'z', t:'zure regen' }, { v:'g', t:'giftig gas' }, { v:'f', t:'fijnstof' }], { hint:'Zwavel- en stikstofoxiden vormen met water zuren. Koolstofdioxide houdt warmte vast in de atmosfeer.' })] });
     /* 6 waterstof */
     const goed = schud(W3_H2.filter(x => x[1])).slice(0, 2), fout = schud(W3_H2.filter(x => !x[1])).slice(0, 3);
-    uit.push({ titel:'Waterstof', vraag:'Waterstof wordt genoemd als schone brandstof voor de toekomst.', stappen:[keuzeStap('Welke uitspraken zijn juist?', goed.concat(fout).map(x => ({ html:x[0], g:x[1], fb:x[2] })), { meer:true })] });
+    uit.push({ titel:'Waterstof', doel:4, vraag:'Waterstof wordt genoemd als schone brandstof voor de toekomst.', stappen:[keuzeStap('Welke uitspraken zijn juist?', goed.concat(fout).map(x => ({ html:x[0], g:x[1], fb:x[2] })), { meer:true })] });
     /* ★ rekenen */
     const [nm, f] = kies(W3_REKEN), m = Math.round(rnd(80, 480)) / 10, vgl = verbrandVgl(f);
     const Mb = molmassa(f), nb = m / Mb, r = vgl.R.find(x => x[1] === 'CO2')[0] / vgl.L[0][0], nc = nb * r, Mc = molmassa('CO2'), mc = nc * Mc;
@@ -1438,6 +1544,110 @@ $('#kcknop').onclick = () => {
 $('#kcin').onkeydown = e => { if (e.key === 'Enter') $('#kcknop').click(); };
 toonKc();
 
+/* ---------- samenvatting voor de leerling (alleen op het scherm, gaat niet mee in de code) ---------- */
+function samenvatting(wpId){
+  const lijst = WPS.filter(w => !wpId || w.id === wpId);
+  const delen = [];
+  for (const w of lijst){
+    const ev = LOG.ev.filter(e => e[1] === w.id && 'cha'.includes(e[5]));
+    if (!ev.length) continue;
+    /* per opdracht (serie + nummer) */
+    const opd = new Map();
+    for (const e of ev){
+      const key = e[2] + '|' + e[3];
+      if (!opd.has(key)){ const c = LOG.ctx[w.id + '|' + e[2]], o = c && c.o && c.o[e[3]];
+        opd.set(key, { exit: e[2][0] === 'E', titel: o ? o[0] : '', ster: o ? !!o[2] : false, nStap: o ? o[3].length : 1, doel: o && o[4] ? o[4] : 0, stapDoel: o && o[5] && o[5].some(Boolean) ? o[5] : null, ev: [] }); }
+      opd.get(key).ev.push(e);
+    }
+    /* een opdracht met stappen voor verschillende leerdoelen telt per leerdoel apart */
+    for (const [key, o] of [...opd.entries()]){
+      if (!o.stapDoel) continue;
+      opd.delete(key);
+      for (const d of [...new Set(o.stapDoel.filter(Boolean))]){
+        const st = o.stapDoel.map((x, k) => x === d ? k : -1).filter(k => k >= 0);
+        const evD = o.ev.filter(e => st.includes(e[4]));
+        if (evD.length) opd.set(key + '|d' + d, Object.assign({}, o, { doel:d, stapDoel:null, stappen:st, nStap:st.length, ev:evD }));
+      }
+    }
+    const res = [];
+    for (const o of opd.values()){
+      let status;
+      if (o.exit){
+        const c = o.ev.filter(e => e[5] === 'c');
+        const goedStap = new Set(c.filter(e => e[7]).map(e => e[4]));
+        status = c.some(e => !e[7]) || goedStap.size < o.nStap ? 'nog' : 'goed';
+      } else {
+        let direct = true, af = true;
+        if (o.ev.some(e => e[5] === 'a')) { status = 'nog'; res.push(Object.assign(o, { status })); continue; }
+        for (const k of (o.stappen || [...Array(o.nStap).keys()])){
+          const es = o.ev.filter(e => e[4] === k), c = es.filter(e => e[5] === 'c');
+          if (!c.some(e => e[7])){ af = false; break; }
+          if (!c[0][7] || es.some(e => e[5] === 'h')) direct = false;
+        }
+        status = !af ? 'nog' : direct ? 'goed' : 'hulp';
+      }
+      res.push(Object.assign(o, { status }));
+    }
+    /* per leerdoel; het exit-ticket telt zwaarder */
+    const heeft = (o, nr) => Array.isArray(o.doel) ? o.doel.includes(nr) : o.doel === nr;
+    const doelen = (w.doelen || []).map((t, i) => ({ nr: i + 1, t, opd: res.filter(o => heeft(o, i + 1)) }));
+    const rest = res.filter(o => !(w.doelen || []).some((_, i) => heeft(o, i + 1)));
+    if (rest.length) doelen.push({ nr: 0, t: w.doelen ? 'Overige opdrachten' : 'Opdrachten', opd: rest });
+    for (const d of doelen){
+      if (!d.opd.length){ d.oordeel = null; continue; }
+      if (d.opd.some(o => o.exit && o.status === 'nog')){ d.oordeel = 'nog'; continue; }
+      let som = 0, gew = 0;
+      for (const o of d.opd){ const g = o.exit ? 2 : 1; gew += g; som += g * (o.status === 'goed' ? 1 : o.status === 'hulp' ? 0.5 : 0); }
+      const sc = som / gew; d.oordeel = sc >= 0.85 ? 'goed' : sc >= 0.45 ? 'hulp' : 'nog';
+    }
+    /* exit-score: het laatst gemaakte exit-ticket */
+    const exitSids = [...new Set(ev.filter(e => e[2][0] === 'E').map(e => e[2]))];
+    let exitTxt = 'Exit-ticket: nog niet gemaakt.';
+    if (exitSids.length){
+      const sid = exitSids[exitSids.length - 1], c = LOG.ctx[w.id + '|' + sid], n = c && c.o ? c.o.length : 0;
+      const evE = ev.filter(e => e[2] === sid && e[5] === 'c'), gedaan = [...new Set(evE.map(e => e[3]))];
+      const goedN = gedaan.filter(i => { const es = evE.filter(e => e[3] === i), nS = c && c.o && c.o[i] ? c.o[i][3].length : 1; return !es.some(e => !e[7]) && new Set(es.map(e => e[4])).size >= nS; }).length;
+      exitTxt = `Exit-ticket: ${goedN} van de ${n || gedaan.length} opdrachten goed` + (gedaan.length < n ? ` (${n - gedaan.length} nog niet gedaan)` : '') + '.';
+    }
+    /* meest gegeven melding */
+    const tel = {};
+    for (const e of ev) if (e[5] === 'c' && !e[7] && e[8] && !/^Typ eerst|^Kies /.test(e[8])) tel[e[8]] = (tel[e[8]] || 0) + 1;
+    const top = Object.entries(tel).sort((a, b) => b[1] - a[1])[0];
+    delen.push({ w, doelen: doelen.filter(d => d.oordeel), exitTxt, letop: top && top[1] >= 2 ? top : null });
+  }
+  return delen;
+}
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const OORDEEL = { goed:['✓', 'Gaat goed', 'sv-goed'], hulp:['◐', 'Lukt met hulp', 'sv-hulp'], nog:['✗', 'Nog oefenen', 'sv-nog'] };
+function samenvattingHTML(delen){
+  if (!delen.length) return '';
+  let h = '<div class="samenv"><h3>Jouw samenvatting</h3><p class="klein">Alleen voor jou: dit gaat niet mee in de code. ✓ = in één keer goed zonder hint · ◐ = goed met een hint of na een extra poging · ✗ = antwoord bekeken, niet afgemaakt of fout in het exit-ticket.</p>';
+  const tekst = [];
+  for (const d of delen){
+    h += `<div class="svwp"><div class="svkop">${d.w.titel} <span>${d.w.par}</span></div><ul>`;
+    tekst.push(d.w.titel + ' (' + d.w.par + ')');
+    for (const g of d.doelen){
+      const [ic, lab, cl] = OORDEEL[g.oordeel];
+      const oefen = g.oordeel !== 'goed' && !d.w.ster ? ` <button class="btn g klein" data-oefen="${d.w.id}|${g.nr}">Oefen opnieuw</button>` : '';
+      h += `<li class="${cl}"><span class="svic">${ic}</span><span class="svt">${g.t}<small>${lab} · ${g.opd.length} opdracht${g.opd.length === 1 ? '' : 'en'}</small></span>${oefen}</li>`;
+      tekst.push(`  ${ic} ${g.t} — ${lab}`);
+    }
+    h += `</ul><div class="svexit">${d.exitTxt}</div>`;
+    tekst.push('  ' + d.exitTxt);
+    if (d.letop){ h += `<div class="svlet"><b>Let op</b> (kreeg je ${d.letop[1]} keer): ${esc(d.letop[0])}</div>`; tekst.push(`  Let op (${d.letop[1]}×): ${d.letop[0]}`); }
+    h += '</div>';
+  }
+  h += `<button class="btn klein" id="svkop">Kopieer samenvatting</button></div>`;
+  return { html: h, tekst: tekst.join('\n') };
+}
+function oefenDoel(wpId, nr){
+  const i = WPS.findIndex(w => w.id === wpId); if (i < 0) return;
+  open(i); const w = WPS[i];
+  nieuweSerie(w);
+  const p = PER_WP[w.id], j = p.serie.findIndex(o => Array.isArray(o.doel) ? o.doel.includes(+nr) : o.doel === +nr);
+  p.idx = j < 0 ? 0 : j;
+  STAAT.tab = 'opd'; renderTekst(); zetOpdrachtInSim(); window.scrollTo(0, 0);
+}
 /* ---------- inleveren: code maken ---------- */
 async function comprimeer(t){
   const bytes = new TextEncoder().encode(t);
@@ -1475,10 +1685,93 @@ function toonInleveren(){
     $('#ilcode').innerHTML = (r.delen.length > 1 ? `<p><b>Je code bestaat uit ${r.delen.length} delen.</b> Plak elk deel in een eigen vak in Forms.</p>` : '') +
       r.delen.map((d, i) => `<div class="deel"><b>${r.delen.length > 1 ? 'Deel ' + (i + 1) : 'Code'} (${r.aantal} antwoorden)</b><textarea readonly id="ilt${i}">${d}</textarea><button class="btn klein" data-kop="${i}">Kopieer</button></div>`).join('') +
       (heeftForms() ? `<p style="margin-top:14px"><a class="btn" href="${FORMS_URL}" target="_blank" rel="noopener">Open het inleverformulier ↗</a></p>` : '');
+    const sv = samenvattingHTML(samenvatting($('#ilwp').value));
+    if (sv){ $('#ilcode').insertAdjacentHTML('beforeend', sv.html);
+      $('#svkop').onclick = () => { try { navigator.clipboard.writeText(sv.tekst); } catch (e){ const t = document.createElement('textarea'); t.value = sv.tekst; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); } $('#svkop').textContent = 'Gekopieerd ✓'; };
+      $$('[data-oefen]').forEach(b => b.onclick = () => { const [id, nr] = b.dataset.oefen.split('|'); oefenDoel(id, nr); }); }
     $$('[data-kop]').forEach(b => b.onclick = () => { const t = $('#ilt' + b.dataset.kop); t.select(); try { navigator.clipboard.writeText(t.value); } catch (e){ document.execCommand('copy'); } b.textContent = 'Gekopieerd ✓'; });
   };
   $('#ilwis').onclick = () => { if (confirm('Weet je zeker dat je je logboek wilt wissen? Lever eerst je code in.')){ LOG = nieuwLog(); bewaarLog(); for (const k in PER_WP) delete PER_WP[k]; toonInleveren(); } };
 }
+
+/* ---------- één werkplaats per les (4.1a t/m 4.3), met de leerdoelen van de lesdia's ---------- */
+const LES = {
+  '41a': {
+    uitleg: () => `
+    <p>Een <b>verbranding</b> is een reactie van een stof met zuurstof, waarbij vuurverschijnselen optreden. Een verbranding is exotherm: er komt energie vrij.</p>
+    <h3>Voorwaarden en blussen</h3>
+    <p>Een verbranding is alleen mogelijk als er aan drie voorwaarden is voldaan:</p>
+    <ul><li>er is <b>brandstof</b>;</li><li>er is genoeg <b>zuurstof</b>;</li><li>de temperatuur is hoger dan de <b>ontbrandingstemperatuur</b> van de brandstof.</li></ul>
+    <p>Samen vormen ze de <b>branddriehoek</b>. Bij <b>blussen</b> neem je minstens één voorwaarde weg.</p>
+    <h3>Verbrandingsproducten</h3>
+    <p>Bij een volledige verbranding reageren de atomen van de brandstof met zuurstof tot <b>oxiden</b>. Elke atoomsoort uit de brandstof komt terug in een verbrandingsproduct:</p>
+    <ul><li>C-atomen → koolstofdioxide, ${fHTML('CO2')}</li><li>H-atomen → water, ${fHTML('H2O')}</li><li>S-atomen → zwaveldioxide, ${fHTML('SO2')}</li></ul>
+    <p>O-atomen in de brandstof gaan mee in de verbrandingsproducten: er ontstaat geen apart oxide van O.</p>
+    <h3>Verbrandingsproducten aantonen</h3>
+    <ul><li><b>Koolstofdioxide</b> maakt helder kalkwater troebel.</li><li><b>Water</b> kleurt wit kopersulfaat blauw.</li></ul>`,
+    voorbeeld: {
+      vraag:`Propanol (${fHTML('C3H8O')}) verbrandt volledig. Welke stoffen ontstaan er, en hoe toon je ze aan?`,
+      bijStap: n => { if (n === 3){ SIMV.kies('ethanol'); SIMV.aansteken(); } },
+      stappen:[
+        `Propanol is opgebouwd uit C-, H- en O-atomen.`,
+        `De C-atomen vormen koolstofdioxide (${fHTML('CO2')}), de H-atomen vormen water (${fHTML('H2O')}). De O-atomen gaan mee in deze producten. Er ontstaan dus <b>${fHTML('CO2')} en ${fHTML('H2O')}</b>.`,
+        `Leid de gassen door helder kalkwater: dat wordt troebel, dus er is koolstofdioxide. Leid ze langs wit kopersulfaat: dat kleurt blauw, dus er is water. In de simulatie neem je het waar bij ethanol.`]
+    }
+  },
+  '41b': {
+    uitleg: () => `
+    <h3>De reactievergelijking van een verbranding</h3>
+    <ul><li><b>1.</b> Schrijf de formules op: brandstof + ${fHTML('O2')} → een oxide van elke atoomsoort uit de brandstof (behalve O).</li>
+    <li><b>2.</b> Maak de C-atomen, de H-atomen (en de S-atomen) kloppend.</li>
+    <li><b>3.</b> Maak de O-atomen als laatste kloppend: tel ze na de pijl op. Zitten er O-atomen in de brandstof, tel die dan voor de pijl mee.</li></ul>
+    <p>Lukt het niet met hele getallen voor ${fHTML('O2')}, verdubbel dan alle coëfficiënten.</p>
+    <div class="kader">Bij een <b>volledige verbranding</b> is er genoeg zuurstof. Is er te weinig zuurstof, dan is de verbranding <b>onvolledig</b>. Dan ontstaan ook <b>koolstofmono-oxide</b> (${fHTML('CO')}) en <b>roet</b> (koolstof, C). De vlam is dan geel en roetend. Koolstofmono-oxide is giftig. Bij kamertemperatuur is het een gas dat je niet kunt ruiken: hang daarom een CO-melder op.</div>`
+  },
+  '42a': {
+    uitleg: () => `
+    <p>Bij een <b>ontledingsreactie</b> ontstaan uit één beginstof twee of meer reactieproducten. Een ontleding kost altijd energie: ontledingsreacties zijn endotherm.</p>
+    <h3>Drie soorten ontleding</h3>
+    <ul><li><b>thermolyse</b>: ontleden met warmte;</li><li><b>elektrolyse</b>: ontleden met elektrische energie;</li><li><b>fotolyse</b>: ontleden met licht.</li></ul>
+    <h3>Verbranding, ontleding of geen van beide?</h3>
+    <p>Bij een <b>verbranding</b> reageert een stof met zuurstof. Bij een <b>ontleding</b> valt één stof uiteen in nieuwe stoffen.</p>
+    <div class="kader">Smelten, verdampen of sublimeren is géén ontleding. Bij een faseovergang blijft het dezelfde stof; bij een ontleding ontstaan nieuwe stoffen.</div>
+    <h3>Elementen en verbindingen</h3>
+    <p>Een <b>verbinding</b> is opgebouwd uit twee of meer atoomsoorten. Een verbinding kun je ontleden. Een <b>element</b> is opgebouwd uit maar één atoomsoort, en kun je niet ontleden. Ook ${fHTML('O3')} (ozon) is een element: één atoomsoort, al zitten er drie atomen in een molecuul.</p>`,
+    voorbeeld: {
+      vraag:'Je verhit groen kopercarbonaat. Er ontstaan zwart koperoxide en koolstofdioxide. Welk type reactie is dit? Is kopercarbonaat een element of een verbinding?',
+      bijStap: n => { if (n === 2 && SIMO.kies){ try { SIMO.kies('hgo'); SIMO.start('warmte'); } catch (e){} } },
+      stappen:[
+        'Er is één beginstof, en er ontstaan twee nieuwe stoffen. De stof reageert niet met zuurstof: het is een <b>ontleding</b>.',
+        'De energie komt van het verhitten: het is een <b>thermolyse</b>. In de simulatie zie je een andere thermolyse: kwikoxide.',
+        'Kopercarbonaat kun je ontleden, dus het is een <b>verbinding</b>: opgebouwd uit Cu-, C- en O-atomen.']
+    }
+  },
+  '42b': {
+    uitleg: () => `
+    <h3>De ontledingsvergelijking</h3>
+    <p>Voor de pijl staat één stof: de beginstof. Na de pijl staan de reactieproducten.</p>
+    <ul><li>Waterstof, zuurstof, stikstof, chloor en broom schrijf je als moleculen van twee atomen: ${fHTML('H2')}, ${fHTML('O2')}, ${fHTML('N2')}, ${fHTML('Cl2')}, ${fHTML('Br2')}.</li>
+    <li>Metalen en koolstof schrijf je met alleen het symbool: Hg, Ag, Cu, C.</li>
+    <li>Maak kloppend: begin met een atoomsoort die maar in één stof na de pijl voorkomt.</li></ul>
+    <h3>Wat zat erin?</h3>
+    <p>Bij een ontleding komen <b>alle</b> atomen van de producten uit de beginstof. Uit de producten leid je dus af uit welke atoomsoorten de beginstof is opgebouwd. Bij een verbranding kan dat niet zomaar: O-atomen kunnen ook uit de zuurstof komen.</p>
+    <h3>Producten aantonen</h3>
+    <ul><li><b>Zuurstof</b> laat een gloeiende houtspaander opvlammen.</li><li><b>Waterstof</b> ontbrandt met een knalletje.</li><li><b>Water</b> kleurt wit kopersulfaat blauw; <b>koolstofdioxide</b> maakt kalkwater troebel.</li></ul>`
+  }
+};
+splitsWerkplaats('verbranding', [
+  { id:'verbranding', titel:'Verbranding', par:'§ 4.1a', modus:'a', exitModus:'exitA', uitleg: LES['41a'].uitleg, voorbeeld: LES['41a'].voorbeeld,
+    doelen:['Ik kan de drie voorwaarden voor een verbranding noemen.', 'Ik kan bij een blusmethode uitleggen welke voorwaarde ik wegneem.', 'Ik kan voorspellen welke stoffen ontstaan bij een volledige verbranding.', 'Ik kan aantonen dat er koolstofdioxide en water ontstaan.'] },
+  { id:'verbranding-b', titel:'Verbrandings\u00advergelijkingen', par:'§ 4.1b', modus:'b', exitModus:'exitB', uitleg: LES['41b'].uitleg,
+    doelen:['Ik kan de vergelijking van een volledige verbranding kloppend maken.', 'Ik kan uitleggen wat een onvolledige verbranding is en waarom koolstofmono-oxide gevaarlijk is.', 'Ik kan de vergelijking van een onvolledige verbranding geven.'] }
+]);
+splitsWerkplaats('ontleding', [
+  { id:'ontleding', titel:'Ontleding', par:'§ 4.2a', modus:'a', exitModus:'exitA', uitleg: LES['42a'].uitleg, voorbeeld: LES['42a'].voorbeeld,
+    doelen:['Ik kan een ontledingsreactie herkennen.', 'Ik kan bij een ontleding zeggen welke energievorm nodig is.', 'Ik kan een reactie indelen als verbranding, ontleding of geen van beide.', 'Ik kan uitleggen wat het verschil is tussen een element en een verbinding.'] },
+  { id:'ontleding-b', titel:'Ontledings\u00advergelijkingen', par:'§ 4.2b', modus:'b', exitModus:'exitB', uitleg: LES['42b'].uitleg,
+    doelen:['Ik kan een ontledingsvergelijking kloppend maken.', 'Ik kan uit de reactieproducten afleiden uit welke atoomsoorten de beginstof is opgebouwd.'] }
+]);
+Object.assign(WPS.find(w => w.id === 'energie'), { doelen:['Ik kan uitleggen waarom het verbranden van fossiele brandstoffen de hoeveelheid CO₂ in de lucht laat stijgen.', 'Ik kan de koolstofkringloop beschrijven en uitleggen wat CO₂-neutraal betekent.', 'Ik kan uitleggen hoe zure regen ontstaat.', 'Ik kan voor- en nadelen van waterstof als brandstof noemen.'] });
 $('#inleverknop').onclick = toonInleveren;
 $('#resetknop').onclick = () => { if (confirm('Alle voortgang wissen?')){ STAAT.voortgang = {}; bewaar({}); for (const k in PER_WP) delete PER_WP[k]; open(STAAT.wp); } };
 open(0);
