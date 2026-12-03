@@ -207,6 +207,19 @@ table.vgltab td:first-child{color:var(--grijs);font-size:13px;white-space:nowrap
 .breuk>span:first-child{border-bottom:1.3px solid currentColor;padding:0 3px}
 .breuk>span:last-child{padding:0 3px}
 .reken{line-height:2.6}
+.meettab{border-collapse:collapse;margin:4px 0}.meettab th{font-size:12.5px;font-weight:600;color:var(--grijs);padding:2px 6px;text-align:left}.meettab td{padding:3px 6px;font-size:14.5px}
+.meettab input.in.mt{width:96px;flex:none}
+.kiesrij{display:flex;align-items:center;gap:8px}.kiesrij input{width:18px;height:18px}
+ol.plan{margin:4px 0 0;padding-left:26px;min-height:30px;display:flex;flex-direction:column;gap:5px}ol.plan li.chip{display:list-item;width:max-content;background:var(--nacht);border-color:var(--nacht);color:#fff}
+.vckaart{background:#fff;border:1px solid var(--rand);border-radius:10px;padding:10px 13px;font-size:14px;line-height:1.7}
+.vcgeg{margin:6px 0 0;padding-left:18px;font-size:13.5px;line-height:1.55}
+.vcuitw .vcregel{padding:3px 0;border-bottom:1px dashed var(--rand)}.vcuitw .vcregel:last-child{border:0}
+.vcdoc summary{cursor:pointer;font-size:13px;color:var(--grijs)}.vcdoc textarea{width:100%;font:14px var(--sans);border:1px solid var(--rand2);border-radius:8px;padding:6px}
+.vcform{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin:6px 0}.vcform label{font-size:12.5px;display:flex;flex-direction:column}.vcform input.in{flex:none;width:100%}
+.vcmodal{position:fixed;inset:0;background:rgba(20,28,36,.55);z-index:80;display:flex;align-items:center;justify-content:center}
+.vcmodalin{background:var(--papier);border-radius:14px;padding:26px 30px;width:min(1000px,94vw);position:relative}.vcsluit{position:absolute;right:18px;top:18px}
+.vcplot{width:100%;height:auto;background:#fff;border:1px solid var(--rand);border-radius:10px}.vcstat{font-size:17px}
+.vcstappen li{margin:4px 0}
 </style>
 </head>
 <body>
@@ -653,6 +666,9 @@ function invoerHTML(st, k){
   if (st.type === 'chips') return `<div class="chips" id="ch${k}">${st.opties.map((x, j) => `<span class="chip" data-j="${j}">${x.html}</span>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   if (st.type === 'keuze') return `<div class="opties" id="op${k}">${st.opties.map((x, j) => `<button class="optie" data-j="${j}">${x.html}</button>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   if (st.type === 'selects') return `<div class="rij">${st.selects.map((s, j) => `<label style="font-size:14px">${s.lab} <select class="sel" id="se${k}_${j}"><option value="">kies…</option>${s.opties.map(x => `<option value="${x.v}">${x.t}</option>`).join('')}</select></label>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
+  if (st.type === 'meet') return `<table class="meettab"><tr><th></th><th>beginstand (mL)</th><th>eindstand (mL)</th><th>volume (mL)</th></tr>${[0, 1, 2].map(i => { const r = VC.meet[i] || {}; return `<tr><td>titratie ${i + 1}</td>${['b', 'e', 'v'].map(c => `<td><input class="in mt" id="m${k}_${i}_${c}" value="${r[c] || ''}" autocomplete="off"></td>`).join('')}</tr>`; }).join('')}</table><div class="rij" style="margin-top:9px">${knoppen}</div>`;
+  if (st.type === 'kies') return `<div class="opties">${VC.meet.map((r, i) => r && r.v ? `<label class="optie kiesrij"><input type="checkbox" id="kz${k}_${i}" ${VC.kies.includes(i) ? 'checked' : ''}> titratie ${i + 1}: <b>${kommaS(r.v)} mL</b></label>` : '').join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
+  if (st.type === 'volgorde') return `<div class="klein">Kies uit:</div><div class="chips" id="vb${k}">${st.opties.map((x, j) => `<span class="chip" data-j="${j}">${x.html}</span>`).join('')}</div><div class="klein" style="margin-top:10px">Jouw rekenplan:</div><ol class="plan" id="vp${k}"></ol><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   return '';
 }
 function koppelOpdracht(w, p){
@@ -674,6 +690,14 @@ function koppelOpdracht(w, p){
       setTimeout(() => inp.focus({ preventScroll:true }), 30);
     }
     $$(`#ch${k} .chip`).forEach(c => c.onclick = () => c.classList.toggle('aan'));
+    $$(`[id^="m${k}_"]`).forEach(inp => inp.oninput = () => { const [, i, c] = inp.id.split('_'); VC.meet[+i] = Object.assign({}, VC.meet[+i], { [c]: inp.value.trim() }); bewaarVC(); });
+    $$(`#vb${k} .chip`).forEach(c => c.onclick = () => {
+      if (c.classList.contains('aan')) return;
+      c.classList.add('aan');
+      const li = document.createElement('li'); li.className = 'chip'; li.dataset.j = c.dataset.j; li.innerHTML = c.innerHTML; li.title = 'klik om weg te halen';
+      li.onclick = () => { li.remove(); c.classList.remove('aan'); };
+      $('#vp' + k).appendChild(li);
+    });
     $$(`#op${k} .optie`).forEach(c => c.onclick = () => {
       if (!st.meer) $$(`#op${k} .optie`).forEach(x => x !== c && x.classList.remove('aan'));
       c.classList.toggle('aan');
@@ -692,6 +716,9 @@ function waardeVan(st, k){
   if (st.type === 'chips') return $$(`#ch${k} .chip.aan`).map(c => +c.dataset.j);
   if (st.type === 'keuze') return $$(`#op${k} .optie.aan`).map(c => +c.dataset.j);
   if (st.type === 'selects') return st.selects.map((x, j) => $(`#se${k}_${j}`).value);
+  if (st.type === 'meet') return [0, 1, 2].map(i => ({ b: $(`#m${k}_${i}_b`).value.trim(), e: $(`#m${k}_${i}_e`).value.trim(), v: $(`#m${k}_${i}_v`).value.trim() }));
+  if (st.type === 'kies') return VC.meet.map((r, i) => i).filter(i => { const c = $(`#kz${k}_${i}`); return c && c.checked; });
+  if (st.type === 'volgorde') return $$(`#vp${k} li`).map(li => +li.dataset.j);
 }
 function controleer(w, p, k){
   const o = p.serie[p.idx], s = p.st[p.idx], st = o.stappen[k];
@@ -709,6 +736,7 @@ function stapGoed(w, p, k){
   if (s.stap !== k) return;
   s.stap = k + 1;
   if (s.stap >= o.stappen.length) s.klaar = true;
+  o._begonnen = true;
   SIM.stapGoed && SIM.stapGoed(o, k);
   if (s.klaar){
     const nietSter = p.serie.map((x, j) => [x, p.st[j]]).filter(([x]) => !x.ster);
@@ -1898,6 +1926,235 @@ const SIM7 = {
   },
   opdracht(o){ if (o && o.el) this.zet(...o.el); }
 };
+
+/* =====================================================================
+   Werkplaats — Verwerking practicum vitamine C (terugtitratie)
+   Eigen metingen ordenen, rekenplan maken, elke stap uitwerken
+   (formule kiezen, invullen, uitkomst), uitkomst beoordelen.
+   ===================================================================== */
+const VCKEY = 'redox-vitc-verwerking-v1';
+const VC_STD = { tablet:'1000', Vkolf:'250,0', Vpip:'5,00', VI:'10,00', cI:'0,0200', ct:'0,0200', molm:'176,12' };
+let VC = (() => { try { const v = JSON.parse(localStorage.getItem(VCKEY)); if (v && v.g) return v; } catch (e){} return { g: Object.assign({}, VC_STD), meet:[{}, {}, {}], blanco:{}, kies:[], Vgem:'', plan:null, res:{} }; })();
+const bewaarVC = () => { try { localStorage.setItem(VCKEY, JSON.stringify(VC)); } catch (e){} };
+const gw = k => { const g = leesGetal(String(VC.g[k] || VC_STD[k])); return g ? g.w : NaN; };
+const gs = k => { const g = leesGetal(String(VC.g[k] || VC_STD[k])); return g ? g.sig : 3; };
+const gt = k => String(VC.g[k] || VC_STD[k]);
+const tweeDec = s => /^\s*-?\d+[,.]\d{2}\s*$/.test(String(s || ''));
+const vulW = s => { const g = leesGetal(String(s || '')); return g ? g.w : NaN; };
+const kommaS = s => String(s).trim().replace('.', ',').replace(/^-/, '−');
+const SPthio = 'S<sub>2</sub>O<sub>3</sub><sup>2−</sup>', SPI2 = 'I<sub>2</sub>';
+
+/* de grootheden van de keten; deps = wat je eerst moet weten */
+function vcGrootheden(){
+  const Vp = gt('Vpip'), Vk = gt('Vkolf'), tab = gt('tablet');
+  return {
+    thio: { lab:`n(${SPthio}) in de titratie`, kort:`n(${SPthio})`, eenh:'mmol', deps:[], basis:true,
+      opties:[`V(thio) × c(thio)`, breuk('V(thio)', 'c(thio)'), breuk('c(thio)', 'V(thio)')],
+      fout:['', 'Delen door de molariteit geeft geen aantal mol. Molariteit is mol per liter: hoeveel mol zit er in het volume dat je toevoegde?', 'Molariteit is mol per liter: hoeveel mol zit er in het volume dat je toevoegde?'],
+      calc: R => vulW(VC.Vgem) * gw('ct'),
+      regel: (R, v) => `n(${SPthio}) = ${kommaS(VC.Vgem)} mL × ${gt('ct')} mmol/mL = ${v} mmol` },
+    Iover: { lab:`n(${SPI2}) dat over is`, kort:`n(${SPI2} over)`, eenh:'mmol', deps:['thio'],
+      opties:[`${breuk('1 mmol ' + SPI2, '2 mmol ' + SPthio)} × n(${SPthio})`, `${breuk('2 mmol ' + SPI2, '1 mmol ' + SPthio)} × n(${SPthio})`, `n(${SPthio})`],
+      fout:['', 'Kijk naar de coëfficiënten: per mol I<sub>2</sub> reageren 2 mol thiosulfaat. Komt er dan meer of minder mol I<sub>2</sub> uit dan mol thio?', 'De molverhouding is niet 1 : 1. Kijk naar de coëfficiënten in de reactie van jood met thiosulfaat.'],
+      calc: R => R.thio / 2,
+      regel: (R, v) => `n(${SPI2} over) = ${breuk('1 mmol ' + SPI2, '2 mmol ' + SPthio)} × ${R.thioS} mmol ${SPthio} = ${v} mmol` },
+    Itoe: { lab:`n(${SPI2}) toegevoegd`, kort:`n(${SPI2} toegevoegd)`, eenh:'mmol', deps:[],
+      opties:[`V(jood) × c(jood)`, `V(thio) × c(jood)`, breuk('V(jood)', 'c(jood)')],
+      fout:['', 'Welk volume joodoplossing pipetteerde je in de erlenmeyer?', 'Delen door de molariteit geeft geen aantal mol.'],
+      calc: R => gw('VI') * gw('cI'),
+      regel: (R, v) => `n(${SPI2} toegevoegd) = ${gt('VI')} mL × ${gt('cI')} mmol/mL = ${v} mmol` },
+    vit: { lab:`n(vitamine C) in ${Vp} mL`, kort:'n(vitamine C)', eenh:'mmol', deps:['Itoe', 'Iover'],
+      opties:[`n(${SPI2} toegevoegd) − n(${SPI2} over)`, `n(${SPI2} toegevoegd) + n(${SPI2} over)`, `n(${SPI2} over)`, `n(${SPI2} toegevoegd)`],
+      fout:['', 'Het jood dat over is, heeft juist níet met vitamine C gereageerd.', 'Het jood dat over is, heeft níet met vitamine C gereageerd. Welk deel van het jood wel?', 'Niet al het toegevoegde jood heeft gereageerd: er was een overmaat.'],
+      calc: R => R.Itoe - R.Iover,
+      regel: (R, v) => `n(vitamine C) = ${R.ItoeS} mmol − ${R.IoverS} mmol = ${v} mmol` },
+    m5: { lab:`m(vitamine C) in ${Vp} mL`, kort:`m(vitamine C in ${Vp} mL)`, eenh:'mg', deps:['vit'],
+      opties:[`n(vitamine C) × molaire massa`, breuk('n(vitamine C)', 'molaire massa'), breuk('molaire massa', 'n(vitamine C)')],
+      fout:['', 'De molaire massa is het aantal gram per mol: van mol naar gram vermenigvuldig je.', 'De molaire massa is het aantal gram per mol: van mol naar gram vermenigvuldig je.'],
+      calc: R => R.vit * gw('molm'),
+      regel: (R, v) => `m(vitamine C in ${Vp} mL) = ${R.vitS} mmol × ${gt('molm')} mg/mmol = ${v} mg` },
+    mt: { lab:'m(vitamine C) in de tablet', kort:'m(vitamine C in de tablet)', eenh:'mg', deps:['m5'], eind:true,
+      opties:[`m(in ${Vp} mL) × ${breuk(Vk + ' mL', Vp + ' mL')}`, `m(in ${Vp} mL) × ${breuk(Vp + ' mL', Vk + ' mL')}`, `m(in ${Vp} mL) × ${Vk} mL`],
+      fout:['', 'De tablet zat in de hele maatkolf. Is er in de maatkolf meer of minder vitamine C dan in de pipet?', 'Vermenigvuldig met hoe vaak het pipetvolume in de maatkolf past.'],
+      calc: R => R.m5 * gw('Vkolf') / gw('Vpip'),
+      regel: (R, v) => `m(vitamine C in de tablet) = ${R.m5S} mg × ${breuk(Vk + ' mL', Vp + ' mL')} = ${v} mg` },
+    afw: { lab:`afwijking van ${tab} mg`, kort:'afwijking', eenh:'%', deps:['mt'], procent:true,
+      opties:[`${breuk('m(gemeten) − ' + tab + ' mg', tab + ' mg')} × 100%`, `${breuk(tab + ' mg − m(gemeten)', 'm(gemeten)')} × 100%`, `${breuk('m(gemeten)', tab + ' mg')} × 100%`],
+      fout:['', 'Je vergelijkt met de waarde op de verpakking: die hoort onder de breukstreep.', 'Dit geeft hoeveel procent je hebt gemeten, niet hoeveel procent het afwijkt.'],
+      calc: R => (R.mt - gw('tablet')) / gw('tablet') * 100,
+      regel: (R, v) => `afwijking = ${breuk(R.mtS + ' mg − ' + tab + ' mg', tab + ' mg')} × 100% = ${v}%` }
+  };
+}
+const VC_AFLEID = { cvit:'c(vitamine C) in mol/L', nH:'n(H<sup>+</sup>) dat ontstaat', VIover:'V(jood) dat over is', nI:'n(I<sup>−</sup>) in de joodoplossing' };
+const VC_AFLEID_WAAROM = { cvit:'De molariteit van de vitamine C-oplossing heb je niet nodig: je rekent via het aantal mol in de pipet.', nH:'De H<sup>+</sup> die ontstaat, speelt geen rol in de berekening.', VIover:'Een volume jood dat over is, kun je niet meten en heb je niet nodig: je rekent met mol.', nI:'Het jodide doet niet mee in de berekening.' };
+const VC_STD_PLAN = ['thio', 'Iover', 'Itoe', 'vit', 'm5', 'mt', 'afw'];
+/* waarden van de leerling (consequent doorrekenen) */
+function vcR(){
+  const G = vcGrootheden(), R = {};
+  for (const k of VC_STD_PLAN){ const s = VC.res[k]; R[k] = s != null ? vulW(s) : G[k].calc(R); R[k + 'S'] = s != null ? kommaS(s) : '…'; }
+  return R;
+}
+function vcVolume(r){ const b = vulW(r.b), e = vulW(r.e); return isFinite(b) && isFinite(e) ? e - b : NaN; }
+
+/* paneel rechts: gegevens, jouw uitwerking en docentfuncties */
+const SIMV = {
+  init(host){ this.host = host; this.teken(); },
+  teken(){
+    const G = vcGrootheden(), R = vcR();
+    const plan = VC.plan || VC_STD_PLAN;
+    const regels = plan.filter(k => VC.res[k] != null).map(k => `<div class="vcregel">${G[k].regel(R, kommaS(VC.res[k]))}</div>`).join('');
+    this.host.innerHTML = `<div class="simkop"><b>Gegevens</b><span>terugtitratie vitamine C</span></div>
+      <div class="vckaart">
+        <div>${vglHTML(V('C6H8O6 + I2 -> C6H6O6 + 2 H+ + 2 I-'))}</div><div>${vglHTML(V('I2 + 2 S2O3^2- -> 2 I- + S4O6^2-'))}</div>
+        <ul class="vcgeg"><li>1 tablet (volgens de verpakking ${gt('tablet')} mg vitamine C) opgelost tot ${gt('Vkolf')} mL</li>
+          <li>gepipetteerd: ${gt('Vpip')} mL vitamine C-oplossing</li><li>toegevoegd: ${gt('VI')} mL joodoplossing, ${gt('cI')} mol/L</li>
+          <li>titratie met thiosulfaat, ${gt('ct')} mol/L</li><li>molaire massa vitamine C: ${gt('molm')} g/mol</li></ul></div>
+      <div class="simkop"><b>Jouw uitwerking</b><span>schrijf dit over in je schrift</span></div>
+      <div class="vckaart vcuitw">${VC.Vgem ? `<div class="vcregel">V(thio, gemiddeld) = ${kommaS(VC.Vgem)} mL</div>` : ''}${regels || '<span class="klein">Hier verschijnt je uitwerking, stap voor stap.</span>'}</div>
+      <details class="vcdoc"><summary>Docent: klassenresultaten</summary><p class="klein">Eén uitkomst per regel, in mg per tablet.</p><textarea id="vcklas" rows="5" placeholder="bijv. 962">${VC.klas || ''}</textarea><button class="btn klein" id="vcklasknop">Toon op het bord</button></details>
+      <details class="vcdoc"><summary>Docent: gegevens aanpassen</summary><div class="vcform">${Object.keys(VC_STD).map(k => `<label>${{ tablet:'tablet (mg)', Vkolf:'maatkolf (mL)', Vpip:'pipet (mL)', VI:'jood (mL)', cI:'c(jood) (mol/L)', ct:'c(thio) (mol/L)', molm:'molaire massa (g/mol)' }[k]} <input class="in" data-g="${k}" value="${gt(k)}"></label>`).join('')}</div><button class="btn g klein" id="vcstd">Standaardwaarden</button></details>`;
+    $$('#simkol [data-g]').forEach(i => i.onchange = () => { VC.g[i.dataset.g] = i.value.trim() || VC_STD[i.dataset.g]; bewaarVC(); this.teken(); renderTekst(); });
+    $('#vcstd').onclick = () => { VC.g = Object.assign({}, VC_STD); bewaarVC(); this.teken(); renderTekst(); };
+    $('#vcklasknop').onclick = () => { VC.klas = $('#vcklas').value; bewaarVC(); vcKlasOverzicht(); };
+  },
+  opdracht(){}, stapGoed(){ this.teken(); }, update(){}, draw(){}
+};
+/* klassenresultaten op het bord */
+function vcKlasOverzicht(){
+  const w = String(VC.klas || '').split(/[\n;]+/).map(s => vulW(s)).filter(x => isFinite(x) && x > 0);
+  const tab = gw('tablet');
+  let h = '<div class="vcmodal"><div class="vcmodalin"><button class="btn g klein vcsluit">Sluiten</button><h2>Klassenresultaten</h2>';
+  if (!w.length) h += '<p>Nog geen uitkomsten ingevuld.</p>';
+  else {
+    const gem = w.reduce((a, b) => a + b, 0) / w.length, lo = Math.min(...w, tab), hi = Math.max(...w, tab), marge = (hi - lo) * 0.12 || 20;
+    const a = lo - marge, b = hi + marge, X = v => 40 + (v - a) / (b - a) * 820;
+    const gesort = w.slice().sort((p, q) => p - q), stapel = {};
+    let svg = `<svg viewBox="0 0 900 230" class="vcplot"><line x1="40" y1="170" x2="860" y2="170" stroke="#7a756b"/>`;
+    for (let t = Math.ceil(a / 50) * 50; t <= b; t += 50) svg += `<line x1="${X(t)}" y1="170" x2="${X(t)}" y2="176" stroke="#7a756b"/><text x="${X(t)}" y="194" text-anchor="middle" font-size="13" fill="#7a756b">${t}</text>`;
+    svg += `<line x1="${X(tab)}" y1="30" x2="${X(tab)}" y2="170" stroke="#a0701f" stroke-dasharray="5 4"/><text x="${X(tab)}" y="22" text-anchor="middle" font-size="13" fill="#a0701f">verpakking: ${tab} mg</text>`;
+    svg += `<line x1="${X(gem)}" y1="40" x2="${X(gem)}" y2="170" stroke="#24323f" stroke-width="2"/><text x="${X(gem)}" y="216" text-anchor="middle" font-size="14" font-weight="700" fill="#24323f">gemiddeld ${komma(gem, 0)} mg</text>`;
+    for (const v of gesort){ const k = Math.round(X(v) / 14); stapel[k] = (stapel[k] || 0) + 1; svg += `<circle cx="${X(v)}" cy="${170 - 12 * stapel[k]}" r="6" fill="#3f8f63" fill-opacity=".85"/>`; }
+    svg += '</svg>';
+    h += svg + `<p class="vcstat">${w.length} uitkomsten · gemiddeld <b>${komma(gem, 0)} mg</b> · kleinste ${komma(Math.min(...w), 0)} mg · grootste ${komma(Math.max(...w), 0)} mg · spreiding <b>${komma(Math.max(...w) - Math.min(...w), 0)} mg</b></p>
+      <p>Hoe groot is de spreiding? Welke oorzaken kun je bedenken voor de verschillen, en voor de afwijking van ${tab} mg?</p>`;
+  }
+  document.body.insertAdjacentHTML('beforeend', h + '</div></div>');
+  $('.vcsluit').onclick = () => $('.vcmodal').remove();
+}
+
+/* bouwstenen voor de opdrachten */
+function vcUitwerkStappen(plan){
+  const G = vcGrootheden(), uit = [];
+  for (const k of plan){
+    const g = G[k];
+    uit.push(Object.assign(keuze(`<b>${g.lab}</b>: welke formule gebruik je?`, g.opties, [0], 'Denk aan de eenheden: wat moet er uitkomen, en wat weet je al?', { foutMsg: j => g.fout[j[0]] || 'Nog niet goed.' })));
+    uit.push({ type:'getal', vr:`${g.kort} =`, eenheid: g.eenh, hint: g.procent ? 'Een te lage uitkomst geeft een negatieve afwijking.' : 'Reken met je eigen eerdere uitkomsten verder. Rond tussenantwoorden niet af op minder dan 3 significante cijfers.',
+      check: v => {
+        const R = vcR(), doel = g.calc(R), gl = leesGetal(v || '');
+        if (!gl) return { ok:false, msg:'Typ eerst een getal, bijvoorbeeld <code>0,173</code>.' };
+        if (g.procent){ return Math.abs(gl.w - doel) <= Math.max(0.15, Math.abs(doel) * 0.01) ? { ok:true } : { ok:false, msg: Math.abs(gl.w + doel) <= 0.15 ? 'Het getal klopt, maar het teken niet: is je gemeten massa groter of kleiner dan op de verpakking?' : 'Nog niet goed. Controleer je berekening.' }; }
+        const r = checkGetal(v, doel, { tol: 0.006 });
+        if (!r.ok) return r;
+        if (g.eind){ const nodig = Math.min(gs('ct'), gs('cI'), gs('VI'), gs('Vpip'), leesGetal(VC.Vgem) ? leesGetal(VC.Vgem).sig : 4);
+          if (gl.sig !== nodig) return { ok:false, msg:`De waarde klopt. Noteer je eindantwoord in het juiste aantal significante cijfers: hier ${nodig}, want dat is het kleinste aantal in je gegevens en metingen.` }; }
+        else if (gl.sig < 3) return { ok:false, msg:'De waarde klopt bijna, maar rond een tussenantwoord niet af op minder dan 3 significante cijfers.' };
+        return { ok:true };
+      },
+      bijGoed: v => { VC.res[k] = v.trim(); bewaarVC(); },
+      antwoord: () => { if (VC.res[k] != null) return kommaS(VC.res[k]) + (g.procent ? '%' : ' ' + g.eenh); const R = vcR(); const d = g.calc(R); return g.procent ? komma(d, 1) + '%' : d.toPrecision(3).replace('.', ',') + ' ' + g.eenh; } });
+  }
+  return uit;
+}
+function vcMeetStappen(){
+  return [
+    { type:'meet', vr:'Noteer per titratie de beginstand en de eindstand van de buret, en bereken het volume. Gebruik twee decimalen.',
+      hint:'Volume = eindstand − beginstand. Een buret lees je af in twee decimalen, bijvoorbeeld <code>8,65</code>.',
+      check: rijen => {
+        const vol = rijen.filter(r => r.b || r.e || r.v);
+        if (vol.length < 2) return { ok:false, msg:'Vul minstens twee titraties in.' };
+        for (const [i, r] of rijen.entries()){
+          if (!(r.b || r.e || r.v)) continue;
+          if (![r.b, r.e, r.v].every(tweeDec)) return { ok:false, msg:`Titratie ${i + 1}: noteer elke buretstand en het volume in twee decimalen, bijvoorbeeld <code>0,00</code> en <code>8,65</code>.` };
+          if (Math.abs(vcVolume(r) - vulW(r.v)) > 0.006) return { ok:false, msg:`Titratie ${i + 1}: het volume klopt niet met de buretstanden.` };
+          if (vulW(r.v) <= 0) return { ok:false, msg:`Titratie ${i + 1}: het volume moet positief zijn. Welke stand is de eindstand?` };
+        }
+        return { ok:true, msg:'Goed genoteerd.' };
+      },
+      bijGoed: rijen => { VC.meet = rijen; bewaarVC(); },
+      antwoord: () => 'volume = eindstand − beginstand, in twee decimalen' },
+    { type:'kies', vr:'Welke titraties gebruik je voor het gemiddelde? De volumes mogen hooguit 0,10 mL verschillen.',
+      hint:'Zoek de titraties die het dichtst bij elkaar liggen. Een titratie die duidelijk afwijkt, laat je weg.',
+      check: kies => {
+        if (kies.length < 2) return { ok:false, msg:'Kies minstens twee titraties.' };
+        const v = kies.map(i => vulW(VC.meet[i].v)), spr = Math.max(...v) - Math.min(...v);
+        if (spr > 0.10 + 1e-9) return { ok:false, msg:`Deze volumes verschillen ${komma(spr, 2)} mL. Dat is meer dan 0,10 mL.${VC.meet.filter(r => r.v).length > 2 ? ' Kun je een andere combinatie kiezen?' : ' Doe nog een titratie.'}` };
+        return { ok:true };
+      },
+      bijGoed: kies => { VC.kies = kies; bewaarVC(); },
+      antwoord: () => 'de titraties die hooguit 0,10 mL verschillen' },
+    { type:'getal', vr:'Gemiddeld volume thiosulfaat:', eenheid:'mL', hint:'Tel de gekozen volumes op en deel door het aantal. Rond af op twee decimalen.',
+      check: v => {
+        const ks = VC.kies.length ? VC.kies : [0, 1], gem = ks.reduce((a, i) => a + vulW(VC.meet[i].v), 0) / ks.length;
+        const g = leesGetal(v || ''); if (!g) return { ok:false, msg:'Typ het gemiddelde volume.' };
+        if (!tweeDec(v)) return { ok:false, msg:'Noteer het gemiddelde in twee decimalen, net als je buretstanden.' };
+        if (Math.abs(g.w - gem) > 0.0051) return { ok:false, msg:'Nog niet goed. Gebruik alleen de titraties die je koos.' };
+        const max = 2 * gw('VI') * gw('cI') / gw('ct');
+        if (g.w >= max) return { ok:false, msg:`Dit volume is net zo groot als of groter dan bij een blanco (${komma(max, 2)} mL): dan zou er geen vitamine C zijn. Controleer je metingen.` };
+        return { ok:true };
+      },
+      bijGoed: v => { VC.Vgem = v.trim(); bewaarVC(); },
+      antwoord: () => { const ks = VC.kies.length ? VC.kies : [0, 1]; return komma(ks.reduce((a, i) => a + vulW(VC.meet[i].v), 0) / ks.length, 2) + ' mL'; } }
+  ];
+}
+function vcPlanStap(o3){
+  const G = vcGrootheden();
+  const items = schud(VC_STD_PLAN.map(k => ({ k, html: G[k].lab })).concat(Object.entries(VC_AFLEID).map(([k, h]) => ({ k, html: h, afleid:true }))));
+  return { type:'volgorde', vr:'Klik de grootheden aan in de volgorde waarin je ze uitrekent. Klik een gekozen grootheid aan om hem weer weg te halen.', opties: items,
+    hint:'Begin bij wat je gemeten hebt: het volume thiosulfaat. Werk dan stap voor stap naar mg vitamine C per tablet.',
+    check: v => {
+      const ks = v.map(j => items[j].k);
+      const af = ks.find(k => VC_AFLEID[k]); if (af) return { ok:false, msg: VC_AFLEID_WAAROM[af] };
+      const mist = VC_STD_PLAN.filter(k => !ks.includes(k));
+      if (mist.length) return { ok:false, msg: mist.length === 1 ? 'Er ontbreekt nog één grootheid.' : `Er ontbreken nog ${mist.length} grootheden.` };
+      for (const [i, k] of ks.entries()) for (const d of G[k].deps) if (ks.indexOf(d) > i) return { ok:false, msg:`Voor ${G[k].lab} heb je ${G[d].lab} nodig, maar die staat later in je plan.` };
+      return { ok:true, msg:'Goed: dit is je rekenplan.' };
+    },
+    bijGoed: v => { VC.plan = v.map(j => items[j].k); bewaarVC(); if (o3 && !o3._begonnen) o3.stappen = vcUitwerkStappen(VC.plan); },
+    antwoord: () => VC_STD_PLAN.map(k => G[k].lab).join(' → ') };
+}
+
+WPS.push({
+  id:'verwerking', titel:'Verwerking vitamine C', par:'§ 10.3', klas:'5V', sim:SIMV,
+  typtip: 'Getallen typ je met een komma: <code>8,65</code>. Buretstanden en volumes noteer je in twee decimalen.',
+  uitleg: () => `<p>Na het practicum verwerk je je metingen <b>systematisch</b>. Zo maak je minder fouten en kan iemand anders je berekening volgen.</p>
+    <ol class="vcstappen"><li><b>Metingen ordenen.</b> Buretstanden en volumes in twee decimalen. Gebruik de titraties die hooguit 0,10 mL verschillen en neem het gemiddelde.</li>
+    <li><b>Rekenplan.</b> Schrijf de keten van grootheden op, van wat je gemeten hebt naar wat je wilt weten. Reken pas daarna.</li>
+    <li><b>Per stap:</b> de formule, de ingevulde waarden mét eenheid, en de uitkomst. Rond tussenantwoorden niet te vroeg af.</li>
+    <li><b>Beoordelen.</b> Vergelijk met de verwachting en beredeneer welke fouten je uitkomst te hoog of te laag maken.</li></ol>`,
+  voorbeelden: [{
+    vraag:`Vitamine C in sinaasappelsap. Bij 25,00 mL sap doe je 10,00 mL joodoplossing van 0,0100 mol/L. Het jood dat over is, titreer je met 0,0200 mol/L thiosulfaat: gemiddeld 6,80 mL. Bereken het gehalte vitamine C in mg per 100 mL sap (molaire massa 176,12 g/mol).`,
+    stappen:[
+      'Rekenplan: n(S<sub>2</sub>O<sub>3</sub><sup>2−</sup>) → n(I<sub>2</sub> over) → n(I<sub>2</sub> toegevoegd) → n(vitamine C) → m(vitamine C in 25,00 mL) → mg per 100 mL',
+      `<div class="reken">n(${SPthio}) = 6,80 mL × 0,0200 mmol/mL = 0,136 mmol<br>n(${SPI2} over) = ${breuk('1 mmol ' + SPI2, '2 mmol ' + SPthio)} × 0,136 mmol ${SPthio} = 0,0680 mmol</div>`,
+      `<div class="reken">n(${SPI2} toegevoegd) = 10,00 mL × 0,0100 mmol/mL = 0,100 mmol<br>n(vitamine C) = 0,100 mmol − 0,0680 mmol = 0,0320 mmol</div>`,
+      `<div class="reken">m(vitamine C) = 0,0320 mmol × 176,12 mg/mmol = 5,64 mg in 25,00 mL<br>gehalte = ${breuk('5,64 mg', '25,00 mL')} × 100 mL = <b>22,5 mg per 100 mL</b></div>`
+    ] }],
+  maakSerie(){
+    VC.res = {}; bewaarVC();
+    const o1 = { titel:'Metingen ordenen', vraag:'Gebruik je eigen metingen van het practicum.', stappen: vcMeetStappen() };
+    const o3 = { titel:'Uitwerken', vraag:'Werk je rekenplan stap voor stap uit. Kies eerst de formule en reken dan met je eigen waarden. Rechts verschijnt je uitwerking.', stappen: vcUitwerkStappen(VC.plan || VC_STD_PLAN) };
+    const o2 = { titel:'Rekenplan', vraag:`Van je gemiddelde volume thiosulfaat naar het aantal mg vitamine C in de tablet, en de afwijking van de verpakking. Niet alle grootheden heb je nodig.`, stappen:[vcPlanStap(o3)] };
+    const keuzeTHL = (vr, goed, uitleg) => keuze(vr, ['te hoog', 'te laag', 'geen invloed'], [goed], 'Volg je rekenplan: wat verandert er eerst, en wat doet dat met n(vitamine C)?', { foutMsg: () => 'Nog niet goed. ' + uitleg });
+    const o4 = { titel:'Beoordelen', vraag:'Wat doet een fout met je uitkomst voor de massa vitamine C in de tablet?', stappen:[
+      keuzeTHL('Je titreert te ver door: het blauw is al een tijdje weg als je stopt.', 1, 'Te veel thio betekent dat je meer jood over denkt te hebben.'),
+      keuzeTHL('Je vergeet het zetmeel en stopt als de oplossing nog lichtgeel is.', 0, 'Je stopt te vroeg: je meet te weinig thio.'),
+      keuzeTHL(`Er zat een luchtbel in de pipet: je pipetteerde minder dan ${gt('Vpip')} mL vitamine C-oplossing.`, 1, 'Er reageert minder jood, dus er blijft meer jood over.')] };
+    const o5 = { titel:'De blanco', ster:true, vraag:`Bij een blanco titreer je ${gt('VI')} mL joodoplossing zonder vitamine C. Een leerling meet daarbij 20,40 mL thiosulfaat van ${gt('ct')} mol/L.`, stappen:[
+      keuze('Is de joodoplossing sterker of zwakker dan op de fles staat?', ['sterker', 'zwakker', 'precies zoals op de fles'], [0], `Hoeveel mL thio verwacht je bij ${gt('VI')} mL jood van ${gt('cI')} mol/L?`),
+      getalStap('Bereken de werkelijke molariteit van de joodoplossing:', () => 20.40 * gw('ct') / 2 / gw('VI'), { eenheid:'mol/L', sig:3, tol:0.006, hint:'Van mL thio naar mmol thio, via de molverhouding naar mmol jood, en dan delen door het volume jood.', antwoord: () => komma(20.40 * gw('ct') / 2 / gw('VI'), 4) + ' mol/L' })] };
+    return [o1, o2, o3, o4, o5];
+  }
+});
 
 WPS.push({
   id:'elektrolyse', titel:'Elektrolyse', par:'H18', klas:'6V', sim:SIM7,
