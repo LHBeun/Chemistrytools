@@ -199,6 +199,10 @@ body.beamer table.b45{font-size:15px}
 .svt{flex:1;font-size:14px}.svt small{display:block;font-size:12px;color:var(--grijs)}
 .sv-goed .svic{background:#5aa37c;color:#fff}.sv-hulp .svic{background:#e2a84b;color:#fff}.sv-nog .svic{background:#c0574a;color:#fff}
 .svexit{font-size:13.5px;margin-top:8px}.svlet{font-size:13px;margin-top:6px;background:var(--hint);color:#6b4d12;border-radius:7px;padding:6px 9px}
+.br{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 3px;line-height:1.25}
+.br>span:first-child{border-bottom:1.3px solid currentColor;padding:0 3px}.br>span:last-child{padding:0 3px}
+input.in.getal{flex:0 1 150px}.simkol input[type=range]{accent-color:var(--goud2)}
+.eenh{font-size:14px;color:var(--inkt2);align-self:center;margin-right:6px}
 @media print{aside,.simkol{display:none}.wp{display:block}}
 </style>
 </head>
@@ -485,7 +489,7 @@ function logEv(w, p, k, soort, invoer, ok, msg){
   bewaarLog();
 }
 function logSerie(w, p){
-  LOG.ctx[w.id + '|' + p.sid] = { kc: STAAT.klascode || '', x: p.exit ? 1 : 0, o: p.serie.map(o => [kaal(o.titel), kaal(o.vraag).slice(0, 220), o.ster ? 1 : 0, o.stappen.map(st => kaal(st.vr).slice(0, 140)), o.doel || 0]) };
+  LOG.ctx[w.id + '|' + p.sid] = { kc: STAAT.klascode || '', x: p.exit ? 1 : 0, o: p.serie.map(o => [kaal(o.titel), kaal(o.vraag).slice(0, 220), o.ster ? 1 : 0, o.stappen.map(st => kaal(st.vr).slice(0, 140)), o.doel || 0, o.stappen.map(st => st.doel || 0)]) };
   bewaarLog();
 }
 /* activiteit (lezen, scrollen, simulatie): hoogstens één keer per 30 s, telt mee voor actieve tijd, niet als antwoord */
@@ -619,7 +623,7 @@ function renderTekst(){
   let h = `<div class="kicker">${w.ster ? 'Werkplaats ★ · verdieping' : 'Werkplaats ' + (STAAT.wp + 1) + ' · ' + w.par}</div><h2>${w.titel}</h2>
     <div class="tabs"><button data-t="uitleg" class="${STAAT.tab === 'uitleg' ? 'on' : ''}">Uitleg en voorbeeld</button>
     <button data-t="opd" class="${STAAT.tab === 'opd' ? 'on' : ''}">Opdrachten<span class="tel">${nGoed}/${nTot}</span></button>
-    <button data-t="exit" class="${STAAT.tab === 'exit' ? 'on' : ''}">Exit-ticket<span class="tel">${nExit}/${pe ? pe.serie.length : 3}</span></button></div>`;
+    <button data-t="exit" class="${STAAT.tab === 'exit' ? 'on' : ''}">Exit-ticket<span class="tel">${pe ? nExit + '/' + pe.serie.length : ''}</span></button></div>`;
   if (STAAT.tab === 'uitleg'){
     h += w.uitleg() + renderVoorbeeld(w);
   } else if (STAAT.tab === 'exit'){
@@ -685,7 +689,7 @@ const TYPTIP = `<ul>
 
 function invoerHTML(st, k){
   const knoppen = `<button class="btn" data-ctl="${k}">Controleer</button>` + (EXITMODUS ? '' : `<button class="btn g" data-hint="${k}">Hint</button><button class="btn g" data-toon="${k}" style="display:none">Toon antwoord</button>`);
-  if (st.type === 'tekst') return `<div class="rij"><input class="in" id="in${k}" autocomplete="off" spellcheck="false" placeholder="${st.ph || ''}">${knoppen}</div><div class="voorbeeldweergave" id="vw${k}"></div>`;
+  if (st.type === 'tekst') return `<div class="rij"><input class="in${st.getal ? ' getal' : ''}" id="in${k}" autocomplete="off" spellcheck="false" placeholder="${st.ph || ''}">${st.eenheid ? `<span class="eenh">${st.eenheid}</span>` : ''}${knoppen}</div><div class="voorbeeldweergave" id="vw${k}"></div>`;
   if (st.type === 'chips') return `<div class="chips" id="ch${k}">${st.opties.map((x, j) => `<span class="chip" data-j="${j}">${x.html}</span>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   if (st.type === 'ionen') return `<div class="ionmat" id="im${k}">${['pos','neg'].map(c => `<div class="kol" data-c="${c}"><div class="kk">${c === 'pos' ? 'positieve ionen' : 'negatieve ionen'}</div>${ionCel(k, c, 0)}<button class="btn g erbij" data-erbij="${c}">+ ion</button></div>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   if (st.type === 'rooster') return `<div id="ro${k}">${roosterHTML(st.rijen, st.kols, (r, a) => st.vast.has(r + '|' + a) ? { vast:'g' } : { open:true }, k)}</div><div class="rij" style="margin-top:4px">${knoppen}</div>`;
@@ -839,6 +843,12 @@ function vormFout(st, waarde){
   let goed = '';
   try { goed = st.goed ? st.goed() : ''; } catch (e){ goed = ''; }
   if (Array.isArray(goed)) goed = '';
+  if (st.getal){
+    const t = String(waarde || '').trim();
+    if (/[a-z]/i.test(t)) return 'typ alleen het getal, zonder eenheid. De eenheid staat al achter het vak.';
+    if (/^\d+[.,]\d+[.,]\d+$/.test(t.replace(/\s/g, ''))) return 'gebruik één decimaalteken: een komma of een punt.';
+    return null;
+  }
   goed = String(goed || '');
   const formule = /[A-Z]/.test(goed) && !/^[a-z]/.test(goed);
   const laadFix = t => t.replace(/([A-Za-z0-9])([+-])(\d)(?![\d])/g, (m, a, tk, d) => a + d + tk);
@@ -1994,8 +2004,18 @@ function samenvatting(wpId){
     for (const e of ev){
       const key = e[2] + '|' + e[3];
       if (!opd.has(key)){ const c = LOG.ctx[w.id + '|' + e[2]], o = c && c.o && c.o[e[3]];
-        opd.set(key, { exit: e[2][0] === 'E', titel: o ? o[0] : '', ster: o ? !!o[2] : false, nStap: o ? o[3].length : 1, doel: o && o[4] ? o[4] : 0, ev: [] }); }
+        opd.set(key, { exit: e[2][0] === 'E', titel: o ? o[0] : '', ster: o ? !!o[2] : false, nStap: o ? o[3].length : 1, doel: o && o[4] ? o[4] : 0, stapDoel: o && o[5] && o[5].some(Boolean) ? o[5] : null, ev: [] }); }
       opd.get(key).ev.push(e);
+    }
+    /* een opdracht met stappen voor verschillende leerdoelen telt per leerdoel apart */
+    for (const [key, o] of [...opd.entries()]){
+      if (!o.stapDoel) continue;
+      opd.delete(key);
+      for (const d of [...new Set(o.stapDoel.filter(Boolean))]){
+        const st = o.stapDoel.map((x, k) => x === d ? k : -1).filter(k => k >= 0);
+        const evD = o.ev.filter(e => st.includes(e[4]));
+        if (evD.length) opd.set(key + '|d' + d, Object.assign({}, o, { doel:d, stapDoel:null, stappen:st, nStap:st.length, ev:evD }));
+      }
     }
     const res = [];
     for (const o of opd.values()){
@@ -2007,7 +2027,7 @@ function samenvatting(wpId){
       } else {
         let direct = true, af = true;
         if (o.ev.some(e => e[5] === 'a')) { status = 'nog'; res.push(Object.assign(o, { status })); continue; }
-        for (let k = 0; k < o.nStap; k++){
+        for (const k of (o.stappen || [...Array(o.nStap).keys()])){
           const es = o.ev.filter(e => e[4] === k), c = es.filter(e => e[5] === 'c');
           if (!c.some(e => e[7])){ af = false; break; }
           if (!c[0][7] || es.some(e => e[5] === 'h')) direct = false;
@@ -2017,8 +2037,9 @@ function samenvatting(wpId){
       res.push(Object.assign(o, { status }));
     }
     /* per leerdoel; het exit-ticket telt zwaarder */
-    const doelen = (w.doelen || []).map((t, i) => ({ nr: i + 1, t, opd: res.filter(o => o.doel === i + 1) }));
-    const rest = res.filter(o => !o.doel || !(w.doelen || [])[o.doel - 1]);
+    const heeft = (o, nr) => Array.isArray(o.doel) ? o.doel.includes(nr) : o.doel === nr;
+    const doelen = (w.doelen || []).map((t, i) => ({ nr: i + 1, t, opd: res.filter(o => heeft(o, i + 1)) }));
+    const rest = res.filter(o => !(w.doelen || []).some((_, i) => heeft(o, i + 1)));
     if (rest.length) doelen.push({ nr: 0, t: w.doelen ? 'Overige opdrachten' : 'Opdrachten', opd: rest });
     for (const d of doelen){
       if (!d.opd.length){ d.oordeel = null; continue; }
@@ -2032,8 +2053,9 @@ function samenvatting(wpId){
     let exitTxt = 'Exit-ticket: nog niet gemaakt.';
     if (exitSids.length){
       const sid = exitSids[exitSids.length - 1], c = LOG.ctx[w.id + '|' + sid], n = c && c.o ? c.o.length : 0;
-      const eo = res.filter(o => o.exit && [...opd.entries()].some(([k, v]) => v === o && k.startsWith(sid + '|')));
-      exitTxt = `Exit-ticket: ${eo.filter(o => o.status === 'goed').length} van de ${n || eo.length} opdrachten goed` + (eo.length < n ? ` (${n - eo.length} nog niet gedaan)` : '') + '.';
+      const evE = ev.filter(e => e[2] === sid && e[5] === 'c'), gedaan = [...new Set(evE.map(e => e[3]))];
+      const goedN = gedaan.filter(i => { const es = evE.filter(e => e[3] === i), nS = c && c.o && c.o[i] ? c.o[i][3].length : 1; return !es.some(e => !e[7]) && new Set(es.map(e => e[4])).size >= nS; }).length;
+      exitTxt = `Exit-ticket: ${goedN} van de ${n || gedaan.length} opdrachten goed` + (gedaan.length < n ? ` (${n - gedaan.length} nog niet gedaan)` : '') + '.';
     }
     /* meest gegeven melding */
     const tel = {};
@@ -2070,7 +2092,7 @@ function oefenDoel(wpId, nr){
   const i = WPS.findIndex(w => w.id === wpId); if (i < 0) return;
   open(i); const w = WPS[i];
   nieuweSerie(w);
-  const p = PER_WP[w.id], j = p.serie.findIndex(o => o.doel === +nr);
+  const p = PER_WP[w.id], j = p.serie.findIndex(o => Array.isArray(o.doel) ? o.doel.includes(+nr) : o.doel === +nr);
   p.idx = j < 0 ? 0 : j;
   STAAT.tab = 'opd'; renderTekst(); zetOpdrachtInSim(); window.scrollTo(0, 0);
 }
@@ -2227,6 +2249,353 @@ const LES = {
     }
   }
 };
+/* =====================================================================
+   Werkplaatsen 4.3a en 4.3b — Rekenen aan reacties (overmaat, ondermaat, rendement)
+   ===================================================================== */
+const ATOOMMASSA = { H:1.008, C:12.01, N:14.01, O:16.00, Na:22.99, Mg:24.31, Al:26.98, S:32.06, Cl:35.45, K:39.10, Ca:40.08, Fe:55.85, Cu:63.55, Zn:65.38, Br:79.90 };
+function molmassa(f){
+  /* eenvoudige formules met haakjes, bijv. Mg3N2, Ca(OH)2 */
+  const stapel = [{}]; let i = 0;
+  const voeg = (doel, el, n) => { doel[el] = (doel[el] || 0) + n; };
+  while (i < f.length){
+    if (f[i] === '('){ stapel.push({}); i++; continue; }
+    if (f[i] === ')'){ i++; let d = ''; while (/\d/.test(f[i] || '')) d += f[i++]; const g = stapel.pop(); for (const k in g) voeg(stapel[stapel.length - 1], k, g[k] * (+d || 1)); continue; }
+    const m = f.slice(i).match(/^([A-Z][a-z]?)(\d*)/); voeg(stapel[0 + stapel.length - 1], m[1], +m[2] || 1); i += m[0].length;
+  }
+  let s = 0; const tel = stapel[0]; for (const el in tel) s += ATOOMMASSA[el] * tel[el];
+  return Math.round(s * 100) / 100;
+}
+const rond3 = x => +x.toPrecision(3);
+function fmt(x, sf = 3){
+  if (!isFinite(x)) return '–';
+  const d = Math.max(0, sf - 1 - Math.floor(Math.log10(Math.abs(x)) + 1e-9));
+  return x.toFixed(d).replace('.', ',');
+}
+const fmtM = x => x.toFixed(2).replace('.', ',');
+const fH = f => `<span class="f">${subHTML(f)}</span>`;
+const br = (t, n) => `<span class="br"><span>${t}</span><span>${n}</span></span>`;
+function sigCijfers(t){
+  let s = t.replace(',', '.').replace(/^[-+]/, '');
+  if (s.includes('.')){ s = s.replace('.', '').replace(/^0+/, ''); return s.length; }
+  return s.replace(/^0+/, '').replace(/0+$/, '').length || 1;
+}
+function leesGetal(v){
+  const t = String(v || '').trim().replace(/\s+/g, '').replace(/%$/, '');
+  if (!/^[-+]?(\d+([.,]\d*)?|[.,]\d+)$/.test(t)) return null;
+  return { x: +t.replace(',', '.'), t };
+}
+/* een rekenstap: getal typen, eenheid staat achter het vak */
+function getalStap({ vr, waarde, eenheid, fouten = [], hint, antwoord, sf = 3, ph }){
+  return { type:'tekst', getal:true, eenheid, vr, hint, ph: ph || 'getal',
+    check: v => {
+      const g = leesGetal(v);
+      if (!g) return { ok:false, msg:'Typ een getal, bijvoorbeeld <code>0,125</code>.' };
+      const dicht = (a, b) => Math.abs(a - b) <= Math.abs(b) * 0.01 + 1e-12;
+      if (dicht(g.x, waarde)){
+        const n = sigCijfers(g.t);
+        return { ok:true, msg: n === sf ? 'Goed!' : `Goed. Let op: geef je antwoord in ${sf} significante cijfers (${fmt(waarde, sf)}).` };
+      }
+      for (const [w, m] of fouten) if (w != null && isFinite(w) && dicht(g.x, w)) return { ok:false, msg:m };
+      return { ok:false, msg:'Nog niet goed. Controleer je berekening.' };
+    },
+    goed: () => fmt(waarde, sf), antwoord };
+}
+/* reacties: a A + b B → producten. geen reacties die al in de decks van 4.3 staan */
+const REK = [
+  { A:'CO', a:2, B:'O2', b:1, P:[['CO2', 2]] },
+  { A:'SO2', a:2, B:'O2', b:1, P:[['SO3', 2]] },
+  { A:'CH4', a:1, B:'O2', b:2, P:[['CO2', 1], ['H2O', 2]] },
+  { A:'C2H6', a:2, B:'O2', b:7, P:[['CO2', 4], ['H2O', 6]] },
+  { A:'N2', a:1, B:'O2', b:1, P:[['NO', 2]] },
+  { A:'Ca', a:2, B:'O2', b:1, P:[['CaO', 2]] },
+  { A:'Mg', a:3, B:'N2', b:1, P:[['Mg3N2', 1]] },
+  { A:'Fe', a:2, B:'Cl2', b:3, P:[['FeCl3', 2]] },
+  { A:'Cu', a:1, B:'Cl2', b:1, P:[['CuCl2', 1]] },
+  { A:'Na', a:4, B:'O2', b:1, P:[['Na2O', 2]] },
+  { A:'K', a:2, B:'Br2', b:1, P:[['KBr', 2]] },
+  { A:'Al', a:2, B:'Br2', b:3, P:[['AlBr3', 2]] }
+];
+const REK_MASSA = REK.filter(r => ['Ca','Mg','Fe','Cu','Na','K','Al'].includes(r.A));
+/* reacties voor de simulatie: ook die van de voorbeelden */
+const REK_SIM = [{ A:'Na', a:2, B:'Cl2', b:1, P:[['NaCl', 2]] }, { A:'Fe', a:1, B:'S', b:1, P:[['FeS', 1]] }].concat(REK);
+const vglRek = r => { const c = (n, f) => (n === 1 ? '' : n + ' ') + fH(f); return `${c(r.a, r.A)} + ${c(r.b, r.B)} → ${r.P.map(([f, n]) => c(n, f)).join(' + ')}`; };
+const molS = (n, f) => `${n} mol ${fH(f)}`;
+/* getallen: A of B in ondermaat, verhouding nooit precies */
+function rekGetallen(r, onderA){
+  for (let t = 0; t < 50; t++){
+    const nA = rond3(rnd(0.12, 0.95)), nodig = nA * r.b / r.a;
+    const nB = rond3(nodig * (onderA ? rnd(1.2, 1.6) : rnd(0.6, 0.85)));
+    const q = nB / nodig;
+    if (Math.abs(q - 1) > 0.08 && nB >= 0.01) return { nA, nB };
+  }
+  return { nA:0.400, nB: rond3(0.4 * r.b / r.a * (onderA ? 1.4 : 0.7)) };
+}
+/* alles wat bij één situatie hoort uitrekenen */
+function rekSituatie(r, nA, nB, Pi = 0){
+  const nodigB = nA * r.b / r.a, onderA = nB > nodigB;
+  const O = onderA ? { f:r.A, k:r.a, n:nA } : { f:r.B, k:r.b, n:nB };
+  const X = onderA ? { f:r.B, k:r.b, n:nB } : { f:r.A, k:r.a, n:nA };
+  const [Pf, Pk] = r.P[Pi];
+  const nP = O.n * Pk / O.k, nPfout = X.n * Pk / X.k;
+  const verbruikt = O.n * X.k / O.k, over = X.n - verbruikt;
+  return { r, nA, nB, nodigB, onderA, O, X, Pf, Pk, nP, nPfout, verbruikt, over };
+}
+function ondermaatStap(S){
+  return { type:'tekst', vr:'Welke stof is in ondermaat? Typ de formule.', ph:'formule',
+    check: v => { const t = norm(v);
+      if (!t) return { ok:false, msg:'Typ eerst een formule.' };
+      if (t === S.O.f) return { ok:true, msg:`Goed: ${fH(S.O.f)} raakt op. Daarmee reken je verder.` };
+      if (t === S.X.f) return { ok:false, msg:'Nog niet goed. Vergelijk wat er nodig is met wat er aanwezig is: is daar genoeg van?' };
+      return { ok:false, msg:'Typ de formule van een van de twee beginstoffen.' }; },
+    goed: () => S.O.f, antwoord: () => `${fH(S.O.f)} is in ondermaat, ${fH(S.X.f)} is in overmaat`, hint:'Is er meer of minder aanwezig dan nodig is?' };
+}
+function nodigStap(S){
+  const r = S.r;
+  return getalStap({ vr:`Hoeveel mol ${fH(r.B)} is nodig om alle ${fH(r.A)} te laten reageren?`, eenheid:'mol ' + subHTML(r.B), waarde:S.nodigB,
+    fouten:[[S.nA * r.a / r.b, 'Je hebt de molverhouding omgedraaid. Zet de stof die je zoekt boven de breukstreep.'], ...(r.a !== r.b ? [[S.nA, 'Vergeet de molverhouding niet: kijk naar de coëfficiënten.']] : [])],
+    hint:'Gebruik de molverhouding uit de reactievergelijking: mol B gedeeld door mol A.',
+    antwoord: () => `nodig: n(${fH(r.B)}) = ${br(molS(r.b, r.B), molS(r.a, r.A))} × ${fmt(S.nA)} mol ${fH(r.A)} = ${fmt(S.nodigB)} mol ${fH(r.B)}` });
+}
+function nProductStap(S){
+  return getalStap({ vr:`Hoeveel mol ${fH(S.Pf)} ontstaat er?`, eenheid:'mol ' + subHTML(S.Pf), waarde:S.nP,
+    fouten:[[S.nPfout, 'Je rekent met de stof in overmaat. Het product bereken je met de stof in ondermaat.'], ...(S.Pk !== S.O.k ? [[S.O.n, 'Vergeet de molverhouding tussen het product en de stof in ondermaat niet.'], [S.O.n * S.O.k / S.Pk, 'Je hebt de molverhouding omgedraaid.']] : [])],
+    hint:'Reken met de stof in ondermaat en de molverhouding uit de reactievergelijking.',
+    antwoord: () => `n(${fH(S.Pf)}) = ${br(molS(S.Pk, S.Pf), molS(S.O.k, S.O.f))} × ${fmt(S.O.n)} mol ${fH(S.O.f)} = ${fmt(S.nP)} mol ${fH(S.Pf)}` });
+}
+function overMolStap(S){
+  return getalStap({ vr:`Hoeveel mol ${fH(S.X.f)} blijft er over?`, eenheid:'mol ' + subHTML(S.X.f), waarde:S.over,
+    fouten:[[S.verbruikt, 'Dit is hoeveel er reageert. Hoeveel blijft er dan over van wat er was?']],
+    hint:'Over = aanwezig − verbruikt. Bereken eerst met de molverhouding hoeveel er verbruikt wordt.',
+    antwoord: () => `verbruikt: ${br(molS(S.X.k, S.X.f), molS(S.O.k, S.O.f))} × ${fmt(S.O.n)} mol ${fH(S.O.f)} = ${fmt(S.verbruikt)} mol; over: ${fmt(S.X.n)} mol − ${fmt(S.verbruikt)} mol = ${fmt(S.over)} mol ${fH(S.X.f)}` });
+}
+/* massa's: uit mol de grammen maken, en de antwoorden uit de afgeronde massa's opnieuw uitrekenen */
+function massaSituatie(r, onderA){
+  const g = rekGetallen(r, onderA), MA = molmassa(r.A), MB = molmassa(r.B);
+  let mA, mB, t = 0;
+  do { mA = rond3(rnd(1.5, 9.5)); mB = rond3(g.nB / g.nA * mA / MA * MB); } while ((mB > 30 || mB < 0.8) && ++t < 40);
+  const nA = mA / MA, nB = mB / MB;
+  const S = rekSituatie(r, nA, nB, 0);
+  if ((S.onderA !== onderA) || Math.abs(nB / S.nodigB - 1) < 0.08) return massaSituatie(r, onderA);
+  const MP = molmassa(S.Pf);
+  return Object.assign(S, { mA, mB, MA, MB, MP, mP: S.nP * MP, mOver: S.over * molmassa(S.X.f), MX: molmassa(S.X.f) });
+}
+function nUitMassaStap(S, wie){
+  const f = wie === 'A' ? S.r.A : S.r.B, m = wie === 'A' ? S.mA : S.mB, M = wie === 'A' ? S.MA : S.MB;
+  return getalStap({ vr:`Hoeveel mol ${fH(f)} is ${fmt(m)} g ${fH(f)}?`, eenheid:'mol ' + subHTML(f), waarde: m / M,
+    fouten:[[m * M, 'Je hebt vermenigvuldigd met de molaire massa. Deel de massa door de molaire massa.'], [M / m, 'Je hebt de breuk omgedraaid: de massa staat boven de breukstreep.']],
+    hint:'Bereken eerst de molaire massa met de atoommassa\'s uit Binas. Deel dan de massa door de molaire massa.',
+    antwoord: () => `n(${fH(f)}) = ${br(fmt(m) + ' g', fmtM(M) + ' g/mol')} = ${fmt(m / M)} mol ${fH(f)}` });
+}
+function massaProductStap(S){
+  return getalStap({ vr:`Hoeveel gram ${fH(S.Pf)} ontstaat er maximaal?`, eenheid:'g ' + subHTML(S.Pf), waarde:S.mP,
+    fouten:[[S.nPfout * S.MP, 'Je rekent met de stof in overmaat. Het product bereken je met de stof in ondermaat.'], [S.nP, 'Dit is het aantal mol. Reken het om naar gram.'], ...(S.Pk !== S.O.k ? [[S.O.n * S.MP, 'Vergeet de molverhouding tussen het product en de stof in ondermaat niet.']] : []), [S.nP / S.MP, 'Vermenigvuldig het aantal mol met de molaire massa.']],
+    hint:'Bereken het aantal mol product met de stof in ondermaat, en reken dat om naar gram.',
+    antwoord: () => `n(${fH(S.Pf)}) = ${br(molS(S.Pk, S.Pf), molS(S.O.k, S.O.f))} × ${fmt(S.O.n)} mol = ${fmt(S.nP)} mol; m(${fH(S.Pf)}) = ${fmt(S.nP)} mol × ${fmtM(S.MP)} g/mol = ${fmt(S.mP)} g` });
+}
+function rendementStap(S, werk){
+  const R = werk / S.mP * 100;
+  return getalStap({ vr:'Bereken het rendement.', eenheid:'%', waarde:R,
+    fouten:[[S.mP / werk * 100, 'Je hebt de breuk omgedraaid: de werkelijke opbrengst staat boven de breukstreep.'], [werk / S.mP, 'Bijna: vermenigvuldig nog met 100%.'], [werk / S.nPfout / S.MP * 100, 'Je maximale opbrengst is berekend met de stof in overmaat.']],
+    hint:'Rendement = werkelijke opbrengst gedeeld door maximale opbrengst, maal 100%.',
+    antwoord: () => `rendement = ${br(fmt(werk) + ' g', fmt(S.mP) + ' g')} × 100% = ${fmt(R)}%` });
+}
+const zetSim = o => Object.assign(o, { reactie: o._S && o._S.r });
+
+WPS.push({
+  id:'rekenen', titel:'Rekenen aan reacties', par:'§ 4.3', sim: null, /* sim volgt hieronder (SIM5) */
+  uitleg: () => '', 
+  exitSerie(){ return this.maakSerie('exitA'); },
+  maakSerie(modus){
+    const D = (o, d) => Object.assign(o, { doel:d });
+    const kop = S => `${vglRek(S.r)}<br>`;
+    const molGeg = S => `Er is ${fmt(S.nA)} mol ${fH(S.r.A)} en ${fmt(S.nB)} mol ${fH(S.r.B)}.`;
+    const massaGeg = S => `Er is ${fmt(S.mA)} g ${fH(S.r.A)} en ${fmt(S.mB)} g ${fH(S.r.B)}.`;
+    const pool = schud(REK), poolM = schud(REK_MASSA); let ip = 0, im = 0;
+    const nieuwMol = onderA => { const r = pool[ip++ % pool.length], g = rekGetallen(r, onderA); return rekSituatie(r, g.nA, g.nB, Math.floor(Math.random() * r.P.length)); };
+    const nieuwMassa = onderA => massaSituatie(poolM[im++ % poolM.length], onderA);
+    const wisselend = () => Math.random() < 0.5;
+    /* ---- 4.3a: in mol ---- */
+    const ondermaat = S => zetSim({ _S:S, titel:'Welke stof raakt op?', vraag: kop(S) + molGeg(S), stappen:[nodigStap(S), ondermaatStap(S)] });
+    const product = (S, titel) => zetSim({ _S:S, titel: titel || 'Hoeveel product?', vraag: kop(S) + molGeg(S) + ` Hoeveel mol ${fH(S.Pf)} ontstaat er?`, stappen:[nodigStap(S), ondermaatStap(S), nProductStap(S)] });
+    const heel = S => { const st = nProductStap(S); st.vr = `Hoeveel mol ${fH(S.Pf)} ontstaat er?`;
+      return zetSim({ _S:S, titel:'In één keer', vraag: kop(S) + molGeg(S) + ' Bereken in één keer hoeveel mol product er ontstaat. Werk de tussenstappen uit in je schrift.', stappen:[st] }); };
+    const overA = S => zetSim({ _S:S, titel:'Wat blijft er over?', ster:true, vraag: kop(S) + molGeg(S), stappen:[ondermaatStap(S), overMolStap(S)] });
+    if (modus === 'a'){
+      const o1 = wisselend();
+      return [D(ondermaat(nieuwMol(o1)), 1), D(ondermaat(nieuwMol(!o1)), 1), D(product(nieuwMol(!o1)), 2), D(product(nieuwMol(o1)), 2), D(heel(nieuwMol(wisselend())), 2), overA(nieuwMol(wisselend()))];
+    }
+    if (modus === 'exitA'){
+      const o1 = wisselend();
+      const sd = o => { o.stappen.forEach((st, k) => st.doel = k < 2 ? 1 : 2); return o; };
+      return [D(sd(product(nieuwMol(o1), 'Overmaat en product')), [1, 2]), D(sd(product(nieuwMol(!o1), 'Overmaat en product')), [1, 2])];
+    }
+    /* ---- 4.3b: massa's en rendement ---- */
+    const maxi = S => zetSim({ _S:S, titel:'Maximale opbrengst', vraag: kop(S) + massaGeg(S) + ` Hoeveel gram ${fH(S.Pf)} ontstaat er maximaal?`, stappen:[nUitMassaStap(S, 'A'), nUitMassaStap(S, 'B'), ondermaatStap(S), massaProductStap(S)] });
+    const werkVan = S => rond3(S.mP * rnd(0.70, 0.95));
+    const rend = S => { const w = werkVan(S); return zetSim({ _S:S, titel:'Rendement', vraag: kop(S) + massaGeg(S) + ` Er ontstaat ${fmt(w)} g ${fH(S.Pf)}.`, stappen:[massaProductStap(S), rendementStap(S, w)] }); };
+    const rendHeel = S => { const w = werkVan(S); return zetSim({ _S:S, titel:'Rendement in één keer', vraag: kop(S) + massaGeg(S) + ` Er ontstaat ${fmt(w)} g ${fH(S.Pf)}. Bereken in één keer het rendement. Werk de tussenstappen uit in je schrift.`, stappen:[rendementStap(S, w)] }); };
+    const overB = S => zetSim({ _S:S, titel:'Wat blijft er over?', ster:true, vraag: kop(S) + massaGeg(S), stappen:[ondermaatStap(S),
+      getalStap({ vr:`Hoeveel gram ${fH(S.X.f)} blijft er over?`, eenheid:'g ' + subHTML(S.X.f), waarde:S.mOver,
+        fouten:[[S.over, 'Dit is het aantal mol dat over is. Reken het om naar gram.'], [S.verbruikt * S.MX, 'Dit is hoeveel gram er reageert. Hoeveel blijft er dan over?']],
+        hint:'Bereken hoeveel mol van de overmaat verbruikt wordt. Over = aanwezig − verbruikt. Reken dat om naar gram.',
+        antwoord: () => `verbruikt: ${fmt(S.verbruikt)} mol; over: ${fmt(S.X.n)} mol − ${fmt(S.verbruikt)} mol = ${fmt(S.over)} mol; m = ${fmt(S.over)} mol × ${fmtM(S.MX)} g/mol = ${fmt(S.mOver)} g` })] });
+    const terug = S => { const p = rond3(rnd(70, 92)), w = S.mP * p / 100;
+      return zetSim({ _S:S, titel:'Terugrekenen met rendement', ster:true, vraag: kop(S) + massaGeg(S) + ` Het rendement is ${fmt(p)}%. Hoeveel gram ${fH(S.Pf)} ontstaat er werkelijk?`, stappen:[massaProductStap(S),
+        getalStap({ vr:`Hoeveel gram ${fH(S.Pf)} ontstaat er werkelijk?`, eenheid:'g ' + subHTML(S.Pf), waarde:w,
+          fouten:[[S.mP / (p / 100), 'Je hebt gedeeld door het rendement. De werkelijke opbrengst is kleiner dan de maximale.'], [S.mP * p, 'Reken het percentage om: 85% is 0,85 deel.']],
+          hint:'Werkelijke opbrengst = rendement (als deel) × maximale opbrengst.',
+          antwoord: () => `m = ${br(fmt(p), '100')} × ${fmt(S.mP)} g = ${fmt(w)} g` })] }); };
+    if (modus === 'b'){
+      const o1 = wisselend();
+      return [D(maxi(nieuwMassa(o1)), 1), D(maxi(nieuwMassa(!o1)), 1), D(rend(nieuwMassa(wisselend())), 2), D(rend(nieuwMassa(wisselend())), 2), D(rendHeel(nieuwMassa(wisselend())), 2), overB(nieuwMassa(wisselend())), terug(nieuwMassa(wisselend()))];
+    }
+    if (modus === 'exitB'){
+      const S = nieuwMassa(wisselend()), w = werkVan(S);
+      return [D(zetSim({ _S:S, titel:'Maximale opbrengst en rendement', vraag: kop(S) + massaGeg(S) + ` Er ontstaat ${fmt(w)} g ${fH(S.Pf)}. Bereken het rendement.`,
+        stappen:[nUitMassaStap(S, 'A'), nUitMassaStap(S, 'B'), ondermaatStap(S), massaProductStap(S), Object.assign(rendementStap(S, w), { doel:2 })].map(st => Object.assign(st, { doel: st.doel || 1 })) }), [1, 2])];
+    }
+    return [];
+  }
+});
+
+/* ---------- simulatie: reactiebak (deeltjes per groepje volgens de coëfficiënten) ---------- */
+const SIM5 = {
+  init(host){
+    this.r = REK_SIM[0]; this.nA = 6; this.nB = 4; this.rend = 100;
+    host.innerHTML = `<div class="simkop"><b>Reactiebak</b><span>deeltjesmodel</span></div>
+      <div class="ctrl"><label>Reactie <select class="sel" id="s5r">${REK_SIM.map((r, i) => { const c = (n, f) => (n === 1 ? '' : n + ' ') + subUni(f); return `<option value="${i}">${c(r.a, r.A)} + ${c(r.b, r.B)} → ${r.P.map(([f, n]) => c(n, f)).join(' + ')}</option>`; }).join('')}</select></label></div>
+      <div class="ctrl"><label><span id="s5la"></span> <input type="range" id="s5a" min="1" max="12" value="6"> <b id="s5va">6</b></label>
+        <label><span id="s5lb"></span> <input type="range" id="s5b" min="1" max="12" value="4"> <b id="s5vb">4</b></label></div>
+      <div class="ctrl"><button class="btn" id="s5go">Laat reageren</button><button class="btn g" id="s5opn">Opnieuw</button>
+        <label id="s5rl" style="display:none">Rendement <input type="range" id="s5rend" min="40" max="100" value="100"> <b id="s5rv">100%</b></label></div>
+      <div class="doek" id="s5doek"></div>
+      <div class="waarneming" id="s5w"></div>`;
+    this.c = maakCanvas($('#s5doek'), 600, 360);
+    $('#s5r').onchange = e => { this.r = REK_SIM[+e.target.value]; this.zet(); };
+    $('#s5a').oninput = e => { this.nA = +e.target.value; this.zet(); };
+    $('#s5b').oninput = e => { this.nB = +e.target.value; this.zet(); };
+    $('#s5go').onclick = () => this.start();
+    $('#s5opn').onclick = () => this.zet();
+    $('#s5rend').oninput = e => { this.rend = +e.target.value; $('#s5rv').textContent = this.rend + '%'; this.stat(); };
+    this.metRendement = WPS[STAAT.wp] && WPS[STAAT.wp].id === 'rekenen-b';
+    $('#s5rl').style.display = this.metRendement ? '' : 'none';
+    this.zet();
+  },
+  kiesReactie(r, nA, nB){
+    const i = REK_SIM.indexOf(r); if (i < 0) return;
+    this.r = r; $('#s5r').value = i;
+    if (nA){ this.nA = nA; $('#s5a').value = nA; } if (nB){ this.nB = nB; $('#s5b').value = nB; }
+    this.zet();
+  },
+  zet(){
+    const r = this.r; this.fase = 'klaar0'; this.klok = 0; this.groepen = 0; this.rend = +$('#s5rend').value;
+    $('#s5la').innerHTML = 'aantal ' + fH(r.A); $('#s5lb').innerHTML = 'aantal ' + fH(r.B);
+    $('#s5va').textContent = this.nA; $('#s5vb').textContent = this.nB;
+    this.deel = [];
+    const rij = (f, n, y, soort) => { for (let i = 0; i < n; i++){ const x = 70 + i * 44; this.deel.push({ f, soort, x, y, tx:x, ty:y, a:1, weg:false }); } };
+    rij(r.A, this.nA, 62, 'A'); rij(r.B, this.nB, 112, 'B');
+    this.prodRij = r.P.map(() => 0);
+    this.stat();
+  },
+  start(){ if (this.fase !== 'klaar0') this.zet(); this.fase = 'bezig'; this.klok = 0.3; },
+  stap(){
+    const r = this.r, A = this.deel.filter(d => d.soort === 'A' && !d.weg), B = this.deel.filter(d => d.soort === 'B' && !d.weg);
+    if (A.length < r.a || B.length < r.b){ this.fase = 'af'; this.stat(); return; }
+    for (const d of A.slice(-r.a).concat(B.slice(-r.b))){ d.weg = true; d.tx = 300; d.ty = 175; }
+    this.groepen++;
+    setTimeout(() => { if (this.fase === 'klaar0') return;
+      r.P.forEach(([f, n], j) => { for (let k = 0; k < n; k++){ const i = this.prodRij[j]++; const x = 70 + (i % 12) * 44, y = 240 + j * 46 + Math.floor(i / 12) * 30;
+        this.deel.push({ f, soort:'P', j, x:300, y:175, tx:x, ty:y, a:1, weg:false }); } });
+      this.stat(); }, 450);
+    this.stat();
+  },
+  stat(){
+    const r = this.r, w = $('#s5w'); if (!w) return;
+    const restA = this.deel.filter(d => d.soort === 'A' && !d.weg).length, restB = this.deel.filter(d => d.soort === 'B' && !d.weg).length;
+    let h = `Per keer reageren ${r.a} ${fH(r.A)} en ${r.b} ${fH(r.B)} samen. Elk blokje is één deeltje: een molecuul, een atoom of een formule-eenheid.`;
+    if (this.fase === 'af'){
+      const op = restA === 0 && restB === 0 ? 'Alles heeft gereageerd: de verhouding klopte precies.'
+        : restA < r.a && restB >= r.b ? `${fH(r.A)} raakt op: <b>ondermaat</b>. Er blijft ${restB} ${fH(r.B)} over: <b>overmaat</b>.` + (restA ? ` (${restA} ${fH(r.A)} kan geen groepje meer vormen.)` : '')
+        : `${fH(r.B)} raakt op: <b>ondermaat</b>. Er blijft ${restA} ${fH(r.A)} over: <b>overmaat</b>.` + (restB ? ` (${restB} ${fH(r.B)} kan geen groepje meer vormen.)` : '');
+      h = `${this.groepen} keer gereageerd. ${op}`;
+      if (this.metRendement && this.rend < 100) h += `<br>Rendement ${this.rend}%: van het product kom je een deel kwijt (niet volledig gereageerd, verlies bij filtreren of overgieten). Grijs = verloren.`;
+    }
+    w.innerHTML = h;
+  },
+  opdracht(o){ if (o && o.reactie) this.kiesReactie(o.reactie); },
+  stapGoed(){},
+  update(dt){
+    if (this.fase === 'bezig'){ this.klok -= dt; if (this.klok <= 0){ this.klok = 0.9; this.stap(); } }
+    const k = 1 - Math.pow(0.002, dt);
+    for (const d of this.deel){ d.x = lerp(d.x, d.tx, k); d.y = lerp(d.y, d.ty, k); if (d.weg && Math.hypot(d.x - d.tx, d.y - d.ty) < 8) d.a = Math.max(0, d.a - dt * 4); }
+    this.deel = this.deel.filter(d => !(d.weg && d.a <= 0));
+  },
+  draw(){
+    const c = this.c; if (!c) return; c.clearRect(0, 0, c.W, c.H);
+    tekst(c, 'beginstoffen', 18, 22, { al:'left', kleur:'#a0701f', vet:true, px:12 });
+    tekst(c, 'producten', 18, 212, { al:'left', kleur:'#a0701f', vet:true, px:12 });
+    c.save(); c.strokeStyle = '#e3dccb'; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(14, 200); c.lineTo(586, 200); c.stroke(); c.restore();
+    const kleur = { A:'#5b8fc7', B:'#d98a4a', P:['#5aa37c', '#9a7cc0'] };
+    const prod = this.deel.filter(d => d.soort === 'P'), nVerl = this.metRendement && this.fase === 'af' ? Math.round(prod.length * (1 - this.rend / 100)) : 0;
+    let tel = 0;
+    for (const d of this.deel){
+      let kl = d.soort === 'P' ? kleur.P[d.j % 2] : kleur[d.soort];
+      if (d.soort === 'P' && tel++ >= prod.length - nVerl) kl = '#c9c3b6';
+      c.save(); c.globalAlpha = d.a; c.fillStyle = kl; c.strokeStyle = 'rgba(0,0,0,.18)';
+      const w = 40, h = 26; c.beginPath(); c.roundRect ? c.roundRect(d.x - w / 2, d.y - h / 2, w, h, 6) : c.rect(d.x - w / 2, d.y - h / 2, w, h); c.fill(); c.stroke();
+      tekst(c, subUni(d.f), d.x, d.y + 1, { kleur:'#fff', vet:true, px: d.f.length > 4 ? 10.5 : 12.5 });
+      c.restore();
+    }
+  }
+};
+WPS.find(w => w.id === 'rekenen').sim = SIM5;
+const TYPTIP_REK = `<ul>
+  <li>Typ alleen het getal, met een komma of een punt: <code>0,125</code> of <code>0.125</code>. De eenheid staat al achter het vak.</li>
+  <li>Geef je antwoord in 3 significante cijfers. Reken met de tussenantwoorden die je zelf hebt opgeschreven; een klein verschil door afronden is goed.</li>
+  <li>Bij het rendement mag je het %-teken weglaten: <code>87,0</code>.</li>
+  <li>Formules met hoofdletters: <code>Cl2</code>, <code>CO</code> (niet <code>Co</code>).</li></ul>
+  <span>Een typfout telt niet als poging, ook niet in het exit-ticket.</span>`;
+
+/* uitleg en voorbeeld 4.3a en 4.3b */
+const S_VB_A = rekSituatie(REK_SIM[0], 0.300, 0.200, 0);
+LES['43a'] = {
+  uitleg: () => `
+    <p>Bij een reactie reageren de beginstoffen in een vaste <b>molverhouding</b>: die lees je af aan de coëfficiënten in de reactievergelijking. Meestal is er van de ene beginstof meer dan nodig. Die stof is in <b>overmaat</b>: er blijft van over. De andere stof raakt op: die is in <b>ondermaat</b>.</p>
+    <p>Vergelijk het met tosti's: 1 tosti = 2 sneetjes brood + 1 plak kaas. Met 10 sneetjes en 3 plakken kaas maak je 3 tosti's. De kaas is in ondermaat en bepaalt hoeveel tosti's je krijgt; het brood is in overmaat.</p>
+    <h3>Stappenplan</h3>
+    <ul><li><b>1.</b> Bereken met de molverhouding hoeveel mol van de ene stof nodig is voor alle mol van de andere stof.</li>
+    <li><b>2.</b> Vergelijk met wat er aanwezig is. Is er meer dan nodig, dan is die stof in overmaat; de andere stof is in ondermaat.</li>
+    <li><b>3.</b> Reken verder met de stof in <b>ondermaat</b>: die bepaalt hoeveel product er ontstaat.</li></ul>
+    <p>In de simulatie rechts kies je zelf hoeveel deeltjes van elke beginstof er zijn. Laat ze reageren en neem waar welke stof op raakt.</p>`,
+  voorbeeld: {
+    vraag: `${vglRek(REK_SIM[0])}. Er is 0,300 mol ${fH('Na')} en 0,200 mol ${fH('Cl2')}. Welke stof is in ondermaat? Hoeveel mol ${fH('NaCl')} ontstaat er?`,
+    stappen: [
+      `Nodig voor alle natrium: n(${fH('Cl2')}) = ${br(molS(1, 'Cl2'), molS(2, 'Na'))} × 0,300 mol ${fH('Na')} = 0,150 mol ${fH('Cl2')}.`,
+      `Er is 0,200 mol ${fH('Cl2')}: meer dan nodig. ${fH('Cl2')} is in overmaat, ${fH('Na')} is in ondermaat. In de simulatie zie je het met 6 Na en 4 Cl<sub>2</sub>.`,
+      `Reken verder met ${fH('Na')}: n(${fH('NaCl')}) = ${br(molS(2, 'NaCl'), molS(2, 'Na'))} × 0,300 mol ${fH('Na')} = <b>0,300 mol ${fH('NaCl')}</b>.`
+    ],
+    bijStap(n){ if (n === 2){ SIM5.kiesReactie(REK_SIM[0], 6, 4); setTimeout(() => SIM5.start(), 300); } }
+  }
+};
+LES['43b'] = {
+  uitleg: () => `
+    <h3>Rekenen met massa's</h3>
+    <p>Zijn de massa's van de beginstoffen gegeven, reken ze dan eerst om naar mol. De molverhouding gaat over mol, dus <b>vergelijk in mol, niet in gram</b>. Daarna werkt het stappenplan van 4.3a: bepaal de stof in ondermaat en reken daarmee de <b>maximale opbrengst</b> uit.</p>
+    <h3>Rendement</h3>
+    <p>In werkelijkheid ontstaat er minder product dan maximaal kan. De reactie verloopt niet volledig, je verliest product bij filtreren of overgieten, en er kunnen nevenreacties optreden.</p>
+    <div class="kader">rendement = ${br('werkelijke opbrengst', 'maximale opbrengst')} × 100%</div>
+    <p>Reken eerst de maximale opbrengst uit; daarna is het rendement één stap. In de simulatie stel je na het reageren het rendement in: een deel van het product wordt grijs.</p>`,
+  voorbeeld: {
+    vraag: `${vglRek(REK_SIM[1])}. Er is 5,00 g ${fH('Fe')} en 4,00 g ${fH('S')}. Er ontstaat 6,85 g ${fH('FeS')}. Bereken het rendement.`,
+    stappen: [
+      `Omrekenen naar mol: n(${fH('Fe')}) = ${br('5,00 g', '55,85 g/mol')} = 0,0895 mol en n(${fH('S')}) = ${br('4,00 g', '32,06 g/mol')} = 0,125 mol.`,
+      `Molverhouding 1 : 1, dus ${fH('Fe')} is in ondermaat. Maximale opbrengst: m(${fH('FeS')}) = 0,0895 mol × 87,91 g/mol = 7,87 g.`,
+      `Rendement = ${br('6,85 g', '7,87 g')} × 100% = <b>87,0%</b>.`
+    ],
+    bijStap(n){ if (n === 2){ SIM5.kiesReactie(REK_SIM[1], 5, 7); setTimeout(() => SIM5.start(), 300); } }
+  }
+};
+
 splitsWerkplaats('formules', [
   { id:'formules-a', titel:'Formules van zouten', par:'§ 4.1a', modus:'a', exitModus:'exitA', uitleg: LES['41a'].uitleg, voorbeeld: LES['41a'].voorbeeld,
     doelen:['Ik kan uitleggen hoe een zout is opgebouwd.', 'Ik kan de verhoudingsformule van een zout opstellen uit de ladingen van de ionen.', 'Ik kan de naam van een zout geven bij een formule, en andersom.'] },
@@ -2239,6 +2608,14 @@ splitsWerkplaats('water', [
   { id:'water-b', titel:'Kristalwater en oplosbaarheid', par:'§ 4.2b', modus:'b', exitModus:'exitB', uitleg: LES['42b'].uitleg, voorbeeld: LES['42b'].voorbeeld,
     doelen:['Ik kan de formule en de naam geven van een zout met kristalwater.', 'Ik kan met Binas bepalen of een zout goed of slecht oplost.', 'Ik kan een vergelijking voor het indampen opstellen.'] }
 ]);
+splitsWerkplaats('rekenen', [
+  { id:'rekenen', titel:'Overmaat en ondermaat', par:'§ 4.3a', typtip: TYPTIP_REK, modus:'a', exitModus:'exitA', uitleg: LES['43a'].uitleg, voorbeeld: LES['43a'].voorbeeld,
+    doelen:['Ik kan met de molverhouding bepalen welke beginstof in overmaat is.', 'Ik kan berekenen hoeveel product ontstaat als een beginstof in ondermaat is.'] },
+  { id:'rekenen-b', titel:'Rekenen met overmaat en rendement', par:'§ 4.3b', typtip: TYPTIP_REK, modus:'b', exitModus:'exitB', uitleg: LES['43b'].uitleg, voorbeeld: LES['43b'].voorbeeld,
+    doelen:['Ik kan met de massa\'s van de beginstoffen berekenen hoeveel gram product maximaal ontstaat.', 'Ik kan het rendement van een reactie berekenen.'] }
+]);
+/* 4.3 tussen 4.2b en 4.4a */
+(() => { const r = WPS.filter(w => w.id === 'rekenen' || w.id === 'rekenen-b'); for (const w of r) WPS.splice(WPS.indexOf(w), 1); WPS.splice(WPS.findIndex(w => w.id === 'reacties'), 0, ...r); })();
 splitsWerkplaats('reacties', [
   { id:'reacties', titel:'Reacties tussen ionen', par:'§ 4.4a', modus:undefined, exit: () => exitSerieReacties(),
     doelen:['Ik kan een zoutoplossing inventariseren: welke ionen zitten erin?', 'Ik kan met Binas tabel 45A bepalen of er een neerslag ontstaat.', 'Ik kan de vergelijking van een neerslagreactie opstellen en de toeschouwerionen noemen.', 'Ik kan bedenken welke oplossing ik moet toevoegen om een ion te verwijderen.'] },
