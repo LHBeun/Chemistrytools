@@ -436,7 +436,10 @@ const woordNorm = s => String(s || '').toLowerCase().replace(/[.!?]/g, '').repla
 function afstand(a, b){
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
   for (let j = 1; j <= b.length; j++) d[0][j] = j;
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++){
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
   return d[a.length][b.length];
 }
 /* lijkt een getypt woord op een van de woorden in de lijst (spelfout)? geeft het bedoelde woord terug */
@@ -445,15 +448,20 @@ function woordStap(vr, o){
   const n = o.hoofd ? (x => String(x || '').trim()) : woordNorm;
   const goed = o.goed.map(n), zelfde = (x, lijst) => lijst.map(n).includes(x);
   return { type:'tekst', woord:true, vr, ph: o.ph || '', hint: o.hint || '',
-    check: v => { const t = n(v);
+    check: v => { const t = n(String(v || '').replace(/[₀-₉]/g, c => '0123456789'['₀₁₂₃₄₅₆₇₈₉'.indexOf(c)]));
       if (!t) return { ok:false, msg:'Typ eerst een antwoord.' };
       if (goed.includes(t)) return { ok:true, msg: o.goedMsg };
+      /* een nul in plaats van de letter O (H20) */
+      if (/0/.test(t) && goed.includes(t.replace(/0/g, o.hoofd ? 'O' : 'o'))) return { ok:true, msg:'Goed! Let op: schrijf de letter O, niet het cijfer 0.' };
       for (const [lijst, m] of (o.fouten || []).concat(o.extra || [])) if (zelfde(t, lijst)) return { ok:false, msg:m };
       if (o.hoofd && goed.some(g => g.toLowerCase() === t.toLowerCase())) return { ok:false, msg:'Let op hoofdletters: een symbool begint met een hoofdletter.' };
+      /* de naam van het element in plaats van het symbool */
+      const ELNAAM = { H:'waterstof', C:'koolstof', S:'zwavel', N:'stikstof', O:'zuurstof' };
+      if (o.hoofd){ const g = o.goed.find(x => ELNAAM[x] && (ELNAAM[x] === t.toLowerCase() || bijnaWoord(t.toLowerCase(), [ELNAAM[x]]))); if (g) return { ok:true, msg:`Goed: ${ELNAAM[g]}. Gevraagd was het symbool: <b>${g}</b>.` }; }
       if (!o.hoofd){
         /* spelfout of een hele zin: het goede woord telt, met een opmerking */
         const fl = (o.fouten || []).concat(o.extra || []).map(([l, m]) => [l.map(n), m]);
-        const woorden = t.split(/\s+/).filter(Boolean);
+        const woorden = t.split(/[\s,;()]+/).filter(Boolean).map(w => w.replace(/0/g, 'o'));
         const zoek = lijst => { for (const w of [t].concat(woorden)){ if (lijst.includes(w)) return [w, w]; const b = bijnaWoord(w, lijst); if (b) return [w, b]; } return null; };
         const g1 = zoek(goed), f1 = fl.map(([l, m]) => [zoek(l), m]).find(([x]) => x);
         if (g1 && !f1){
@@ -791,7 +799,8 @@ function vormFout(st, waarde){
   if (st.type !== 'tekst' || st.woord) return null;
   let goed = ''; try { goed = String(st.goed ? st.goed() : ''); } catch (e){}
   if (!/[A-Z]/.test(goed)) return null;
-  if (/[a-z]/i.test(t) && !/[A-Z]/.test(t)) return 'elk elementsymbool begint met een hoofdletter, bijvoorbeeld <code>CO2</code>.';
+  if (/[a-z]/i.test(t) && !/[A-Z]/.test(t)) return 'elk elementsymbool begint met een hoofdletter, bijvoorbeeld <code>NaCl</code>.';
+  if (!/->|→/.test(goed) && /[A-Z][a-z]|[a-z]\d/.test(t)){ try { if (!st.check(t).ok && st.check(t.toUpperCase()).ok) return 'let op hoofdletters: in deze formules is elke letter een eigen elementsymbool, dus een hoofdletter. <code>Co</code> is kobalt, <code>CO</code> is koolstof en zuurstof.'; } catch (e){} }
   if (/->|→/.test(goed) && (/=/.test(t.replace(/=>/g, '')) || /(^|[^-=])>/.test(t))) return 'typ de pijl als <code>-></code> (min-teken en groter-dan-teken).';
   return null;
 }
@@ -1067,9 +1076,9 @@ WPS.push({
       return { titel:'Verbrandingsproducten', vraag:`${nm2[0].toUpperCase() + nm2.slice(1)} (${fHTML(f2)}) verbrandt volledig.`, stappen:[
         tekstStap('Geef de formules van alle stoffen die bij deze verbranding ontstaan. Scheid ze met komma’s.', { ph:'formule, formule', goedTyp: juist.join(', '), antw: juist.map(fHTML).join(', '),
           hint:'Kijk welke atoomsoorten in de brandstof zitten. Elke atoomsoort (behalve O) vormt met zuurstof een eigen oxide.',
-          check: v => { let coef = false; const lijst = v.split(/[,;]|\ben\b|\+/).map(x => norm(x)).filter(Boolean).map(x => { const m = x.match(/^(\d+)([A-Z].*)$/); if (m){ coef = true; return m[2]; } return x; });
+          check: v => { let coef = false, nul = false; const lijst = v.split(/[,;]|\ben\b|\+/).map(x => norm(x)).filter(Boolean).map(x => { const m = x.match(/^(\d+)([A-Z].*)$/); if (m){ coef = true; x = m[2]; } if (/[A-Z]\d*0/.test(x) && juist.includes(x.replace(/0/g, 'O'))){ nul = true; return x.replace(/0/g, 'O'); } return x; });
             if (!lijst.length) return { ok:false, msg:'Typ eerst de formules.' };
-            const fb = { CO:'Koolstofmono-oxide ontstaat alleen bij een onvolledige verbranding.', C:'Roet (koolstof) ontstaat alleen bij een onvolledige verbranding.', O2:'Zuurstof is geen verbrandingsproduct, maar een beginstof.', H2:'Waterstof verbrandt zelf ook: daar blijft niets van over.', NO2:'Er zitten geen N-atomen in deze brandstof.' };
+            const fb = { HO2:'Controleer de formule van water: hoeveel H-atomen en hoeveel O-atomen heeft een watermolecuul?', CO:'Koolstofmono-oxide ontstaat alleen bij een onvolledige verbranding.', C:'Roet (koolstof) ontstaat alleen bij een onvolledige verbranding.', O2:'Zuurstof is geen verbrandingsproduct, maar een beginstof.', H2:'Waterstof verbrandt zelf ook: daar blijft niets van over.', NO2:'Er zitten geen N-atomen in deze brandstof.' };
             for (const x of lijst){ if (juist.includes(x)) continue;
               if (fb[x]) return { ok:false, msg: fb[x] };
               if (x === 'CO2' || x === 'H2O' || x === 'SO2') return { ok:false, msg:'Er staat een stof tussen die hier niet ontstaat: er zitten geen ' + { CO2:'C', H2O:'H', SO2:'S' }[x] + '-atomen in de brandstof.' };
@@ -1077,15 +1086,18 @@ WPS.push({
               if (x === f2) return { ok:false, msg:'De brandstof zelf is geen verbrandingsproduct.' };
               return { ok:false, msg:`Ik ken <code>${x.replace(/</g, '&lt;')}</code> hier niet als verbrandingsproduct. Welke oxiden ontstaan er?` }; }
             if (juist.some(j => !lijst.includes(j))) return { ok:false, msg:'Je mist nog een verbrandingsproduct. Kijk naar alle atoomsoorten in de brandstof.' };
-            return { ok:true, msg: (a2.O ? 'Goed. De O-atomen uit de brandstof gaan mee in de verbrandingsproducten.' : 'Goed!') + (coef ? ' Bij deze vraag zijn alleen de formules nodig: de getallen ervoor horen in de reactievergelijking.' : '') }; } })] }; };
+            return { ok:true, msg: (a2.O ? 'Goed. De O-atomen uit de brandstof gaan mee in de verbrandingsproducten.' : 'Goed!') + (coef ? ' Bij deze vraag zijn alleen de formules nodig: de getallen ervoor horen in de reactievergelijking.' : '') + (nul ? ' Let op: schrijf de letter O, niet het cijfer 0.' : '') }; } })] }; };
     const aantonen = () => { const co2 = Math.random() < 0.5;
       return { titel:'Aantonen', vraag: co2 ? 'Een onbekende brandstof verbrandt. Je leidt de gassen die ontstaan door helder kalkwater. Het kalkwater wordt troebel.' : 'Een onbekende brandstof verbrandt. Je leidt de gassen die ontstaan langs wit kopersulfaat. Het kopersulfaat kleurt blauw.', stappen:[
         woordStap('Welke stof heb je aangetoond?', { ph:'naam of formule', hint:'Kalkwater en wit kopersulfaat zijn allebei een aantoningsreactie voor één bepaalde stof.',
           goed: co2 ? ['koolstofdioxide', 'co2', 'koolzuurgas'] : ['water', 'h2o', 'waterdamp'],
-          fouten:[[co2 ? ['water', 'h2o', 'waterdamp'] : ['koolstofdioxide', 'co2', 'koolzuurgas'], co2 ? 'Water toon je aan met wit kopersulfaat, niet met kalkwater.' : 'Koolstofdioxide toon je aan met kalkwater, niet met kopersulfaat.'], [['zuurstof', 'o2'], 'Zuurstof is een beginstof; die toon je zo niet aan.']],
+          fouten:[[co2 ? ['water', 'h2o', 'waterdamp'] : ['koolstofdioxide', 'co2', 'koolzuurgas'], co2 ? 'Water toon je aan met wit kopersulfaat, niet met kalkwater.' : 'Koolstofdioxide toon je aan met kalkwater, niet met kopersulfaat.'], [['zuurstof', 'o2'], 'Zuurstof is een beginstof; die toon je zo niet aan.'],
+            [['kalkwater', 'kopersulfaat', 'wit kopersulfaat', 'cu', 'cu2', 'cuso4', 'cus', 'cos', 'cos2', 'so2', 'koper'], (co2 ? 'Kalkwater' : 'Wit kopersulfaat') + ' is de stof waarmee je test, niet de stof die je aantoont. Welke stof uit de verbranding reageert ermee?']],
           antw: co2 ? 'koolstofdioxide (CO<sub>2</sub>)' : 'water (H<sub>2</sub>O)' }),
         woordStap('Welke atoomsoort zat dus met zekerheid in de brandstof? Typ het symbool.', { ph:'symbool', hoofd:true, hint:'Welke atoomsoort zit in de aangetoonde stof en kan alleen uit de brandstof komen?',
-          goed:[co2 ? 'C' : 'H'], fouten:[[['O'], 'Het O-atoom kan ook uit de zuurstof komen. Dan weet je niet zeker of het in de brandstof zat.']], antw: co2 ? 'C' : 'H' })] }; };
+          goed:[co2 ? 'C' : 'H'], fouten:[[['O'], 'Het O-atoom kan ook uit de zuurstof komen. Dan weet je niet zeker of het in de brandstof zat.'],
+            [co2 ? ['CO2', 'CO₂', 'Co2', 'co2', 'C02'] : ['H2O', 'H₂O', 'H2o', 'h2o', 'H20'], `Dat is de stof die je hebt aangetoond. Gevraagd is één atoomsoort uit die stof: welke kan alleen uit de brandstof komen?`],
+            [['O2', 'Zuurstof', 'zuurstof'], 'Zuurstof is een beginstof. Welke atoomsoort kan alleen uit de brandstof komen?']], antw: co2 ? 'C' : 'H' })] }; };
     const sterBrandstof = () => { const prod = kies([['CO2','H2O'],['CO2','H2O','SO2'],['H2O','SO2'],['CO2','SO2']]); const zeker = { CO2:'C', H2O:'H', SO2:'S' };
       return { titel:'Wat zat er in de brandstof?', ster:true, vraag:`Een stof verbrandt volledig. Er ontstaan uitsluitend ${prod.map(fHTML).join(prod.length > 2 ? ', ' : ' en ').replace(/, ([^,]*)$/, ' en $1')}.`, stappen:[
         chipsStap('Welke atoomsoorten zitten met zekerheid in de stof?', ['C','H','O','S','N'].map(a => ({ html:a, g: prod.some(p => zeker[p] === a), fb: a === 'O' ? 'De O-atomen in de producten kunnen ook uit de zuurstof komen.' : a === 'N' ? 'Er ontstaat geen stof met N-atomen.' : 'Deze atoomsoort zit in geen van de verbrandingsproducten.' })), { vast:true, hint:'Elke atoomsoort in de producten komt uit de stof of uit de zuurstof.' }),
