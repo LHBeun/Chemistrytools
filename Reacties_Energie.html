@@ -77,6 +77,9 @@ aside .voet button.inlever{border-color:#e2a84b;color:#f3d08f}
 .oknop .dot.goed{background:var(--goed);border-color:var(--goed);color:#fff}
 .oknop .dot.ster{border-style:dashed}
 .oknop .rechts{margin-left:auto;font-size:13px;color:var(--grijs)}
+.oknop .fasekop{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--grijs);font-weight:700;margin:0 2px 0 8px}
+.oknop .fasekop:first-child{margin-left:0}
+.basisbanner{background:#eef5ea;border:1px solid #b9d3b0;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:14.5px}
 .opdkop{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;font-weight:700;color:var(--grijs);margin-bottom:4px}
 .opdkop .st{color:var(--goud)}
 .opdvraag{font-size:16px;margin-bottom:12px;color:var(--inkt)}
@@ -691,9 +694,15 @@ function renderOpdracht(w, p){
   if (p.exit && p.st.every(x => x.klaar)) h += `<div class="klaarbanner"><b>Exit-ticket klaar.</b> Klik links op <b>Inleveren: maak je code</b>.${exitScoreHTML(w, p)}</div>`;
   else if (!p.exit && STAAT.voortgang[w.id] && STAAT.voortgang[w.id].klaar && p.st.every((x, k) => p.serie[k].ster || (x.klaar && !x.getoond)))
     h += `<div class="klaarbanner"><b>Werkplaats afgerond.</b> Probeer ook de ★-opdrachten, of oefen met een nieuwe serie.</div>`;
+  /* opbouw zichtbaar: Basis · Verdieping · ★ */
+  const FASENAAM = { basis:'Basis', verdieping:'Verdieping' };
+  const basisK = p.serie.map((x, k) => x.fase === 'basis' ? k : -1).filter(k => k >= 0);
+  if (!p.exit && basisK.length && basisK.every(k => p.st[k].klaar) && p.serie.some((x, k) => x.fase !== 'basis' && !p.st[k].klaar) && !(STAAT.voortgang[w.id] && STAAT.voortgang[w.id].klaar))
+    h += `<div class="basisbanner"><b>Basis klaar.</b> Ga door met de verdieping, of maak het exit-ticket als je docent dat zegt.</div>`;
   h += `<div class="oknop">` + p.serie.map((x, k) => {
-    const st = p.st[k];
-    return `<span class="dot ${k === p.idx ? 'on' : ''} ${st.klaar && !st.getoond ? 'goed' : ''} ${x.ster ? 'ster' : ''}" data-k="${k}" title="${x.titel}">${x.ster ? '★' : k + 1}</span>`;
+    const st = p.st[k], vorige = p.serie[k - 1], fase = x.ster ? 'ster' : x.fase;
+    const kop = !p.exit && x.fase && fase !== (vorige && (vorige.ster ? 'ster' : vorige.fase)) && FASENAAM[fase] ? `<span class="fasekop">${FASENAAM[fase]}</span>` : '';
+    return kop + `<span class="dot ${k === p.idx ? 'on' : ''} ${st.klaar && !st.getoond ? 'goed' : ''} ${x.ster ? 'ster' : ''}" data-k="${k}" title="${x.titel}">${x.ster ? '★' : k + 1}</span>`;
   }).join('') + (p.exit ? '' : `<span class="rechts"><button class="btn g klein" id="nieuweserie">Nieuwe serie</button></span>`) + `</div>`;
   h += `<div class="opdkop">${o.ster ? '<span class="st">★ </span>' : ''}${p.exit ? 'Exit-ticket ' : 'Opdracht '}${o.ster ? '★' : p.idx + 1}${o.ster ? '' : ' van ' + nTot} · ${o.titel}</div>`;
   if (o.vraag) h += `<div class="opdvraag">${o.vraag}</div>`;
@@ -1068,6 +1077,7 @@ WPS.push({
   maakSerie(modus){
     const uit = [], UIT = 'Dit voorbeeld hebben we in de les gedaan. Kijk in je schrift.';
     const D = (o, d) => Object.assign(o, { doel:d });
+    const B = o => Object.assign(o, { fase:'basis' }), V = o => Object.assign(o, { fase:'verdieping' });
     const VW = { b:'brandstof', z:'zuurstof', t:'temperatuur (boven de ontbrandingstemperatuur)' };
     const blusStap = (vr, g, hint) => woordStap(vr, { ph:'voorwaarde', hint: hint || 'Bedenk wat er precies verandert: is er nog brandstof, kan er nog zuurstof bij het vuur, is het nog heet genoeg?',
       goed: { b:['brandstof'], z:['zuurstof', 'o2', 'lucht'], t:['temperatuur', 'ontbrandingstemperatuur', 'warmte', 'hitte', 'temperatuur ontbrandingstemperatuur'] }[g],
@@ -1168,14 +1178,21 @@ WPS.push({
         ['Het kalkwater wordt troebel, het witte kopersulfaat kleurt blauw en de SO₂-meter slaat uit.', 'C2H6S']]);
       return { titel:'Welke brandstof?', ster:true, vraag:`Een stof verbrandt volledig. Je leidt de gassen langs wit kopersulfaat, door helder kalkwater en langs een SO₂-meter. ${w}`, stappen:[
         keuzeStap('Welke stof is verbrand?', [['waterstofsulfide','H2S'], ['methaan','CH4'], ['koolstofdisulfide','CS2'], ['ethaanthiol','C2H6S'], ['methanol','CH4O']].map(([n, f]) => ({ html:`${n} (${fHTML(f)})`, g: f === juist, fb:'Ga per teststof na welk product er wel en niet ontstaat, en welke atoomsoorten de brandstof dus wel en niet bevat.' })), { vast:true, hint:'Een teststof die niet verandert, vertelt ook iets: dat product ontstaat niet.' })] }; };
+    /* ★: van de verhouding van de producten terug naar de brandstof */
+    const sterVerhouding = () => { const [h2o, co2, f] = kies([[2, 1, 'CH4'], [3, 2, 'C2H6'], [1, 1, 'C2H4']]);
+      const a = telAtomen(f), hc = a.H / a.C;
+      return { titel:'Terugrekenen naar de brandstof', ster:true, vraag:`Een brandstof is opgebouwd uit alleen C- en H-atomen. Bij de volledige verbranding ontstaan ${h2o} ${h2o === 1 ? 'molecuul' : 'moleculen'} ${fHTML('H2O')} per ${co2 === 1 ? 'molecuul' : co2 + ' moleculen'} ${fHTML('CO2')}.`, stappen:[
+        getalStap('Hoeveel H-atomen zitten er in de brandstof per C-atoom?', hc, { tol:0.001, hint:'Tel hoeveel C-atomen er in de CO2-moleculen zitten en hoeveel H-atomen in de H2O-moleculen. Die komen allemaal uit de brandstof.',
+          fouten:[[h2o / co2, 'Je hebt de moleculen vergeleken. Vergelijk de atomen: een watermolecuul is opgebouwd uit 2 H-atomen.']], antw:`${co2} C-atomen en ${2 * h2o} H-atomen: ${br(2 * h2o, co2)} = ${nl(hc, 0)} H-atomen per C-atoom` }),
+        keuzeStap('Welke stof kan de brandstof zijn?', [['methaan','CH4'], ['ethaan','C2H6'], ['etheen','C2H4'], ['propaan','C3H8'], ['butaan','C4H10']].map(([n, x]) => ({ html:`${n} (${fHTML(x)})`, g: x === f, fb:'Hoeveel H-atomen per C-atoom heeft deze stof?' })), { vast:true })] }; };
     /* opbouw: eerst een basisronde langs alle leerdoelen, dan een verdiepingsronde, dan de ★ */
     const KW_A = W1_BRANDSTOF.filter(x => ['C2H6', 'C4H10', 'C5H12', 'C6H14', 'C8H18'].includes(x[1]));
     const OS_A = W1_BRANDSTOF.filter(x => ['H2S', 'CH4O', 'C6H12O6'].includes(x[1]));
     const EXIT_A = W1_BRANDSTOF.filter(x => ['CS2', 'CH4S', 'C2H6S'].includes(x[1]));
-    if (modus === 'a') return [D(uitBlus(), 2),
-      D(voorwaarden(), 1), D(blussen(W1_BLUS), 2), D(producten(KW_A), 3), D(aantonenBasis(), 4),
-      D(hooiberg(), 1), D(blussen(W1_BLUS_VERDIEP, 'Blussen: denk goed na'), 2), D(producten(OS_A), 3), D(aantonen(), 4), D(zekerIn(), 4),
-      sterWelke()];
+    if (modus === 'a') return [B(D(uitBlus(), 2)),
+      B(D(voorwaarden(), 1)), B(D(blussen(W1_BLUS), 2)), B(D(producten(KW_A), 3)), B(D(aantonenBasis(), 4)),
+      V(D(hooiberg(), 1)), V(D(blussen(W1_BLUS_VERDIEP, 'Blussen: denk goed na'), 2)), V(D(producten(OS_A), 3)), V(D(aantonen(), 4)), V(D(zekerIn(), 4)),
+      sterWelke(), sterVerhouding()];
     if (modus === 'exitA') return [D(blussen(W1_BLUS_EXIT), [1, 2]), D(producten(EXIT_A), 3), D(zekerNiet(), 4)];
     /* ---- les 4.1b ---- */
     const uitEthanol = () => { const ve = verbrandVgl('C2H6O'); return { titel:'Uit de les: ethanol', geenExit:true, vraag:`Geef de vergelijking voor de volledige verbranding van ethanol (${fHTML('C2H6O')}).`, sim:{ brandstof:'ethanol' }, stappen:[
@@ -1235,14 +1252,20 @@ WPS.push({
       const k = [1, 2, 4].find(k => Number.isInteger(k * a.H / 4)); const v = { L:[[k, f], [k * a.H / 4, 'O2']], R:[[k * a.C, 'C'], [k * a.H / 2, 'H2O']] };
       return { titel:'Alleen roet', ster:true, vraag:`In een kaarsvlam met heel weinig zuurstof verbrandt ${nm} (${fHTML(f)}). Neem aan dat er alleen roet (koolstof, C) en water ontstaan.`, stappen:[
         vglStap('Geef de reactievergelijking.', v, { verbranding:true, hint:'Roet schrijf je als C. Maak eerst C en H kloppend, dan O.' })] }; };
+    /* ★: welke brandstof heeft per mol de meeste zuurstof nodig? */
+    const sterVolgorde = () => { const set = kies([[['methaan','CH4'], ['methanol','CH4O'], ['ethaan','C2H6'], ['ethanol','C2H6O']], [['propaan','C3H8'], ['propaan-1-ol','C3H8O'], ['ethaan','C2H6'], ['butaan','C4H10']]]);
+      const per = set.map(([n, f]) => { const v = verbrandVgl(f); return [n, f, v.L[1][0] / v.L[0][0]]; }), volg = per.slice().sort((a, b) => a[2] - b[2]);
+      return { titel:'Wie heeft de meeste zuurstof nodig?', ster:true, vraag:`Vier stoffen verbranden volledig: ${per.map(([n, f]) => `${n} (${fHTML(f)})`).join(', ')}.`, stappen:[
+        selectsStap('Zet ze in volgorde van het aantal mol O<sub>2</sub> dat nodig is <b>per mol</b> brandstof: 1 = het minst, 4 = het meest.', per.map(([n, f, x]) => ({ lab:`${n} (${fHTML(f)})`, g: String(volg.findIndex(y => y[1] === f) + 1) })),
+          [1, 2, 3, 4].map(i => ({ v:String(i), t:String(i) })), { hint:'Maak per stof de vergelijking kloppend en reken uit hoeveel O2 er per molecuul brandstof nodig is. Let op: een O-atoom in de brandstof scheelt zuurstof.' })] }; };
     /* opbouw: basisronde langs alle leerdoelen, dan verdieping, dan ★ */
     const KW_B = W1_BRANDSTOF.filter(x => ['CH4', 'C5H12'].includes(x[1]));
     const OS_B = W1_BRANDSTOF.filter(x => ['H2S', 'CH4O', 'CS2', 'C6H12O6'].includes(x[1]));
     const EXIT_B = W1_BRANDSTOF.filter(x => ['C4H10', 'C6H14', 'C8H18'].includes(x[1]));
-    if (modus === 'b') return [D(uitEthanol(), 1),
-      D(vergelijking(KW_B), 1), D(onvGas(), 2), D(onvVgl('CH4'), 3),
-      D(vergelijking(OS_B, true), 1), D(o2Vergelijk(), 1), D(onvUitleg(), 2), D(onvVgl('C4H10'), 3),
-      sterRoet()];
+    if (modus === 'b') return [B(D(uitEthanol(), 1)),
+      B(D(vergelijking(KW_B), 1)), B(D(onvGas(), 2)), B(D(onvVgl('CH4'), 3)),
+      V(D(vergelijking(OS_B, true), 1)), V(D(o2Vergelijk(), 1)), V(D(onvUitleg(), 2)), V(D(onvVgl('C4H10'), 3)),
+      sterRoet(), sterVolgorde()];
     if (modus === 'exitB') return [D(vergelijking(EXIT_B, true), 1), D(onvGarage(), 2), D(onvVgl('C2H6O'), 3)];
     return [];
   }
@@ -1502,6 +1525,7 @@ WPS.push({
   maakSerie(modus){
     const UIT = 'Dit voorbeeld hebben we in de les gedaan. Kijk in je schrift.';
     const D = (o, d) => Object.assign(o, { doel:d });
+    const B = o => Object.assign(o, { fase:'basis' }), V = o => Object.assign(o, { fase:'verdieping' });
     const TYPEWOORD = { v:['verbranding'], t:['thermolyse', 'ontleding thermolyse', 'thermolyse ontleding'], e:['elektrolyse', 'electrolyse', 'ontleding elektrolyse'], f:['fotolyse', 'ontleding fotolyse'], g:['geen van beide', 'geen', 'geen reactie', 'geen ontleding', 'faseovergang'] };
     const TYPENAAM = { v:'verbranding', t:'ontleding: thermolyse', e:'ontleding: elektrolyse', f:'ontleding: fotolyse', g:'geen van beide' };
     const typeStap = (vr, g, hint) => woordStap(vr, { ph:'verbranding, thermolyse, elektrolyse, fotolyse of geen van beide', hint: hint || 'Reageert de stof met zuurstof? Of valt één stof uiteen in nieuwe stoffen, en zo ja: door welke energievorm?',
@@ -1529,10 +1553,20 @@ WPS.push({
     const proef = (pool) => { const [sit, g, uitleg] = kies(pool);
       return { titel:'Element of verbinding?', vraag: sit, stappen:[keuzeStap('Wat kun je concluderen over deze stof?', [
         { html:'Het is een element.', g: g === 'e' }, { html:'Het is een verbinding.', g: g === 'v' }, { html:'Dat kun je nog niet zeker zeggen.', g: g === 'n' }].map(x => x.g ? x : Object.assign(x, { fb: g === 'n' ? 'Zijn alle manieren van ontleden geprobeerd?' : g === 'v' ? 'Is de stof ontleed in nieuwe stoffen?' : 'Is de stof op elke manier geprobeerd? En ontstond er ergens een nieuwe stof?' })), { vast:true, goedMsg: 'Goed. ' + uitleg, hint:'Alleen een verbinding kun je ontleden. Een element kun je op geen enkele manier ontleden.' })] }; };
-    if (modus === 'a') return [D(uitType(), 3),
-      D(herken(), 1), D(energie(W2_ENERGIE_BASIS), 2), D(soort(W2_INDEEL_BASIS), 3), D(ev(), 4),
-      D(energie(W2_ENERGIE_VERDIEP, 'Welke energievorm? Lees goed'), 2), D(soort(W2_INDEEL_VERDIEP), 3), D(proef(W2_PROEF), 4),
-      ev(true)];
+    /* ★: welke proeven heb je nodig voor de conclusie 'element'? */
+    const sterProefplan = () => ({ titel:'Is het een element?', ster:true, vraag:'Je hebt een onbekende vaste stof. Je wilt onderzoeken of het een element is.', stappen:[
+      chipsStap('Welke proeven moet je allemaal doen voordat je mag concluderen dat het een element is? Klik alle proeven aan die nodig zijn.', [
+        { html:'sterk verhitten zonder lucht', g:true }, { html:'er een stroom door sturen', g:true }, { html:'belichten', g:true },
+        { html:'verbranden in zuurstof', fb:'Bij verbranden reageert de stof met zuurstof. Dat zegt niets over of je de stof kunt ontleden.' },
+        { html:'oplossen in water', fb:'Bij oplossen ontstaat geen nieuwe stof: het is geen ontleding.' }], { vast:true, hint:'Een element kun je op geen enkele manier ontleden. Op welke manieren kun je een stof ontleden?' }),
+      keuzeStap('Bij het verhitten zonder lucht ontstaat al een gas. Moet je de andere proeven dan nog doen?', [
+        { html:'Nee: de stof is ontleed, dus het is een verbinding.', g:true },
+        { html:'Ja: pas na alle drie de proeven weet je het zeker.', fb:'Als de stof ontleedt, is het al zeker een verbinding. Je hoeft dan niet verder.' },
+        { html:'Nee: het gas laat zien dat het een element is.', fb:'Uit één stof ontstaan nieuwe stoffen: wat betekent dat?' }], { vast:true })] });
+    if (modus === 'a') return [B(D(uitType(), 3)),
+      B(D(herken(), 1)), B(D(energie(W2_ENERGIE_BASIS), 2)), B(D(soort(W2_INDEEL_BASIS), 3)), B(D(ev(), 4)),
+      V(D(energie(W2_ENERGIE_VERDIEP, 'Welke energievorm? Lees goed'), 2)), V(D(soort(W2_INDEEL_VERDIEP), 3)), V(D(proef(W2_PROEF), 4)),
+      ev(true), sterProefplan()];
     if (modus === 'exitA') return [D(energie(W2_ENERGIE_EXIT), [1, 2]), D(soort(W2_INDEEL_EXIT), 3), D(proef(W2_PROEF_EXIT), 4)];
     /* ---- les 4.2b ---- */
     const uitKwik = () => { const vh = { L:[[2,'HgO']], R:[[2,'Hg'],[1,'O2']] }; return { titel:'Uit de les: kwikoxide', geenExit:true, vraag:`Kwikoxide (${fHTML('HgO')}) ontleedt in kwik en zuurstof.`, sim:{ stof:'hgo' }, stappen:[
@@ -1572,10 +1606,22 @@ WPS.push({
           { html:'Ja, zeker: koolstofdioxide bevat O-atomen.', fb:'Bij een verbranding kunnen alle O-atomen uit de zuurstof komen.' },
           { html:'Nee: er ontstaat geen water.', fb:'Geen water betekent: geen H-atomen. Over O-atomen zegt dat niets.' }], { vast:true })] }; };
     const p = schud(POOL), eenvoudig = POOL.filter(x => ['Ag2O', 'HCl', 'AgBr'].includes(x[1])), lastig = POOL.filter(x => ['NH3', 'C6H12O6'].includes(x[1]));
-    if (modus === 'b') return [D(uitKwik(), 1),
-      D(ontlVgl(eenvoudig), 1), D(afleiden(), 2),
-      D(ontlVgl(lastig, true), 1), D(zekerO(), 2),
-      sterX()];
+    /* ★: de formule van een stof afleiden uit een ontleding */
+    const sterFormule = () => { const [n, rechts, f] = kies([[2, [[1,'N2'],[3,'H2']], 'NH3'], [2, [[1,'H2'],[1,'Br2']], 'HBr'], [2, [[4,'Ag'],[1,'O2']], 'Ag2O'], [2, [[2,'Cu'],[1,'O2']], 'CuO'], [2, [[2,'N2'],[1,'O2']], 'N2O']]);
+      const doel = telAtomen(f);
+      return { titel:'Welke formule heeft X?', ster:true, vraag:`Een stof X ontleedt volgens: ${n} X → ${rechts.map(([c, x]) => (c > 1 ? c + ' ' : '') + fHTML(x)).join(' + ')}`, stappen:[
+        tekstStap('Geef de formule van X.', { ph:'formule', goedTyp: f, antw: fHTML(f), hint:'Tel alle atomen na de pijl. Die verdeel je over de moleculen X voor de pijl.',
+          check: v => { const t = norm(v); if (!t) return { ok:false, msg:'Typ eerst een formule.' };
+            const a = telAtomen(t); if (!a) return { ok:false, msg:'Ik kan je formule niet lezen. Elk symbool begint met een hoofdletter.' };
+            const gelijk = Object.keys(doel).length === Object.keys(a).length && Object.keys(doel).every(k => a[k] === doel[k]);
+            if (gelijk) return { ok:true };
+            const dubbel = Object.keys(doel).length === Object.keys(a).length && Object.keys(doel).every(k => a[k] === n * doel[k]);
+            if (dubbel) return { ok:false, msg:`Dat zijn alle atomen samen. Er staan ${n} moleculen X voor de pijl: hoeveel atomen zitten er in één molecuul?` };
+            return { ok:false, msg:'Tel de atomen na de pijl nog eens en deel ze over de moleculen X.' }; } })] }; };
+    if (modus === 'b') return [B(D(uitKwik(), 1)),
+      B(D(ontlVgl(eenvoudig), 1)), B(D(afleiden(), 2)),
+      V(D(ontlVgl(lastig, true), 1)), V(D(zekerO(), 2)),
+      sterX(), sterFormule()];
     if (modus === 'exitB') return [D(ontlVgl(W2_VGL_EXIT, true), 1), D(zekerOExit(), 2)];
     return [];
   }
@@ -1766,6 +1812,7 @@ WPS.push({
   maakSerie(modus){
     const UIT = 'Dit voorbeeld hebben we in de les gedaan. Kijk in je schrift.';
     const D = (o, d) => Object.assign(o, { doel:d });
+    const B = o => Object.assign(o, { fase:'basis' }), V = o => Object.assign(o, { fase:'verdieping' });
     /* uit de les (les 5): houtpellets en aardgas */
     const uitPellets = () => ({ titel:'Uit de les: CO₂-neutraal', geenExit:true, vraag:'Een huis kan verwarmd worden met een ketel op aardgas of met een kachel op houtpellets.', stappen:[
       keuzeStap('Welke brandstof is CO<sub>2</sub>-neutraal?', [{ html:'houtpellets', g:true }, { html:'aardgas' }, { html:'allebei' }, { html:'geen van beide' }], { vast:true, hint: UIT }),
@@ -1844,12 +1891,22 @@ WPS.push({
       getalStap(`Bereken het aantal mol ${fHTML(f)}.`, nb, { eh:'mol', fouten:[[Mb / m, 'Je hebt de molaire massa door de massa gedeeld. Het aantal mol is de massa gedeeld door de molaire massa.']], antw: `${br(nl(m, 1) + ' g', nl(Mb, 2) + ' ' + EH.gmol)} = ${sig(nb, 3)} mol`, hint:'Aantal mol = massa gedeeld door molaire massa.' }),
       getalStap(`Bereken het aantal mol ${fHTML('CO2')} dat ontstaat.`, nc, { eh:'mol', fouten: r !== 1 ? [[nb, 'Gebruik de molverhouding uit de reactievergelijking.']] : [], antw: r === 1 ? `De molverhouding ${fHTML(f)} : ${fHTML('CO2')} is 1 : 1, dus ${sig(nc, 3)} mol` : `De molverhouding ${fHTML(f)} : ${fHTML('CO2')} is 1 : ${r}, dus ${r} × ${sig(nb, 3)} mol = ${sig(nc, 3)} mol`, hint:'Kijk naar de coëfficiënten in de reactievergelijking.' }),
       getalStap(`Bereken de massa van het ${fHTML('CO2')}.`, mc, { eh:'g', fouten:[[nc * Mb, 'Gebruik de molaire massa van CO<sub>2</sub>, niet die van de brandstof.']], antw: `molaire massa ${fHTML('CO2')}: 12,01 + 2 × 16,00 = 44,01 ${EH.gmol}; massa = ${sig(nc, 3)} mol × 44,01 ${EH.gmol} = ${sig(mc, 3)} g`, hint:'Massa = aantal mol × molaire massa. Reken eerst de molaire massa van CO2 uit.' })] };
+    /* ★: welke brandstof geeft per gram de meeste CO2? */
+    const sterPerGram = () => { const MC = 12.01, MH = 1.008, MO = 16.00, Mco2 = MC + 2 * MO;
+      const stof = [['methaan','CH4',1,4], ['octaan','C8H18',8,18]].map(([n, f, c, hh]) => { const M = c * MC + hh * MH; return { n, f, c, M, g: c * Mco2 / M }; });
+      const [a, b] = stof;
+      return { titel:'Meeste CO₂ per gram', ster:true, vraag:`Aardgas is vooral methaan (${fHTML('CH4')}). Benzine is vooral octaan (${fHTML('C8H18')}). Beide verbranden volledig.`, stappen:
+        stof.map(x => getalStap(`Hoeveel gram ${fHTML('CO2')} ontstaat er bij de verbranding van 1,00 g ${x.n}?`, x.g, { eh:'g', tol:0.01,
+          hint:`Reken 1,00 g ${x.n} om naar mol. Per mol ${x.n} ontstaat ${x.c} mol CO2. Reken dat om naar gram.`,
+          fouten:[[1 / x.M * Mco2, `Per mol ${x.n} ontstaan ${x.c} mol CO2, niet 1 mol.`]],
+          antw:`molaire massa ${x.n}: ${x.c === 1 ? '' : x.c + ' × '}12,01 + ${x.f === 'CH4' ? 4 : 18} × 1,008 = ${nl(x.M, 2)} ${EH.gmol}<br>aantal mol ${x.n} = ${br('1,00 g', nl(x.M, 2) + ' ' + EH.gmol)} = ${sig(1 / x.M, 3)} mol<br>aantal mol ${fHTML('CO2')} = ${x.c} × ${sig(1 / x.M, 3)} mol = ${sig(x.c / x.M, 3)} mol<br>massa ${fHTML('CO2')} = ${sig(x.c / x.M, 3)} mol × 44,01 ${EH.gmol} = ${sig(x.g, 3)} g` })).concat([
+        keuzeStap('Welke brandstof geeft per gram de meeste koolstofdioxide?', [{ html:'octaan (benzine)', g: b.g > a.g }, { html:'methaan (aardgas)', g: a.g > b.g }, { html:'evenveel' }].map(x => x.g ? x : Object.assign(x, { fb:'Vergelijk je twee antwoorden.' })), { vast:true })]) }; };
     if (modus === 'exit') return [D(exitPalm(), [1, 2]), D(exitZuur(), 3), D(exitH2(), 4), reken];
     /* opbouw: basisronde langs alle leerdoelen, dan verdieping, dan ★ */
-    return [D(uitPellets(), 2),
-      D(fossiel(), 1), D(kringloop(), 2), D(milieu(), 3), D(waterstof(), 4),
-      D(simKring(), 1), D(neutraal(), 2), D(zuur(), 3), D(h2Maken(), 4),
-      reken];
+    return [B(D(uitPellets(), 2)),
+      B(D(fossiel(), 1)), B(D(kringloop(), 2)), B(D(milieu(), 3)), B(D(waterstof(), 4)),
+      V(D(simKring(), 1)), V(D(neutraal(), 2)), V(D(zuur(), 3)), V(D(h2Maken(), 4)),
+      reken, sterPerGram()];
   }
 });
 
