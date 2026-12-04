@@ -401,7 +401,7 @@ function leesVgl(invoer){
   const [l, r, ...rest] = s.split('->');
   if (rest.length) return { fout:'pijlen' };
   const L = leesKant(l), R = leesKant(r);
-  if (!L || !R || !L.length || !R.length) return { fout:'lezen' };
+  if (!L || !R || !L.length || !R.length) return { fout:'lezen', L, R };
   return { L, R };
 }
 /* verwacht: { L:[{n,sp,st}], R:[...] }; ext: { tribune:[sp] } */
@@ -411,7 +411,18 @@ function checkVgl(invoer, verw, ext = {}){
   const v = leesVgl(invoer);
   if (v.fout === 'pijl') return { ok:false, msg:'Er ontbreekt een pijl. Typ de pijl als <code>-></code>.' };
   if (v.fout === 'pijlen') return { ok:false, msg:'Gebruik precies één pijl.' };
-  if (v.fout) return { ok:false, msg:'Ik kan je vergelijking niet lezen. Controleer de formules, de ladingen en de plustekens tussen de deeltjes.' };
+  if (v.fout){
+    /* één kant is te lezen: zeg welke kant niet klopt, in plaats van 'niet te lezen' */
+    const alleenIonen = a => a && a.length && a.every(x => /[+-]$/.test(x.sp));
+    const LOk = v.L && v.L.length, ROk = v.R && v.R.length;
+    if ((alleenIonen(v.R) && !LOk) || (alleenIonen(v.L) && !ROk)){
+      const kant = ROk ? 'vóór' : 'na', ander = ROk ? 'na' : 'vóór';
+      return { ok:false, msg:`De ionen ${ander} de pijl kan ik lezen, maar ${kant} de pijl staat geen juiste formule van een zout. Kijk naar de ionen ${ander} de pijl: hoeveel van elk zitten er in één formule-eenheid? Zet haakjes om een samengesteld ion als er meer dan één van is.` };
+    }
+    if (LOk && !ROk) return { ok:false, msg:'Vóór de pijl kan ik het lezen, na de pijl niet. Controleer de formules en de ladingen (eerst het getal, dan het teken) en zet een + tussen de deeltjes.' };
+    if (ROk && !LOk) return { ok:false, msg:'Na de pijl kan ik het lezen, vóór de pijl niet. Controleer de formules en de ladingen (eerst het getal, dan het teken) en zet een + tussen de deeltjes.' };
+    return { ok:false, msg:'Ik kan je vergelijking niet lezen. Controleer de formules, de ladingen en de plustekens tussen de deeltjes.' };
+  }
   if (!ext.water && v.L.concat(v.R).some(x => x.sp === 'H2O')) return { ok:false, msg:'Water schrijf je hier niet als deeltje in de vergelijking (hooguit boven de pijl).' };
   const sleutel = arr => arr.map(x => x.sp).sort().join('|');
   const samen = arr => { const o = {}; for (const x of arr) o[x.sp] = (o[x.sp] || 0) + x.n; return o; };
@@ -422,6 +433,10 @@ function checkVgl(invoer, verw, ext = {}){
     if (zelfde(vl, er) && zelfde(vr, el)) return { ok:false, msg:'De deeltjes kloppen, maar ze staan aan de verkeerde kant van de pijl.' };
     const trib = ext.tribune || [];
     if (trib.some(t => vl[t] || vr[t])) return { ok:false, msg:'Er staan ionen in die niet reageren (toeschouwerionen). Schrijf uitsluitend de ionen die reageren voor de pijl.' };
+    const zoutKant = a => a.length === 1 && !/[+-]$/.test(a[0].sp);
+    if (zelfde(vr, er) && zoutKant(v.L)) return { ok:false, msg:'De ionen na de pijl kloppen, maar de formule van het zout vóór de pijl nog niet. Past de formule bij de verhouding van de ionen na de pijl?' };
+    if (zelfde(vl, el) && zoutKant(v.R)) return { ok:false, msg:'De ionen vóór de pijl kloppen, maar de formule van het zout na de pijl nog niet. Past de formule bij de verhouding van de ionen?' };
+    if (zelfde(vl, el) && zoutKant(verw.L)) return { ok:false, msg:'Het zout vóór de pijl klopt. Welke ionen zitten erin? Die staan na de pijl.' };
     return { ok:false, msg:'Voor of na de pijl staan nog niet de juiste deeltjes.' };
   }
   const coefOk = Object.keys(el).every(k => vl[k] === el[k]) && Object.keys(er).every(k => vr[k] === er[k]);
@@ -731,7 +746,7 @@ const ionTabel = (pos, neg) => `<table class="iontab"><tr><th>positieve ionen</t
 const roosterHTML = (rijen, kols, cel, k) => `<table class="rooster"><tr><th></th>${kols.map(([a, h]) => `<th>${ionHTML(ION[a])}<small>uit ${h}</small></th>`).join('')}</tr>${rijen.map(([r, h]) => `<tr><th>${ionHTML(ION[r])}<small>uit ${h}</small></th>${kols.map(([a]) => { const c = cel(r, a);
   if (c.open) return `<td><input class="rc" maxlength="1" autocomplete="off" spellcheck="false" data-r="${r}" data-a="${a}"></td>`;
   return `<td class="${c.vast ? 'vast' : ''} ${(c.vast || c.w) === 's' ? 's' : ''}"${c.vast ? ' title="Dit zout was opgelost: goed oplosbaar."' : ''}>${c.vast || c.w}</td>`; }).join('')}</tr>`).join('')}</table>`;
-const ionCel = (k, c, j) => `<div class="cel"><input class="in" data-c="${c}" autocomplete="off" spellcheck="false" placeholder="${c === 'pos' ? 'bijv. Ti3+' : 'bijv. CrO4 2-'}"><span class="lees"></span></div>`;
+const ionCel = (k, c, j) => `<div class="cel"><input class="in" data-c="${c}" autocomplete="off" spellcheck="false" placeholder="${c === 'pos' ? 'positief ion met lading' : 'negatief ion met lading'}"><span class="lees"></span></div>`;
 /* één getypt ion lezen: { ion } of { fout } */
 function leesIon(invoer){
   let t = norm(invoer).replace(/\(aq\)$/, '');
@@ -890,7 +905,13 @@ function vormFout(st, waarde){
   const ruw = String(waarde || ''), t = norm(ruw);
   if (!t) return null;
   if (/[a-z]/i.test(t) && !/[A-Z]/.test(t)) return 'elk elementsymbool begint met een hoofdletter, bijvoorbeeld <code>Na2O</code>.';
-  if (t.toLowerCase() === norm(goed).toLowerCase() && t !== norm(goed)) return 'let op hoofdletters en kleine letters: <code>Co</code> (kobalt) is iets anders dan <code>CO</code>.';
+  if (/->/.test(goed) && !t.includes('->') && !/[=>]/.test(t)) return 'er ontbreekt een pijl. Typ de pijl als <code>-></code> en maak de vergelijking af.';
+  if (/\((s|l|g|aq)\)/.test(goed) && /\((S|L|G|AQ|Aq|aQ)\)/.test(t)) return 'schrijf de toestandsaanduiding met kleine letters: <code>(s)</code>, <code>(l)</code>, <code>(g)</code>, <code>(aq)</code>.';
+  if (t.toLowerCase() === norm(goed).toLowerCase() && t !== norm(goed)){
+    const g = norm(goed); let i = 0; while (i < t.length && t[i] === g[i]) i++;
+    let a = i, b = i; while (a > 0 && /[A-Za-z0-9]/.test(t[a - 1])) a--; while (b < t.length && /[A-Za-z0-9+]/.test(t[b])) b++;
+    return `let op hoofdletters en kleine letters bij <code>${esc(t.slice(a, b))}</code>. Een elementsymbool begint met een hoofdletter; <code>Co</code> (kobalt) is iets anders dan <code>CO</code>.`;
+  }
   if (/->/.test(goed)){
     if (/=/.test(t) || /(^|[^-])>/.test(t)) return 'typ de pijl als <code>-></code> (min-teken en groter-dan-teken).';
   }
@@ -1424,9 +1445,15 @@ WPS.push({
         stappen:[{ type:'tekst', vr:'Oplosvergelijking:', ph:'vergelijking met toestandsaanduidingen', check: v => checkVgl(v, verw, { water:true }), goed: () => vglTyp(verw), antwoord: () => vglHTML(verw),
           hint:'Begin met de formule van het hydraat met (s). Rechts de ionen met (aq) en het kristalwater als H2O(l).' }] }; };
     if (modus === 'a') return [D(opl1, 1), D(opl2, 1), D(hydra(kies(['Mg','Na','Al','K','Ca'])), 2), D(hydra(kies(['Cl','Br','SO4','NO3','I'])), 2), Object.assign(geleid(), { ster:true }), D(tel, 1)];
-    if (modus === 'exitA'){ const e1 = (() => { const zz = z(...kies([['Al','SO4'],['Fe3','SO4'],['NH4','PO4'],['Ca','NO3'],['Al','NO3'],['NH4','SO4']])); return { titel:'Oplosvergelijking', geheim:[zz.f],
+    if (modus === 'exitA'){ const e1 = (() => { const zz = z(...kies([['Al','SO4'],['Fe3','SO4'],['NH4','PO4']])); return { titel:'Oplosvergelijking', kat:zz.kat.id, an:zz.an.id, geheim:[zz.f],
         vraag:`Geef de vergelijking van het oplossen van <b>${zz.naam}</b> in water.`, stappen:[vglStap('Oplosvergelijking:', oplosVgl(zz), '')] }; })();
-      return [D(e1, 1), D(hydra(kies(['Cl','Br','SO4','NO3'])), 2), D(hydra(kies(['Mg','Al','Ca','K'])), 2)]; }
+      const e2 = (() => { const zz = z(...kies([['Ca','NO3'],['K','CO3'],['Na','PO4'],['Mg','NO3'],['NH4','CO3']].filter(([k, a]) => k !== e1.kat && a !== e1.an))); return { titel:'Oplosvergelijking', geheim:[zz.f],
+        vraag:`Geef de vergelijking van het oplossen van <b>${zz.naam}</b> in water.`, stappen:[vglStap('Oplosvergelijking:', oplosVgl(zz), '')] }; })();
+      const hz = (() => { const [k, a] = kies([['Na','SO4'],['Ca','NO3'],['K','CO3'],['Mg','Cl'],['NH4','Br'],['Al','NO3']]); const zz = z(k, a);
+        const st = (id, wat) => Object.assign({}, hydra(id).stappen[0], { vr:`Welke kant van het watermolecuul wijst naar het ${wat}, en welke lading heeft die kant?` });
+        return { titel:'Hydratatie', vraag:`Je lost <b>${zz.naam}</b> op in water. Alle ionen worden omringd door watermoleculen.`,
+          stappen:[st(k, ionNaam(ION[k]) + ' (' + ionHTML(ION[k]) + ')'), st(a, ionNaam(ION[a]) + ' (' + ionHTML(ION[a]) + ')')] }; })();
+      return [D(e1, 1), D(e2, 1), D(hz, 2)]; }
     if (modus === 'b') return [D(hyd(false, true), 1), D(hydN(true), 1), D(hydOpl(), 1), D(oplb(), 2), D(oplb(), 2), D(damp, 3),
       D(inventaris(kies([[['Fe3','SO4'],['K','NO3']], [['Al','NO3'],['Na','SO4']], [['NH4','PO4'],['Ca','Cl']], [['Cu','NO3'],['Al','SO4']]]), 'Twee zouten samen', true), 3)];
     if (modus === 'exitB'){ const d2 = (() => { const zz = z(...kies([['Fe3','SO4'],['NH4','PO4'],['Al','NO3'],['Mg','NO3'],['K','CO3']])); return { titel:'Indampen', vraag:`Een oplossing van <b>${zz.naam}</b> wordt ingedampt tot er alleen vast zout over is. Geef de vergelijking.`,

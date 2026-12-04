@@ -425,7 +425,7 @@ function getalStap(vr, waarde, o = {}){
 /* o: { check(invoer) -> {ok,msg}, antw (html), goedTyp, ph } */
 function tekstStap(vr, o){ return { type:'tekst', vr, ph: o.ph || '', hint: o.hint || '', check: o.check, antwoord: () => o.antw, goed: () => o.goedTyp }; }
 function vglStap(vr, verw, o = {}){
-  return tekstStap(vr, { ph: o.alleenStoffen ? 'bijvoorbeeld: CH4 + O2 -> CO2 + H2O' : 'bijvoorbeeld: 2 H2 + O2 -> 2 H2O', hint: o.hint,
+  return tekstStap(vr, { ph: o.alleenStoffen ? 'formules, met -> ertussen' : 'vergelijking, met -> en coëfficiënten', hint: o.hint,
     check: v => checkMolVgl(v, verw, o), antw: o.alleenStoffen ? stoffenHTML(verw) : vglHTML(verw), goedTyp: o.alleenStoffen ? stoffenTyp(verw) : vglTyp(verw) });
 }
 /* een woord of korte naam typen (geen meerkeuze). goed/fouten: lijsten met genormaliseerde antwoorden */
@@ -644,9 +644,9 @@ function renderOpdracht(w, p){
 }
 let EXITMODUS = false;
 const TYPTIP = `<ul>
-  <li>Elk elementsymbool begint met een hoofdletter: <code>CO2</code>, <code>H2O</code>. Let op: <code>Co</code> (kobalt) is iets anders dan <code>CO</code>.</li>
-  <li>Een vergelijking: <code>2 H2 + O2 -> 2 H2O</code>. De pijl typ je als <code>-></code>, de coëfficiënt ervoor.</li>
-  <li>Meer antwoorden: scheid ze met komma’s, bijvoorbeeld <code>CO2, H2O</code>.</li>
+  <li>Elk elementsymbool begint met een hoofdletter: <code>NaCl</code>, <code>MgBr2</code>. Let op: <code>Co</code> (kobalt) is iets anders dan <code>CO</code>.</li>
+  <li>Een vergelijking: <code>2 Na + Cl2 -> 2 NaCl</code>. De pijl typ je als <code>-></code>, de coëfficiënt ervoor.</li>
+  <li>Meer antwoorden: scheid ze met komma’s, bijvoorbeeld <code>NaCl, KBr</code>.</li>
   <li>Een woord, zoals <code>zuurstof</code> of <code>thermolyse</code>: hoofdletters maken dan niet uit.</li></ul>
   <span>Een typfout telt niet als poging, ook niet in het exit-ticket.</span>`;
 
@@ -1007,7 +1007,7 @@ WPS.push({
     const blussen = (sitPool) => { const [sit, vw] = kies(sitPool || W1_BLUS); return { titel:'Blussen', vraag: sit, stappen:[blusStap('Welke voorwaarde voor verbranding valt hier weg? Typ de voorwaarde.', vw)] }; };
     const producten = (pool) => { const [nm2, f2] = kies(pool); const a2 = telAtomen(f2), juist = [a2.C && 'CO2', a2.H && 'H2O', a2.S && 'SO2'].filter(Boolean);
       return { titel:'Verbrandingsproducten', vraag:`${nm2[0].toUpperCase() + nm2.slice(1)} (${fHTML(f2)}) verbrandt volledig.`, stappen:[
-        tekstStap('Geef de formules van alle stoffen die bij deze verbranding ontstaan. Scheid ze met komma’s.', { ph:'bijvoorbeeld: CO2, H2O', goedTyp: juist.join(', '), antw: juist.map(fHTML).join(', '),
+        tekstStap('Geef de formules van alle stoffen die bij deze verbranding ontstaan. Scheid ze met komma’s.', { ph:'formule, formule', goedTyp: juist.join(', '), antw: juist.map(fHTML).join(', '),
           hint:'Kijk welke atoomsoorten in de brandstof zitten. Elke atoomsoort (behalve O) vormt met zuurstof een eigen oxide.',
           check: v => { const lijst = v.split(/[,;]|\ben\b|\+/).map(x => norm(x)).filter(Boolean);
             if (!lijst.length) return { ok:false, msg:'Typ eerst de formules.' };
@@ -1311,7 +1311,7 @@ WPS.push({
     const afleiden = () => { const [prod4, at4] = kies(W2_AFLEID);
       return { titel:'Wat zat erin?', vraag:`Een stof ontleedt. Er ontstaan ${prod4}.`, stappen:[
         woordStap('Is de beginstof een element of een verbinding?', { ph:'element of verbinding', goed:['verbinding', 'een verbinding'], fouten:[[['element', 'een element'], 'Een element kun je niet ontleden.']], onbekend:'Typ element of verbinding.', antw:'een verbinding', hint:'Kun je een element ontleden?' }),
-        tekstStap('Uit welke atoomsoorten is de beginstof opgebouwd? Typ de symbolen, gescheiden door komma’s.', { ph:'bijvoorbeeld: C, H', goedTyp: at4.join(', '), antw: at4.join(', '), hint:'Bij een ontleding komen alle atomen van de producten uit de beginstof. Er komt niets bij uit de lucht.',
+        tekstStap('Uit welke atoomsoorten is de beginstof opgebouwd? Typ de symbolen, gescheiden door komma’s.', { ph:'symbool, symbool', goedTyp: at4.join(', '), antw: at4.join(', '), hint:'Bij een ontleding komen alle atomen van de producten uit de beginstof. Er komt niets bij uit de lucht.',
           check: v => { const l = v.split(/[,;\s]+|\ben\b/).map(x => x.trim()).filter(Boolean);
             if (!l.length) return { ok:false, msg:'Typ eerst de symbolen.' };
             const fout = l.find(x => !at4.includes(x));
@@ -1486,7 +1486,7 @@ const W3_REKEN = [['methaan (aardgas)', 'CH4'], ['propaan', 'C3H8'], ['butaan', 
 
 WPS.push({
   id:'energie', titel:'Energie en milieu', par:'§ 4.3', sim: SIMK,
-  typtip:`<ul><li>Typ alleen het getal, met een komma: <code>16,04</code>. De eenheid staat er al achter.</li><li>Formules met hoofdletters: <code>CO2</code>.</li></ul><span>Een typfout telt niet als poging, ook niet in het exit-ticket.</span>`,
+  typtip:`<ul><li>Typ alleen het getal, met een komma: <code>16,04</code>. De eenheid staat er al achter.</li><li>Formules met hoofdletters: <code>NaCl</code>.</li></ul><span>Een typfout telt niet als poging, ook niet in het exit-ticket.</span>`,
   uitleg: () => `
     <p>Bij het verbranden van een brandstof komt energie vrij. Maar er ontstaan ook stoffen die slecht zijn voor het milieu.</p>
     <h3>Fossiele brandstoffen</h3>
