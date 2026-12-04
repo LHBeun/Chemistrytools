@@ -231,6 +231,8 @@
 <aside class="kast" id="kast"></aside>
 <aside class="inlever" id="inlever"></aside>
 <script>
+(() => {
+'use strict';
 /* =====================================================================
    Solve et Coagula — scheidingsmethoden (3V/4V)
    Kern: stoffen, tekenhulpen, loep, werkplaats-raamwerk, vragen.
@@ -1924,13 +1926,19 @@ for (const id in VOORTGANG) if (VOORTGANG[id] && VOORTGANG[id].klaar) klaar.add(
 let KLASCODE = (() => { try { return localStorage.getItem(KCKEY) || ''; } catch (e){ return ''; } })();
 
 /* ---------- logboek ---------- */
-function nieuwLog(){ return { t0: Date.now(), ev: [], ctx: {} }; }
+function nieuwLog(){ return { t0: Date.now(), ev: [], ctx: {}, zv: 1 }; }
 let LOG = (() => { try { const l = JSON.parse(localStorage.getItem(LOGKEY)); return l && l.ev ? l : nieuwLog(); } catch (e){ return nieuwLog(); } })();
+/* elke gebeurtenis krijgt een zegel: wie het logboek in de browser aanpast, valt op bij het inleveren */
+const ZEGELZOUT = 'lhb|' + LOGKEY + '|q7x2';
+const zegel = e => hashStr(ZEGELZOUT + JSON.stringify(e.slice(0, 9))).toString(36);
+function voegToe(e){ e.push(zegel(e)); LOG.ev.push(e); }
+if (!LOG.zv){ LOG.ev.forEach(e => { if (e.length === 9) e.push(zegel(e)); }); LOG.zv = 1; }
+const echt = e => e.length === 10 && e[9] === zegel(e);
 function bewaarLog(){ if (LOG.ev.length > 4000) LOG.ev = LOG.ev.slice(-4000); try { localStorage.setItem(LOGKEY, JSON.stringify(LOG)); } catch (e){} }
 const kaal = h => String(h == null ? '' : h).replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<svg[\s\S]*?<\/svg>/g, '[plaatje]').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
 /* gebeurtenis: [tijd s, werkplaats-id, serie, opdracht, stap, soort (c/h/a/p/x), invoer, goed 1/0, melding] */
 function logEv(w, p, k, soort, invoer, ok, msg){
-  LOG.ev.push([Math.round((Date.now() - LOG.t0) / 1000), w.id, p.sid, p.idx, k, soort, invoer == null ? '' : String(invoer).slice(0, 160), ok ? 1 : 0, kaal(msg).slice(0, 160)]);
+  voegToe([Math.round((Date.now() - LOG.t0) / 1000), w.id, p.sid, p.idx, k, soort, invoer == null ? '' : String(invoer).slice(0, 160), ok ? 1 : 0, kaal(msg).slice(0, 160)]);
   bewaarLog();
 }
 function logSerie(w, p){
@@ -1938,7 +1946,7 @@ function logSerie(w, p){
   bewaarLog();
 }
 let laatsteAct = 0;
-function logAct(){ const nu = Date.now(); if (nu - laatsteAct < 30000) return; laatsteAct = nu; LOG.ev.push([Math.round((nu - LOG.t0) / 1000), actief ? actief.id : '', '', -1, -1, 'x', actief ? (TAB[actief.id] || '') : '', 1, '']); bewaarLog(); }
+function logAct(){ const nu = Date.now(); if (nu - laatsteAct < 30000) return; laatsteAct = nu; voegToe([Math.round((nu - LOG.t0) / 1000), actief ? actief.id : '', '', -1, -1, 'x', actief ? (TAB[actief.id] || '') : '', 1, '']); bewaarLog(); }
 ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(t => document.addEventListener(t, logAct, { passive:true, capture:true }));
 document.addEventListener('paste', e => {
   const t = e.target; if (!t || !t.matches || !t.matches('.ostap input')) return;
@@ -2250,8 +2258,8 @@ async function comprimeer(t){
 async function maakCode(wpId){
   const ev = LOG.ev.filter(e => !wpId || e[1] === wpId);
   const keys = [], ctx = [];
-  const kev = ev.map(e => { const key = e[1] + '|' + e[2]; let i = keys.indexOf(key); if (i < 0){ i = keys.length; keys.push(key); ctx.push(LOG.ctx[key] || null); } return [e[0], i, e[3], e[4], e[5], e[6], e[7], e[8]]; });
-  const pakket = { v:2, tool:'SC', tn:'Solve et Coagula (scheidingsmethoden)', wpn: Object.fromEntries(WP.map(w => [w.id, kaal(w.naam)])), kc: KLASCODE || '', t0: LOG.t0, keys, ctx, ev: kev };
+  const kev = ev.map(e => { const key = e[1] + '|' + e[2]; let i = keys.indexOf(key); if (i < 0){ i = keys.length; keys.push(key); ctx.push(LOG.ctx[key] || null); } const ok = echt(e); return [e[0], i, e[3], e[4], e[5], e[6], ok ? e[7] : 0, ok ? e[8] : '⚠ logboek aangepast: niet door de tool gecontroleerd']; });
+  const pakket = { v:2, vd: ev.filter(e => !echt(e)).length, tool:'SC', tn:'Solve et Coagula (scheidingsmethoden)', wpn: Object.fromEntries(WP.map(w => [w.id, kaal(w.naam)])), kc: KLASCODE || '', t0: LOG.t0, keys, ctx, ev: kev };
   const body = await comprimeer(JSON.stringify(pakket));
   const chk = (hashStr(body) % 46656).toString(36).toUpperCase().padStart(3, '0');
   const MAX = 3900, n = Math.max(1, Math.ceil(body.length / MAX)), delen = [];
@@ -2849,7 +2857,8 @@ renderKast();
 (function(){ const p = new URLSearchParams(location.search); if (p.get('niveau') === '4V') document.querySelector('.niveau button[data-n="4V"]').click(); })();
 open(0);
 requestAnimationFrame(lus);
-window.__sc = { WP, PER, TAB, curP, exitP, renderPaneel, open, maakCode, get actief(){ return actief; }, LOG: () => LOG };
+if (new URLSearchParams(location.search).has('testmodus')) window.__sc = { WP, PER, TAB, curP, exitP, renderPaneel, open, maakCode, get actief(){ return actief; }, LOG: () => LOG };
+})();
 </script>
 </body>
 </html>

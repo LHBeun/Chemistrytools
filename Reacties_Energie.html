@@ -235,6 +235,8 @@ aside .voet button.voortgang{border-color:#6fae84;color:#cfe9d6}
 </div>
 <script>
 'use strict';
+(() => {
+'use strict';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -455,14 +457,20 @@ function bewaar(o){ try { localStorage.setItem(OPSLAG, JSON.stringify(o)); } cat
 
 /* ---------- logboek (voor de docent: antwoorden en foutenanalyse) ---------- */
 const LOGKEY = 'reacties-energie-log-v1', KCKEY = 'reacties-energie-klascode';
-function nieuwLog(){ return { t0: Date.now(), ev: [], ctx: {} }; }
+function nieuwLog(){ return { t0: Date.now(), ev: [], ctx: {}, zv: 1 }; }
 let LOG = (() => { try { const l = JSON.parse(localStorage.getItem(LOGKEY)); return l && l.ev ? l : nieuwLog(); } catch (e){ return nieuwLog(); } })();
+/* elke gebeurtenis krijgt een zegel: wie het logboek in de browser aanpast, valt op bij het inleveren */
+const ZEGELZOUT = 'lhb|' + LOGKEY + '|q7x2';
+const zegel = e => hashStr(ZEGELZOUT + JSON.stringify(e.slice(0, 9))).toString(36);
+function voegToe(e){ e.push(zegel(e)); LOG.ev.push(e); }
+if (!LOG.zv){ LOG.ev.forEach(e => { if (e.length === 9) e.push(zegel(e)); }); LOG.zv = 1; }
+const echt = e => e.length === 10 && e[9] === zegel(e);
 function bewaarLog(){ if (LOG.ev.length > 4000) LOG.ev = LOG.ev.slice(-4000); try { localStorage.setItem(LOGKEY, JSON.stringify(LOG)); } catch (e){} }
 const kaal = h => String(h == null ? '' : h).replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<span class="br"><span>(.*?)<\/span><span>(.*?)<\/span><\/span>/g, '$1/$2').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
 /* gebeurtenis: [tijd s, werkplaats-id, serie, opdracht, stap, soort, invoer, goed 1/0, melding]
    soort: c controleer · h hint · a antwoord getoond · v typfout (telt niet als poging) · p plakken · x activiteit */
 function logEv(w, p, k, soort, invoer, ok, msg){
-  LOG.ev.push([Math.round((Date.now() - LOG.t0) / 1000), w.id, p.sid, p.idx, k, soort, invoer == null ? '' : String(invoer).slice(0, 160), ok ? 1 : 0, kaal(msg).slice(0, 160)]);
+  voegToe([Math.round((Date.now() - LOG.t0) / 1000), w.id, p.sid, p.idx, k, soort, invoer == null ? '' : String(invoer).slice(0, 160), ok ? 1 : 0, kaal(msg).slice(0, 160)]);
   bewaarLog();
 }
 function logSerie(w, p){
@@ -471,7 +479,7 @@ function logSerie(w, p){
 }
 /* activiteit (lezen, scrollen, simulatie): hoogstens één keer per 30 s, telt mee voor actieve tijd, niet als antwoord */
 let laatsteAct = 0;
-function logAct(){ const nu = Date.now(); if (nu - laatsteAct < 30000) return; laatsteAct = nu; const w = WPS[STAAT.wp]; LOG.ev.push([Math.round((nu - LOG.t0) / 1000), w ? w.id : '', '', -1, -1, 'x', STAAT.tab || '', 1, '']); bewaarLog(); }
+function logAct(){ const nu = Date.now(); if (nu - laatsteAct < 30000) return; laatsteAct = nu; const w = WPS[STAAT.wp]; voegToe([Math.round((nu - LOG.t0) / 1000), w ? w.id : '', '', -1, -1, 'x', STAAT.tab || '', 1, '']); bewaarLog(); }
 ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(t => document.addEventListener(t, logAct, { passive:true, capture:true }));
 /* plakken in een antwoordvak: vastleggen wat er geplakt is (voor de docent) */
 document.addEventListener('paste', e => {
@@ -1869,8 +1877,8 @@ async function comprimeer(t){
 async function maakCode(wpId){
   const ev = LOG.ev.filter(e => !wpId || e[1] === wpId);
   const keys = [], ctx = [];
-  const kev = ev.map(e => { const key = e[1] + '|' + e[2]; let i = keys.indexOf(key); if (i < 0){ i = keys.length; keys.push(key); ctx.push(LOG.ctx[key] || null); } return [e[0], i, e[3], e[4], e[5], e[6], e[7], e[8]]; });
-  const pakket = { v:2, tool:'RE', tn:'Reacties en energie', wpn: Object.fromEntries(WPS.map(w => [w.id, w.titel])), les: Object.fromEntries(WPS.map(w => [w.id, lesNaam(w)])), dl: Object.fromEntries(WPS.filter(w => w.doelen && w.doelen.length).map(w => [w.id, labelsVan(w).map(l => l[0])])), nb: NIV.basis, kc: STAAT.klascode || '', t0: LOG.t0, keys, ctx, ev: kev };
+  const kev = ev.map(e => { const key = e[1] + '|' + e[2]; let i = keys.indexOf(key); if (i < 0){ i = keys.length; keys.push(key); ctx.push(LOG.ctx[key] || null); } const ok = echt(e); return [e[0], i, e[3], e[4], e[5], e[6], ok ? e[7] : 0, ok ? e[8] : '⚠ logboek aangepast: niet door de tool gecontroleerd']; });
+  const pakket = { v:2, vd: ev.filter(e => !echt(e)).length, tool:'RE', tn:'Reacties en energie', wpn: Object.fromEntries(WPS.map(w => [w.id, w.titel])), les: Object.fromEntries(WPS.map(w => [w.id, lesNaam(w)])), dl: Object.fromEntries(WPS.filter(w => w.doelen && w.doelen.length).map(w => [w.id, labelsVan(w).map(l => l[0])])), nb: NIV.basis, kc: STAAT.klascode || '', t0: LOG.t0, keys, ctx, ev: kev };
   const body = await comprimeer(JSON.stringify(pakket));
   const chk = (hashStr(body) % 46656).toString(36).toUpperCase().padStart(3, '0');
   const MAX = 3900, n = Math.max(1, Math.ceil(body.length / MAX)), delen = [];
@@ -1987,7 +1995,8 @@ $('#voortgangknop').onclick = toonVoortgang;
 $('#resetknop').onclick = () => { if (confirm('Alle voortgang wissen?')){ STAAT.voortgang = {}; bewaar({}); for (const k in PER_WP) delete PER_WP[k]; open(STAAT.wp); } };
 open(0);
 requestAnimationFrame(lus);
-window.__re = { SIMV, SIMO, SIMK, controleer, stapGoed, renderTekst,  WPS, PER_WP, STAAT, LOG: () => LOG, maakCode, exitP, curP };
+if (new URLSearchParams(location.search).has('testmodus')) window.__re = { SIMV, SIMO, SIMK, controleer, stapGoed, renderTekst,  WPS, PER_WP, STAAT, LOG: () => LOG, maakCode, exitP, curP };
+})();
 </script>
 </body>
 </html>
