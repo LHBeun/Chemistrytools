@@ -344,6 +344,16 @@ const vglHTML = v => [v.L, v.R].map(k => k.map(([n, f]) => (n > 1 ? n + ' ' : ''
 const stoffenTyp = v => [v.L, v.R].map(k => k.map(([, f]) => f).join(' + ')).join(' -> ');
 const stoffenHTML = v => [v.L, v.R].map(k => k.map(([, f]) => fHTML(f)).join(' + ')).join(' → ');
 /* invoer netjes weergeven zoals de tool hem leest */
+/* laat zien hoe de tool getypte formules leest (subscript), ook bij een lijst of een losse formule */
+function leesWeergave(invoer){
+  const t = String(invoer || '').trim();
+  if (!t) return '';
+  if (/->|→|=>/.test(t)) return 'Zo lees ik het: <b>' + mooi(t) + '</b>';
+  const isFormule = w => /^\d*[A-Z][A-Za-z]?(\d|[A-Z(])/.test(w) || /^[A-Z][a-z]?\d/.test(w);
+  const delen = t.split(/(\s*[,;]\s*|\s+en\s+|\s+)/);
+  if (!delen.some(w => isFormule(w.trim()))) return '';
+  return 'Zo lees ik het: <b>' + delen.map(w => { const x = w.trim(); if (!x) return w; if (isFormule(x)){ const m = x.match(/^(\d*)(.*)$/); return (m[1] ? m[1] + ' ' : '') + fHTML(m[2]); } return w.replace(/[<>&]/g, c => ({ '<':'&lt;', '>':'&gt;', '&':'&amp;' })[c]); }).join('') + '</b>';
+}
 function mooi(invoer){
   const t = norm(invoer);
   return t.split('->').map(kant => kant.split('+').map(term => { const m = term.match(/^(\d*)(.*)$/); return (m[1] ? m[1] + ' ' : '') + fHTML(m[2]); }).join(' + ')).join(' → ');
@@ -728,7 +738,7 @@ function koppelOpdracht(w, p){
     if (k !== s.stap || s.klaar) return;
     const inp = $('#in' + k);
     if (inp){
-      inp.oninput = () => { const vw = $('#vw' + k), isVgl = (() => { try { return String(st.goed ? st.goed() : '').includes('->'); } catch (e){ return false; } })(); if (vw && isVgl) vw.innerHTML = inp.value.trim() ? 'Zo lees ik het: <b>' + mooi(inp.value) + '</b>' : ''; };
+      inp.oninput = () => { const vw = $('#vw' + k); if (vw) vw.innerHTML = leesWeergave(inp.value); };
       inp.onkeydown = e => { if (e.key === 'Enter') controleer(w, p, k); };
       setTimeout(() => inp.focus({ preventScroll:true }), 30);
     }
@@ -1630,6 +1640,17 @@ WPS.push({
 });
 
 /* ---------- start ---------- */
+/* Enter buiten een invoervak: door naar de volgende opdracht, of de keuze controleren */
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target, tag = t && t.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'A' || (t && t.isContentEditable)) return;
+  if (document.querySelector('dialog[open], .modal.open')) return;
+  const v = document.getElementById('volgende');
+  if (v && v.offsetParent){ e.preventDefault(); v.click(); return; }
+  const knop = [...document.querySelectorAll('[data-ctl]')].find(b => b.offsetParent && !b.disabled);
+  if (knop){ e.preventDefault(); knop.click(); }
+});
 $('#beamerknop').onclick = () => document.body.classList.toggle('beamer');
 function toonKc(){ $('#kcinfo').textContent = STAAT.klascode ? 'Klascode: ' + STAAT.klascode + ' (iedereen dezelfde opdrachten)' : ''; $('#kcin').value = STAAT.klascode; }
 $('#kcknop').onclick = () => {
