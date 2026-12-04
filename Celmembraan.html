@@ -568,23 +568,42 @@ function open(i){
   window.scrollTo(0, 0);
 }
 
+/* lopende series bewaren, zodat herladen de voortgang niet wist (en het exit-ticket niet opnieuw kan) */
+const SERKEY = OPSLAG + '-series';
+const nieuwZaad = basis => STAAT.klascode ? STAAT.klascode + '|' + basis : 'r' + Math.random().toString(36).slice(2, 10);
+function bewaarSeries(){ let o = {}; try { o = JSON.parse(localStorage.getItem(SERKEY)) || {}; } catch (e){} for (const [k, p] of Object.entries(PER_WP)) if (p.zaad) o[k] = { kc: STAAT.klascode || '', nr: p.nr, zaad: p.zaad, sid: p.sid, idx: p.idx, st: p.st }; try { localStorage.setItem(SERKEY, JSON.stringify(o)); } catch (e){} }
+function wisSeries(){ try { localStorage.removeItem(SERKEY); } catch (e){} }
+function herstel(key, maak, extra){
+  let o; try { o = (JSON.parse(localStorage.getItem(SERKEY)) || {})[key]; } catch (e){ return false; }
+  if (!o || o.kc !== (STAAT.klascode || '') || !o.zaad) return false;
+  const serie = metZaad(o.zaad, maak);
+  if (!o.st || serie.length !== o.st.length) return false;
+  PER_WP[key] = Object.assign({ serie, nr: o.nr, zaad: o.zaad, sid: o.sid, idx: Math.min(o.idx || 0, serie.length - 1), st: o.st }, extra || {});
+  return true;
+}
 function nieuweSerie(w){
+  if (!PER_WP[w.id] && herstel(w.id, () => w.maakSerie())) return;
   const nr = ((PER_WP[w.id] && PER_WP[w.id].nr) || 0) + 1;
-  const serie = metZaad(STAAT.klascode && STAAT.klascode + '|' + w.id + '|' + nr, () => w.maakSerie());
-  PER_WP[w.id] = { serie, nr, sid: String(nr) + (STAAT.klascode ? '@' + STAAT.klascode : '') + '#' + (Date.now() % 100000).toString(36), idx:0, st: serie.map(() => ({ stap:0, getoond:false, klaar:false, pogingen:{} })) };
+  const zaad = nieuwZaad(w.id + '|' + nr);
+  const serie = metZaad(zaad, () => w.maakSerie());
+  PER_WP[w.id] = { serie, nr, zaad, sid: String(nr) + (STAAT.klascode ? '@' + STAAT.klascode : '') + '#' + (Date.now() % 100000).toString(36), idx:0, st: serie.map(() => ({ stap:0, getoond:false, klaar:false, pogingen:{} })) };
   logSerie(w, PER_WP[w.id]);
 }
 /* exit-ticket: drie opdrachten, zonder hint en zonder 'toon antwoord', één poging per stap */
 function exitP(w){
   const key = w.id + '#E';
-  if (!PER_WP[key]){
-    const volle = metZaad(STAAT.klascode && STAAT.klascode + '|' + w.id + '|exit', () => w.exitSerie ? w.exitSerie() : w.maakSerie());
+  const maak = () => {
+    const volle = w.exitSerie ? w.exitSerie() : w.maakSerie();
     if (w.exitSerie) volle.forEach(o => o.exit = true);
     /* exit: de opdrachten die het leerdoel (de complexe vraag) meten; een ★-opdracht met exitExtra komt erbij als extra */
     const kand = volle.filter(o => !o.ster && !o.geenExit), ex = kand.filter(o => o.exit);
     const extra = volle.filter(o => o.exitExtra).map(o => Object.assign(o, { titel: o.titel + ' (extra)', ster:false }));
-    const serie = (ex.length ? ex : kand).slice(0, 3).concat(extra);
-    PER_WP[key] = { serie, exit:true, sid: 'E' + (STAAT.klascode ? '@' + STAAT.klascode : '') + '#' + (Date.now() % 100000).toString(36), idx:0, st: serie.map(() => ({ stap:0, getoond:false, klaar:false, pogingen:{}, fout:{} })) };
+    return (ex.length ? ex : kand).slice(0, 3).concat(extra);
+  };
+  if (!PER_WP[key] && !herstel(key, maak, { exit:true })){
+    const zaad = nieuwZaad(w.id + '|exit');
+    const serie = metZaad(zaad, maak);
+    PER_WP[key] = { serie, zaad, exit:true, sid: 'E' + (STAAT.klascode ? '@' + STAAT.klascode : '') + '#' + (Date.now() % 100000).toString(36), idx:0, st: serie.map(() => ({ stap:0, getoond:false, klaar:false, pogingen:{}, fout:{} })) };
     logSerie(w, PER_WP[key]);
   }
   return PER_WP[key];
@@ -601,6 +620,7 @@ function splitsWerkplaats(id, delen){
 }
 
 function renderTekst(){
+  bewaarSeries();
   const w = WPS[STAAT.wp], p = PER_WP[w.id];
   nivMelding(w);
   const pe = PER_WP[w.id + '#E'], nExit = pe ? pe.st.filter(x => x.klaar).length : 0;
@@ -1353,7 +1373,7 @@ $('#kcknop').onclick = () => {
   const c = $('#kcin').value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 12);
   if (c === STAAT.klascode) return;
   STAAT.klascode = c; try { localStorage.setItem(KCKEY, c); } catch (e){}
-  for (const k in PER_WP) delete PER_WP[k];
+  for (const k in PER_WP) delete PER_WP[k]; wisSeries();
   toonKc(); open(STAAT.wp);
 };
 $('#kcin').onkeydown = e => { if (e.key === 'Enter') $('#kcknop').click(); };
@@ -1687,12 +1707,12 @@ function toonInleveren(){
       $$('[data-oefen]').forEach(b => b.onclick = () => { const [id, nr] = b.dataset.oefen.split('|'); oefenDoel(id, nr); }); }
     $$('[data-kop]').forEach(b => b.onclick = () => { const t = $('#ilt' + b.dataset.kop); t.select(); try { navigator.clipboard.writeText(t.value); } catch (e){ document.execCommand('copy'); } b.textContent = 'Gekopieerd ✓'; });
   };
-  $('#ilwis').onclick = () => { if (confirm('Weet je zeker dat je je logboek wilt wissen? Lever eerst je code in.')){ bewaarNiveausInBasis(); LOG = nieuwLog(); bewaarLog(); for (const k in PER_WP) delete PER_WP[k]; toonInleveren(); } };
+  $('#ilwis').onclick = () => { if (confirm('Weet je zeker dat je je logboek wilt wissen? Lever eerst je code in.')){ bewaarNiveausInBasis(); LOG = nieuwLog(); bewaarLog(); for (const k in PER_WP) delete PER_WP[k]; wisSeries(); toonInleveren(); } };
 }
 
 $('#inleverknop').onclick = toonInleveren;
 $('#voortgangknop').onclick = toonVoortgang;
-$('#resetknop').onclick = () => { if (confirm('Alle voortgang wissen?')){ STAAT.voortgang = {}; bewaar({}); for (const k in PER_WP) delete PER_WP[k]; open(STAAT.wp); } };
+$('#resetknop').onclick = () => { if (confirm('Alle voortgang wissen?')){ STAAT.voortgang = {}; bewaar({}); for (const k in PER_WP) delete PER_WP[k]; wisSeries(); open(STAAT.wp); } };
 open(0);
 requestAnimationFrame(lus);
 if (new URLSearchParams(location.search).has('testmodus')) window.__re = { SIMB, SIMT, DEELTJES, controleer, stapGoed, renderTekst, WPS, PER_WP, STAAT, LOG: () => LOG, maakCode, exitP, curP };
