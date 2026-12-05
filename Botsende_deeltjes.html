@@ -390,6 +390,7 @@ body.beamer table.b45{font-size:15px}
     <label class="sh-deel" data-deel="product"><input type="checkbox" id="chk-product"> toon het product AB</label>
     <label class="sh-deel" data-deel="diagram"><input type="checkbox" id="chk-diagram"> toon het energiediagram</label>
     <label class="sh-deel" data-deel="energie"><input type="checkbox" id="chk-energie"> toon de energieverdeling</label>
+    <label><input type="checkbox" id="chk-volg"> volg één A en één B</label>
   </div>
   <p class="kl sh-deel" data-deel="modus" id="mode-sub" style="margin:0">De doos is een meetinstrument: botsingen tellen voor de reactiesnelheid, maar verbruiken niets.</p>
 
@@ -490,6 +491,11 @@ body.beamer table.b45{font-size:15px}
     <h2>Energiediagram</h2>
     <canvas id="diagram-chart" width="760" height="230"></canvas>
     <p class="sub" id="diagram-uitleg"></p>
+  </div>
+  <div class="panel" id="volg-panel" style="display:none;">
+    <h2>Snelheid van de gevolgde deeltjes</h2>
+    <canvas id="volg-chart" width="760" height="150"></canvas>
+    <p class="sub">De lijnen tonen de snelheid van het omcirkelde A- en B-deeltje. De stippellijn is de gemiddelde snelheid van alle deeltjes. Bij elke botsing verandert de snelheid.</p>
   </div>
   <div class="panel" id="energie-panel" style="display:none;">
     <h2>Energie van de botsingen tussen A en B</h2>
@@ -1351,6 +1357,10 @@ document.querySelectorAll('[data-iso]').forEach(btn=>btn.addEventListener('click
 el('chk-diagram').addEventListener('change', ()=>{
   el('diagram-panel').style.display = el('chk-diagram').checked ? '' : 'none';
 });
+el('chk-volg').addEventListener('change', ()=>{
+  el('volg-panel').style.display = el('chk-volg').checked ? '' : 'none';
+  VOLG.A = VOLG.B = null; VOLG.spoor = { A:[], B:[] }; VOLG.snel = [];
+});
 el('chk-energie').addEventListener('change', ()=>{
   el('energie-panel').style.display = el('chk-energie').checked ? '' : 'none';
 });
@@ -1438,7 +1448,7 @@ function draw(){
       if(sub && sub.alive){
         ctx.beginPath();
         ctx.moveTo(p.x,p.y); ctx.lineTo(sub.x,sub.y);
-        ctx.strokeStyle = 'rgba(138,91,214,0.55)';
+        ctx.strokeStyle = KLEUR_K + '8c';
         ctx.lineWidth = 2;
         ctx.stroke();
       }
@@ -1519,6 +1529,73 @@ function draw(){
       ctx.strokeStyle=`rgba(255,215,120,${a*0.9})`; ctx.lineWidth=2; ctx.stroke();
     }
   }
+  if(el('chk-volg').checked) tekenVolg(b);
+}
+
+/* ---------- één A en één B volgen: spoor in de doos + snelheid in de tijd ---------- */
+const VOLG = { A:null, B:null, spoor:{ A:[], B:[] }, snel:[] };
+function volgDeeltje(b, type){
+  let p = VOLG[type] && b.particles.find(q => q.id === VOLG[type] && q.alive && q.type === type);
+  if(!p){
+    const kand = b.particles.filter(q => q.alive && q.type === type && !q.fixed);
+    if(!kand.length){ VOLG[type] = null; return null; }
+    p = kand.reduce((m, q) => Math.hypot(q.x-W/2, q.y-H/2) < Math.hypot(m.x-W/2, m.y-H/2) ? q : m);   /* het deeltje het dichtst bij het midden */
+    VOLG[type] = p.id; VOLG.spoor[type] = [];
+  }
+  return p;
+}
+function tekenVolg(b){
+  const t = b.simTime, rij = { t };
+  for(const type of ['A', 'B']){
+    const p = volgDeeltje(b, type); if(!p) continue;
+    const sp = VOLG.spoor[type], laatst = sp[sp.length-1];
+    if(laatst && Math.hypot(p.x-laatst.x, p.y-laatst.y) > 60) sp.length = 0;
+    sp.push({ x:p.x, y:p.y }); if(sp.length > 90) sp.shift();
+    const kleur = type === 'A' ? KLEUR_A : KLEUR_B;
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for(let k = 1; k < sp.length; k++){
+      ctx.beginPath(); ctx.moveTo(sp[k-1].x, sp[k-1].y); ctx.lineTo(sp[k].x, sp[k].y);
+      ctx.strokeStyle = kleur; ctx.globalAlpha = 0.15 + 0.75*k/sp.length; ctx.lineWidth = 2.5; ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(p.x, p.y, R_BODY + 5, 0, Math.PI*2); ctx.strokeStyle = '#1f1e1b'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#fff';
+    ctx.strokeText(type, p.x, p.y - R_BODY - 9); ctx.fillStyle = '#1f1e1b'; ctx.fillText(type, p.x, p.y - R_BODY - 9);
+    ctx.restore();
+    rij[type] = p.boundTo || p.boundToSite != null ? null : speedOf(p);
+  }
+  const vrij = b.particles.filter(q => q.alive && (q.type === 'A' || q.type === 'B') && !q.fixed && !q.boundTo);
+  rij.gem = vrij.length ? vrij.reduce((s, q) => s + speedOf(q), 0) / vrij.length : null;
+  const vorige = VOLG.snel[VOLG.snel.length-1];
+  if(vorige && t < vorige.t) VOLG.snel = [];
+  if(!vorige || t - vorige.t > 0.03) VOLG.snel.push(rij);
+  while(VOLG.snel.length && t - VOLG.snel[0].t > 10) VOLG.snel.shift();
+  tekenVolgGrafiek();
+}
+function tekenVolgGrafiek(){
+  const cv = el('volg-chart'), c2 = cv.getContext('2d'), W2 = cv.width, H2 = cv.height;
+  const pad = { left:42, right:14, top:12, bottom:24 }, pw = W2-pad.left-pad.right, ph = H2-pad.top-pad.bottom;
+  c2.clearRect(0,0,W2,H2);
+  const rijen = VOLG.snel; if(rijen.length < 2) return;
+  const t1 = rijen[rijen.length-1].t, t0 = t1 - 10;
+  const vmax = Math.max(BASE_SPEED*2.6, ...rijen.flatMap(r => [r.A || 0, r.B || 0]));
+  const X = t => pad.left + (t - t0)/10*pw, Y = v => pad.top + ph - v/vmax*ph;
+  c2.strokeStyle = '#8a8478'; c2.lineWidth = 1;
+  c2.beginPath(); c2.moveTo(pad.left, pad.top); c2.lineTo(pad.left, H2-pad.bottom); c2.lineTo(W2-pad.right, H2-pad.bottom); c2.stroke();
+  c2.fillStyle = '#6b6557'; c2.font = '10px monospace'; c2.textAlign = 'center';
+  c2.fillText('tijd (laatste 10 s) →', pad.left + pw/2, H2-6);
+  c2.save(); c2.translate(12, pad.top + ph/2); c2.rotate(-Math.PI/2); c2.fillText('snelheid', 0, 0); c2.restore();
+  const lijn = (sleutel, kleur, dash, dik) => {
+    c2.save(); c2.setLineDash(dash); c2.strokeStyle = kleur; c2.lineWidth = dik; c2.beginPath(); let aan = false;
+    for(const r of rijen){ const v = r[sleutel]; if(v == null){ aan = false; continue; } const x = X(r.t), y = Y(v); if(aan) c2.lineTo(x, y); else { c2.moveTo(x, y); aan = true; } }
+    c2.stroke(); c2.restore();
+  };
+  lijn('gem', '#6b6557', [4,4], 1.4);
+  lijn('A', KLEUR_A, [], 2.2);
+  lijn('B', KLEUR_B, [], 2.2);
+  c2.font = 'bold 12px sans-serif'; c2.textAlign = 'left';
+  c2.fillStyle = KLEUR_A; c2.fillText('A', W2-pad.right-34, pad.top+10);
+  c2.fillStyle = KLEUR_B; c2.fillText('B', W2-pad.right-20, pad.top+10);
 }
 
 // ============================================================
