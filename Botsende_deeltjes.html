@@ -921,8 +921,10 @@ class Box{
       if(!p.alive || p.type==='E' || !p.boundTo) continue;
       const enzyme = byId.get(p.boundTo);
       if(!enzyme || !enzyme.alive){ p.boundTo=null; p.boundTimer=0; continue; }
-      p.x = enzyme.x + Math.cos(p._bindAngle)*(R_BODY*2.05);
-      p.y = enzyme.y + Math.sin(p._bindAngle)*(R_BODY*2.05);
+      /* het deeltje schuift soepel naar de vaste afstand toe in plaats van te verspringen */
+      p._bindDist = (p._bindDist || R_BODY*2.05) + (R_BODY*2.05 - (p._bindDist || R_BODY*2.05))*Math.min(1, dt*10);
+      p.x = enzyme.x + Math.cos(p._bindAngle)*p._bindDist;
+      p.y = enzyme.y + Math.sin(p._bindAngle)*p._bindDist;
       p.boundTimer -= dt;
       if(p.boundTimer <= 0){
         this.releaseBinding(enzyme, p, false);
@@ -994,6 +996,25 @@ class Box{
       }
     }
 
+    // vrije deeltjes stuiteren tegen een bezette katalysator en zijn passagier, in plaats van erdoorheen
+    // te schuiven (anders overlappen ze en springen ze weg zodra de binding loslaat: dat leek op trillen)
+    for(const e of enzymes){
+      if(!e.alive || !e.boundTo) continue;
+      const bound = byId.get(e.boundTo);
+      for(const q of this.particles){
+        if(!q.alive || q.fixed || q.type === 'E' || q.boundTo || q.boundToSite !== null) continue;
+        for(const o of [e, bound]){
+          if(!o || !o.alive) continue;
+          const dx = q.x-o.x, dy = q.y-o.y, d = Math.hypot(dx,dy);
+          if(d >= R_BODY*2 || d < 0.0001) continue;
+          const nx = dx/d, ny = dy/d;
+          q.x = o.x + nx*R_BODY*2; q.y = o.y + ny*R_BODY*2;
+          const rv = (q.vx-o.vx)*nx + (q.vy-o.vy)*ny;
+          if(rv < 0){ q.vx -= 2*rv*nx; q.vy -= 2*rv*ny; }
+        }
+      }
+    }
+
     // heterogeneous surface: each site only ever binds an A particle (the heterogeneous route is
     // intentionally asymmetric -- the surface always grabs A specifically, unlike the enzyme
     // which takes whichever of A/B touches it first). A bound site's A is then a fixed-position
@@ -1052,7 +1073,8 @@ class Box{
   bindToEnzyme(enzyme, sub){
     enzyme.boundTo = sub.id;
     sub.boundTo = enzyme.id;
-    sub._bindAngle = rng()*Math.PI*2; // fixed angle offset for the "dumbbell" visual, re-rolled each binding
+    sub._bindAngle = Math.atan2(sub.y-enzyme.y, sub.x-enzyme.x); // vaste hoek = de richting waaruit het deeltje kwam: geen sprong bij het binden
+    sub._bindDist = Math.hypot(sub.x-enzyme.x, sub.y-enzyme.y);
     sub.boundTimer = 1.5 + rng()*1.0; // 1,5-2,5 s gebonden
   }
 
@@ -1078,8 +1100,9 @@ class Box{
     // like a real collision rather than letting particles overlap forever.
     const overlap = (R_BODY*2-dist)/2;
     const nx = dx/dist, ny = dy/dist;
-    bound.x -= nx*overlap; bound.y -= ny*overlap; // also nudges the enzyme next frame via the offset re-application
-    partner.x += nx*overlap; partner.y += ny*overlap;
+    /* het gebonden deeltje zit vast aan de katalysator: alleen de partner wordt weggeduwd
+       (anders springt het gebonden deeltje heen en weer: dat zag eruit als trillen) */
+    partner.x += 2*nx*overlap; partner.y += 2*ny*overlap;
     const rsn = (partner.vx*nx+partner.vy*ny);
     if(rsn < 0){ partner.vx -= 2*rsn*nx; partner.vy -= 2*rsn*ny; } // terugkaatsen zonder energieverlies of -winst
 
