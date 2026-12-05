@@ -416,7 +416,7 @@ body.beamer table.b45{font-size:15px}
     <span><span class="dot" id="dotA" style="background:#c1652f;"></span> deeltje A</span>
     <span><span class="dot" id="dotB" style="background:#2f8a78;"></span> deeltje B</span>
     <span id="legend-product" style="display:none;"><span class="dot" style="background:#9a958a;"></span> product AB</span>
-    <span class="sh-deel" data-deel="kat"><span class="dot" style="background:#8a5bd6;"></span> katalysatordeeltje</span>
+    <span class="sh-deel" data-deel="kat"><span class="dot" id="dotK" style="background:#2b9a66;"></span> katalysatordeeltje</span>
     <span>dieper van kleur = sneller</span>
   </div>
 
@@ -468,7 +468,7 @@ body.beamer table.b45{font-size:15px}
         <button class="toggle-btn" data-enz="1">weinig</button>
         <button class="toggle-btn" data-enz="2">veel</button>
       </div>
-      <p class="sub">Katalysatordeeltjes (paars) binden tijdelijk een A of B. Botst daar een partner tegenaan, dan verloopt de reactie via een route met een lagere activeringsenergie.</p>
+      <p class="sub">Katalysatordeeltjes binden tijdelijk een A of B. Botst daar een partner tegenaan, dan verloopt de reactie via een route met een lagere activeringsenergie.</p>
       <p class="sub kat-note" style="display:none;">De katalysator werkt in deze simulatie alleen als A is opgelost.</p>
     </div>
   </div>
@@ -645,19 +645,19 @@ function heatOf(p, refSpeed){
 
 // kleurpaar voor A en B: bij elke start willekeurig een van de vier
 const PALETTEN = [
-  {A:[214,69,69],  B:[59,111,214]},   // rood en blauw
-  {A:[123,79,208], B:[224,168,46]},   // paars en goud
-  {A:[47,163,107], B:[192,74,160]},   // groen en magenta
-  {A:[232,96,111], B:[39,76,140]},    // koraal en inktblauw
+  {A:[214,69,69],  B:[59,111,214], K:'#2b9a66'},   // rood en blauw; katalysator groen
+  {A:[123,79,208], B:[224,168,46], K:'#1f8f8f'},   // paars en goud; katalysator blauwgroen
+  {A:[47,163,107], B:[192,74,160], K:'#d9822b'},   // groen en magenta; katalysator oranje
+  {A:[232,96,111], B:[39,76,140],  K:'#2b9a66'},   // koraal en inktblauw; katalysator groen
 ];
 const PALET = PALETTEN[Math.floor(Math.random()*PALETTEN.length)];
 const hexVan = c => '#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
-const KLEUR_A = hexVan(PALET.A), KLEUR_B = hexVan(PALET.B);
+const KLEUR_A = hexVan(PALET.A), KLEUR_B = hexVan(PALET.B), KLEUR_K = PALET.K;
 const grijsMix = c => hexVan(c.map(v=>v+(160-v)*0.5)); // product: gedempte tint van A en B
 function colorForParticle(p, heat){
   // A: orange family (cool -> warm), B: teal family (cool -> warm), E: fixed purple regardless
   // of speed (the enzyme's own kinetic energy isn't the point being taught here).
-  if(p.type === 'E') return '#8a5bd6';
+  if(p.type === 'E') return KLEUR_K;
   const lerp = (a,b,t)=> Math.round(a+(b-a)*t);
   // langzaam: lichte tint, snel: volle, iets donkerdere kleur
   const c = p.type === 'A' ? PALET.A : PALET.B;
@@ -1400,7 +1400,7 @@ function bol(x,y,color,r){ const s=bolSprite(color,r); ctx.drawImage(s.c, x-s.d/
 function quant(color){ // kleuren afronden zodat de cache klein blijft
   const [r,g,b]=hexOrRgb(color), q=v=>Math.round(v/6)*6; return `rgb(${q(r)},${q(g)},${q(b)})`; }
 
-function zetLegenda(){ const a=document.getElementById('dotA'), b=document.getElementById('dotB'); if(a) a.style.background=KLEUR_A; if(b) b.style.background=KLEUR_B; }
+function zetLegenda(){ const a=document.getElementById('dotA'), b=document.getElementById('dotB'); if(a) a.style.background=KLEUR_A; if(b) b.style.background=KLEUR_B; const k=document.getElementById('dotK'); if(k) k.style.background=KLEUR_K; }
 zetLegenda();
 function draw(){
   const b = activeBox();
@@ -1790,19 +1790,31 @@ function drawDiagram(b){
     c2.lineTo(x4,yP); c2.stroke(); c2.restore();
   };
   kromme(yTop, [], '#3b3a36');
-  if(kat) kromme(yKat, [6,5], '#8a5bd6');
+  if(kat) kromme(yKat, [6,5], KLEUR_K);
   c2.fillStyle = '#3b3a36'; c2.font = '12px sans-serif'; c2.textAlign = 'left';
-  c2.fillText('A + B', x0, yR-8); c2.fillText('AB', x4-30, yP-8);
-  const pijl = (x, yA, yB, tekst, kleur)=>{
-    c2.strokeStyle = kleur; c2.fillStyle = kleur; c2.lineWidth = 1.5;
-    c2.beginPath(); c2.moveTo(x,yA); c2.lineTo(x,yB); c2.stroke();
+  c2.fillText('A + B', x0, yR-8); c2.textBaseline = 'middle'; c2.fillText('AB', x4+8, yP); c2.textBaseline = 'alphabetic';
+  const pijl = (x, yA, yB, tekst, kleur, kant, yT)=>{
+    c2.strokeStyle = kleur; c2.fillStyle = kleur; c2.lineWidth = 1.6;
     const r = yB < yA ? 1 : -1;
-    c2.beginPath(); c2.moveTo(x,yB); c2.lineTo(x-4,yB+6*r); c2.lineTo(x+4,yB+6*r); c2.closePath(); c2.fill();
-    c2.font = '12px sans-serif'; c2.textAlign = 'left'; c2.fillText(tekst, x+7, (yA+yB)/2+4);
+    c2.beginPath(); c2.moveTo(x,yA); c2.lineTo(x,yB+7*r); c2.stroke();
+    c2.beginPath(); c2.moveTo(x,yB); c2.lineTo(x-4.5,yB+8*r); c2.lineTo(x+4.5,yB+8*r); c2.closePath(); c2.fill();
+    c2.font = '13px sans-serif'; c2.textAlign = kant === 'links' ? 'right' : 'left';
+    c2.fillText(tekst, x + (kant === 'links' ? -7 : 7), yT !== undefined ? yT : (yA+yB)/2+4);
   };
   c2.save(); c2.setLineDash([2,3]); c2.strokeStyle = '#b5b0a5'; c2.beginPath(); c2.moveTo(x1,yR); c2.lineTo(x4,yR); c2.stroke(); c2.restore();
-  pijl(x2-40, yR, yTop, 'Ea', '#3b3a36');
-  if(kat) pijl(x2+20, yR, yKat, 'Ea met katalysator', '#8a5bd6');
+  const yOp = (top, x)=>{ /* hoogte van de kromme op positie x (links van de top) */
+    let best = top, d = 1e9;
+    for(let t=0;t<=1;t+=0.005){ const u=1-t; const bx = u*u*u*x1 + 3*u*u*t*(x1+70) + 3*u*t*t*(x2-60) + t*t*t*x2; const by = u*u*u*yR + 3*u*u*t*yR + 3*u*t*t*top + t*t*t*top; if(Math.abs(bx-x)<d){ d=Math.abs(bx-x); best=by; } }
+    return best; };
+  pijl(x2-16, yR, yOp(yTop, x2-16), 'Ea', '#3b3a36', 'links', yR - ea*0.62);
+  if(kat){
+    pijl(x2+16, yR, yOp(yKat, x2-16), 'Ea', KLEUR_K, 'rechts', yR - 10);
+    c2.font = '12px sans-serif'; c2.textAlign = 'left'; const lx = W2 - 190, ly = 18;
+    c2.strokeStyle = '#3b3a36'; c2.lineWidth = 2.4; c2.setLineDash([]); c2.beginPath(); c2.moveTo(lx,ly); c2.lineTo(lx+26,ly); c2.stroke();
+    c2.fillStyle = '#3b3a36'; c2.fillText('zonder katalysator', lx+34, ly+4);
+    c2.save(); c2.strokeStyle = KLEUR_K; c2.setLineDash([6,5]); c2.beginPath(); c2.moveTo(lx,ly+18); c2.lineTo(lx+26,ly+18); c2.stroke(); c2.restore();
+    c2.fillStyle = KLEUR_K; c2.fillText('met katalysator', lx+34, ly+22);
+  }
   if(dE !== 0) pijl(x3+40, yR, yP, dE > 0 ? 'ΔE < 0 (exotherm)' : 'ΔE > 0 (endotherm)', '#b8503b');
   el('diagram-uitleg').textContent = dE > 0
     ? 'Exotherm: het product heeft minder chemische energie dan de beginstoffen. Het verschil komt vrij als warmte (bewegingsenergie van de deeltjes).'
@@ -2706,7 +2718,7 @@ function toonInleveren(){
 $('#inleverknop').onclick = toonInleveren;
 open(0);
 requestAnimationFrame(lus);
-if (new URLSearchParams(location.search).has('testmodus')) window.__bd = { WPS, PER_WP, STAAT, LOG: () => LOG, maakCode, exitP, curP, controleer, stapGoed, renderTekst, open };
+if (new URLSearchParams(location.search).has('testmodus')) window.__bd = { box: () => box, WPS, PER_WP, STAAT, LOG: () => LOG, maakCode, exitP, curP, controleer, stapGoed, renderTekst, open };
 })();
 </script>
 </body>
