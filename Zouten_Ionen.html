@@ -77,6 +77,9 @@ aside .voet button.inlever{border-color:#e2a84b;color:#f3d08f}
 .oknop .dot.goed{background:var(--goed);border-color:var(--goed);color:#fff}
 .oknop .dot.ster{border-style:dashed}
 .oknop .rechts{margin-left:auto;font-size:13px;color:var(--grijs)}
+.oknop .fasekop{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--grijs);font-weight:700;margin:0 2px 0 8px}
+.oknop .fasekop:first-child{margin-left:0}
+.basisbanner{background:#eef5ea;border:1px solid #b9d3b0;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:14.5px}
 .opdkop{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;font-weight:700;color:var(--grijs);margin-bottom:4px}
 .opdkop .st{color:var(--goud)}
 .opdvraag{font-size:16px;margin-bottom:12px;color:var(--inkt)}
@@ -646,7 +649,7 @@ function open(i){
 }
 
 /* lopende series bewaren, zodat herladen de voortgang niet wist (en het exit-ticket niet opnieuw kan) */
-const SERKEY = OPSLAG + '-series';
+const SERKEY = OPSLAG + '-series-v2';
 const nieuwZaad = basis => STAAT.klascode ? STAAT.klascode + '|' + basis : 'r' + Math.random().toString(36).slice(2, 10);
 function bewaarSeries(){ let o = {}; try { o = JSON.parse(localStorage.getItem(SERKEY)) || {}; } catch (e){} for (const [k, p] of Object.entries(PER_WP)) if (p.zaad) o[k] = { kc: STAAT.klascode || '', nr: p.nr, zaad: p.zaad, sid: p.sid, idx: p.idx, st: p.st }; try { localStorage.setItem(SERKEY, JSON.stringify(o)); } catch (e){} }
 function wisSeries(){ try { localStorage.removeItem(SERKEY); } catch (e){} }
@@ -726,9 +729,15 @@ function renderOpdracht(w, p){
   if (p.exit && p.st.every(x => x.klaar)) h += `<div class="klaarbanner"><b>Exit-ticket klaar.</b> Klik links op <b>Inleveren: maak je code</b>.${exitScoreHTML(w, p)}</div>`;
   else if (!p.exit && STAAT.voortgang[w.id] && STAAT.voortgang[w.id].klaar && p.st.every((x, k) => p.serie[k].ster || (x.klaar && !x.getoond)))
     h += `<div class="klaarbanner"><b>Werkplaats afgerond.</b> Probeer ook de ★-opdrachten, of oefen met een nieuwe serie.</div>`;
+  /* opbouw zichtbaar: Basis · Verdieping · ★ */
+  const FASENAAM = { basis:'Basis', verdieping:'Verdieping' };
+  const basisK = p.serie.map((x, k) => x.fase === 'basis' ? k : -1).filter(k => k >= 0);
+  if (!p.exit && basisK.length && basisK.every(k => p.st[k].klaar) && p.serie.some((x, k) => x.fase !== 'basis' && !p.st[k].klaar) && !(STAAT.voortgang[w.id] && STAAT.voortgang[w.id].klaar))
+    h += `<div class="basisbanner"><b>Basis klaar.</b> Ga door met de verdieping, of maak het exit-ticket als je docent dat zegt.</div>`;
   h += `<div class="oknop">` + p.serie.map((x, k) => {
-    const st = p.st[k];
-    return `<span class="dot ${k === p.idx ? 'on' : ''} ${st.klaar && !st.getoond ? 'goed' : ''} ${x.ster ? 'ster' : ''}" data-k="${k}" title="${x.titel}">${x.ster ? '★' : k + 1}</span>`;
+    const st = p.st[k], vorige = p.serie[k - 1], fase = x.ster ? 'ster' : x.fase;
+    const kop = !p.exit && x.fase && fase !== (vorige && (vorige.ster ? 'ster' : vorige.fase)) && FASENAAM[fase] ? `<span class="fasekop">${FASENAAM[fase]}</span>` : '';
+    return kop + `<span class="dot ${k === p.idx ? 'on' : ''} ${st.klaar && !st.getoond ? 'goed' : ''} ${x.ster ? 'ster' : ''}" data-k="${k}" title="${x.titel}">${x.ster ? '★' : k + 1}</span>`;
   }).join('') + (p.exit ? '' : `<span class="rechts"><button class="btn g klein" id="nieuweserie">Nieuwe serie</button></span>`) + `</div>`;
   h += `<div class="opdkop">${o.ster ? '<span class="st">★ </span>' : ''}${p.exit ? 'Exit-ticket ' : 'Opdracht '}${o.ster ? '★' : p.idx + 1}${o.ster ? '' : ' van ' + nTot} · ${o.titel}</div>`;
   if (o.vraag) h += `<div class="opdvraag">${o.vraag}</div>`;
@@ -1141,14 +1150,30 @@ WPS.push({
     const ionNA = (() => { const ion = ION[kies(['Fe3','Cu','Pb','Fe2','Sn4','S','O','N'].filter(x => ION[x]))]; return { titel:'Naam van een ion', vraag:`Geef de naam van het ion ${ionHTML(ion)}.`,
       stappen:[Object.assign(tekst('Naam:', v => checkNaam(v, ion.naam, { ion:true }), () => ionNaam(ion), VARIABEL.has(ion.id) ? 'Dit metaal kan ionen met verschillende ladingen vormen.' : 'Kijk in Binas tabel 45.', 'naam van het ion'), { goed: () => ion.naam })] }; })();
     const D = (o, d) => Object.assign(o, { doel:d });
+    const B = o => Object.assign(o, { fase:'basis' }), V = o => Object.assign(o, { fase:'verdieping' });
+    /* 4.1a leerdoel 1: waarom deze verhouding? */
+    const waarom = () => { const [k, a, fout, goedF] = kies([['Ca','Cl','CaCl','CaCl2'], ['Al','O','AlO','Al2O3'], ['Na','O','NaO','Na2O'], ['Al','Cl','AlCl','AlCl3']]);
+      return { titel:'Waarom deze verhouding?', vraag:`De verhoudingsformule van ${z(k, a).naam} is ${fH(goedF)}, en niet ${fH(fout)}.`, stappen:[
+        kzStap('Waarom?', [
+          { html:'De positieve en negatieve ladingen moeten samen nul zijn.', g:true },
+          { html:'Er zijn altijd meer negatieve ionen dan positieve ionen.', fb:'Dat is niet altijd zo: denk aan Na<sub>2</sub>O.' },
+          { html:'Een zout is opgebouwd uit moleculen met een vaste formule.', fb:'Een zout is opgebouwd uit ionen, niet uit moleculen. De formule geeft alleen de verhouding.' },
+          { html:'Het metaalatoom bindt zoveel atomen als het elektronen heeft.', fb:'Het gaat om de ladingen van de ionen.' }], { vast:true, hint:'Een zout als geheel is niet geladen.' })] }; };
+    /* ★ 4.1a: één metaal, twee oxiden */
+    const sterOxiden = () => { const [m, p1, p2] = kies([['ijzer', 'Fe2', 'Fe3'], ['koper', 'Cu1', 'Cu'], ['tin', 'Sn2', 'Sn4']].filter(x => ION[x[1]] && ION[x[2]]));
+      const a = z(p1, 'O'), b = z(p2, 'O');
+      const st = zz => Object.assign({}, zoutN('', [[zz.kat.id, 'O']], '').stappen[0], { vr:`Naam van ${zz.html}:` });
+      return { titel:'Twee oxiden van één metaal', ster:true, vraag:`Het metaal ${m} vormt twee verschillende oxiden: ${a.html} en ${b.html}. Geef van allebei de naam.`, stappen:[st(a), st(b)] }; };
     if (modus === 'a') return [
-      D(ionF('Formule van een ion', ['Na','K','Mg','Ba','Zn','Al','Li','Cl','Br','I','S','O','F']), 1),
-      D(ionNA, 3),
-      D(zoutF('Formule van een zout', [['Al','O'],['Ca','F'],['Al','Br'],['K','S'],['Li','O'],['Mg','I'],['Al','S']], 'Zoek de ladingen op en maak de totale lading nul.'), 2),
-      D(zoutN('Naam van een zout', [['Mg','Br'],['Na','S'],['Al','I'],['Li','O'],['Ca','F']], 'Naam van het positieve ion + naam van het negatieve ion, met -ide.'), 3),
-      D(zoutN('Naam met Romeinse cijfers', [['Fe3','Cl'],['Cu','O'],['Cu1','O'],['Pb','I'],['Sn4','O'],['Cr3','O'],['Mn4','O']], 'Leid de lading van het metaalion af uit de lading van het negatieve ion. Die lading komt in Romeinse cijfers in de naam.'), 3),
-      D(zoutF('Formule met Romeinse cijfers', [['Pb','I'],['Sn4','Cl'],['Fe3','O'],['Cr3','Cl'],['Cu1','S']], 'Het Romeinse cijfer is de lading van het metaalion.'), 2),
-      D(ladingA(false), 2)
+      B(D(ionF('Formule van een ion', ['Na','K','Mg','Ba','Zn','Al','Li','Cl','Br','I','S','O','F']), 1)),
+      B(D(zoutF('Formule van een zout', [['Al','O'],['Ca','F'],['Al','Br'],['K','S'],['Li','O'],['Mg','I'],['Al','S']], 'Zoek de ladingen op en maak de totale lading nul.'), 2)),
+      B(D(zoutN('Naam van een zout', [['Mg','Br'],['Na','S'],['Al','I'],['Li','O'],['Ca','F']], 'Naam van het positieve ion + naam van het negatieve ion, met -ide.'), 3)),
+      V(D(waarom(), 1)),
+      V(D(zoutF('Formule met Romeinse cijfers', [['Pb','I'],['Sn4','Cl'],['Fe3','O'],['Cr3','Cl'],['Cu1','S']], 'Het Romeinse cijfer is de lading van het metaalion.'), 2)),
+      V(D(Object.assign(ladingA(false), { ster:false }), 2)),
+      V(D(ionNA, 3)),
+      V(D(zoutN('Naam met Romeinse cijfers', [['Fe3','Cl'],['Cu','O'],['Cu1','O'],['Pb','I'],['Sn4','O'],['Cr3','O'],['Mn4','O']], 'Leid de lading van het metaalion af uit de lading van het negatieve ion. Die lading komt in Romeinse cijfers in de naam.'), 3)),
+      D(sterOxiden(), 3)
     ];
     if (modus === 'exitA'){
       const P1 = kies([['Al','S'],['Al','O'],['Ca','N'],['Mg','N'],['Li','N']].filter(p => ION[p[1]]));
@@ -1163,13 +1188,22 @@ WPS.push({
       return [D(zoutF('Formule met een samengesteld ion', [P1], ''), 1), D(zoutN('Naam van een zout', [P2], ''), 1), D(zoutF('Formule met Romeinse cijfers', [P3], ''), 2), D(lading(true), 2)];
     }
     /* deel b (4.1b): samengestelde ionen en haakjes */
+    /* ★ 4.1b: tellen in een formule-eenheid met haakjes */
+    const sterTellen = () => { const [k, a, el] = kies([['Al','SO4','O'], ['Fe3','SO4','O'], ['Ca','PO4','O'], ['NH4','PO4','H'], ['Al','NO3','O']]); const zz = z(k, a);
+      const telIn = (f, e) => { const m = f.match(new RegExp(e + '(\\d*)(?![a-z])')); return m ? (+m[1] || 1) : 0; };
+      const nAt = zz.na * telIn(ION[a].f, el) + zz.nk * telIn(ION[k].f, el);
+      return { titel:'Tellen met haakjes', ster:true, vraag:`Bekijk één formule-eenheid ${zz.html}.`, stappen:[
+        getalStap({ vr:'Uit hoeveel ionen is één formule-eenheid opgebouwd?', waarde: zz.nk + zz.na, sf: String(zz.nk + zz.na).length, fouten:[[zz.nk + zz.na * 5, 'Een samengesteld ion telt als één ion.']], hint:'Een samengesteld ion blijft één ion.', antwoord: () => `${zz.nk} + ${zz.na} = ${zz.nk + zz.na} ionen` }),
+        getalStap({ vr:`Hoeveel ${el}-atomen zitten er in één formule-eenheid?`, waarde: nAt, sf: String(nAt).length, hint:'Het getal achter het haakje geldt voor alles tussen de haakjes.', antwoord: () => `${nAt} ${el}-atomen` })] }; };
     return [
-      D(ionF('Formule van een samengesteld ion', ['NH4','OH','NO3','SO4','CO3','PO4','SO3','HCO3']), 1),
-      D(zoutF('Formule met een samengesteld ion', [['Ca','PO4'],['Mg','OH'],['Ba','NO3'],['NH4','SO4'],['Al','NO3'],['Zn','PO4'],['NH4','CO3']], 'Komt een samengesteld ion meer dan één keer voor? Zet het dan tussen haakjes.'), 2),
-      D(zoutN('Naam van een zout', [['K','PO4'],['NH4','CO3'],['Ba','OH'],['Li','NO3'],['NH4','NO3'],['Mg','SO4']], 'Naam van het positieve ion + naam van het negatieve ion.'), 1),
-      D(zoutN('Naam met Romeinse cijfers', [['Fe3','SO4'],['Cu','NO3'],['Pb','NO3'],['Fe2','PO4'],['Sn4','SO4']], 'Leid de lading van het metaalion af uit het aantal samengestelde ionen en hun lading.'), 1),
-      D(zoutF('Formule met Romeinse cijfers', [['Fe3','OH'],['Cu','NO3'],['Fe2','PO4'],['Cr3','SO4'],['Sn4','SO4']], 'Het Romeinse cijfer is de lading van het metaalion. Denk aan de haakjes.'), 2),
-      D(lading(false), 1)
+      B(D(ionF('Formule van een samengesteld ion', ['NH4','OH','NO3','SO4','CO3','PO4','SO3','HCO3']), 1)),
+      B(D(zoutF('Formule zonder haakjes', [['K','SO4'],['Na','NO3'],['NH4','Cl'],['Na','CO3'],['Mg','SO4'],['K','PO4']], 'Komt een samengesteld ion maar één keer voor? Dan heb je geen haakjes nodig.'), 2)),
+      B(D(zoutN('Naam van een zout', [['K','PO4'],['NH4','CO3'],['Ba','OH'],['Li','NO3'],['NH4','NO3'],['Mg','SO4']], 'Naam van het positieve ion + naam van het negatieve ion.'), 1)),
+      V(D(zoutF('Formule met een samengesteld ion', [['Ca','PO4'],['Mg','OH'],['Ba','NO3'],['NH4','SO4'],['Al','NO3'],['Zn','PO4'],['NH4','CO3']], 'Komt een samengesteld ion meer dan één keer voor? Zet het dan tussen haakjes.'), 2)),
+      V(D(zoutN('Naam met Romeinse cijfers', [['Fe3','SO4'],['Cu','NO3'],['Pb','NO3'],['Fe2','PO4'],['Sn4','SO4']], 'Leid de lading van het metaalion af uit het aantal samengestelde ionen en hun lading.'), 1)),
+      V(D(zoutF('Formule met Romeinse cijfers', [['Fe3','OH'],['Cu','NO3'],['Fe2','PO4'],['Cr3','SO4'],['Sn4','SO4']], 'Het Romeinse cijfer is de lading van het metaalion. Denk aan de haakjes.'), 2)),
+      V(D(Object.assign(lading(false), { ster:false }), 1)),
+      D(sterTellen(), 2)
     ];
   }
 });
@@ -1387,8 +1421,9 @@ WPS.push({
       vraag:`Geef de vergelijking van het oplossen van <b>${zz.naam}</b> in water.`, stappen:[vglStap('Oplosvergelijking:', oplosVgl(zz), 'Stel eerst de verhoudingsformule op. Welke ionen ontstaan er, en hoeveel van elk per formule-eenheid?')] }; })();
     const opl2 = (() => { const zz = z(...kies([['NH4','SO4'],['Al','NO3'],['Na','PO4'],['K','CO3'],['Mg','NO3'],['Fe3','SO4']])); return { titel:'Oplossen met een samengesteld ion', geheim:[zz.f],
       vraag:`Geef de vergelijking van het oplossen van <b>${zz.naam}</b> in water.`, stappen:[vglStap('Oplosvergelijking:', oplosVgl(zz), 'Een samengesteld ion blijft bij het oplossen als één geheel bij elkaar. De haakjes verdwijnen; het getal achter de haakjes wordt de coëfficiënt.')] }; })();
-    const damp = (() => { const zz = z(...kies([['Zn','Cl'],['K','PO4'],['Ca','NO3'],['Fe3','Br'],['Na','SO4'],['Cu','NO3']])); return { titel:'Indampen', geheim:[zz.f],
-      vraag:`Een oplossing van <b>${zz.naam}</b> wordt ingedampt tot er alleen vast zout over is. Geef de vergelijking van het vormen van het vaste zout.`, stappen:[vglStap('Vergelijking:', indampVgl(zz), 'Bij indampen vormen de ionen weer een ionrooster. De vergelijking is het omgekeerde van de oplosvergelijking.')] }; })();
+    const dampVan = paren => { const zz = z(...kies(paren)); return { titel:'Indampen', geheim:[zz.f],
+      vraag:`Een oplossing van <b>${zz.naam}</b> wordt ingedampt tot er alleen vast zout over is. Geef de vergelijking van het vormen van het vaste zout.`, stappen:[vglStap('Vergelijking:', indampVgl(zz), 'Bij indampen vormen de ionen weer een ionrooster. De vergelijking is het omgekeerde van de oplosvergelijking.')] }; };
+    const damp = dampVan([['Zn','Cl'],['K','PO4'],['Ca','NO3'],['Fe3','Br'],['Na','SO4'],['Cu','NO3']]);
     const geleid = () => {
       const [toest, zin, goed] = kies([['s', 'vast', 1], ['l', 'gesmolten', 0], ['aq', 'opgelost', 0]]);
       const zz = z(...kies([['K','Cl'],['Mg','SO4'],['Na','NO3'],['Ca','Br'],['Ba','Cl'],['Na','Br']]));   /* zouten die echt smelten (geen ammoniumzouten of nitraten van driewaardige metalen) */
@@ -1445,6 +1480,7 @@ WPS.push({
           return { ok:false, msg:'Zet achter de naam van het zout een streepje en dan het telwoord met -hydraat, bijvoorbeeld koper(II)sulfaat-pentahydraat.' };
         }, () => goed, 'Naam van het zout, streepje, Grieks telwoord voor het aantal watermoleculen, en dan -hydraat.', 'naam van het hydraat'), { goed: () => goed })] }; };
     const D = (o, d) => Object.assign(o, { doel:d });
+    const B = o => Object.assign(o, { fase:'basis' }), V = o => Object.assign(o, { fase:'verdieping' });
     /* hydratatie: welke kant van het watermolecuul wijst naar het ion */
     const hydra = (forceer) => { const ion = ION[forceer || kies(['Mg','Na','Al','K','Ca','Cl','Br','SO4','NO3','I'])]; const pos = ion.q > 0;
       return { titel:'Hydratatie', vraag:`Een ${ionHTML(ion)} is in water omringd door watermoleculen.`, stappen:[
@@ -1455,6 +1491,32 @@ WPS.push({
             if (!okKant) return { ok:false, msg:'Tegengestelde ladingen trekken elkaar aan. Welke lading heeft het ion?' };
             return { ok:true, msg: pos ? 'Goed: de δ−-kant (O) wordt aangetrokken door het positieve ion.' : 'Goed: de δ+-kant (H) wordt aangetrokken door het negatieve ion.' }; },
           goed: () => [pos ? 'O' : 'H', pos ? 'min' : 'plus'], antwoord: () => pos ? 'de O-kant, die δ− is' : 'de H-kanten, die δ+ zijn', hint:'Tegengestelde ladingen trekken elkaar aan.' }] }; };
+    /* hydratatie van alle ionen van één zout */
+    const hydZout = paren => { const [k, a] = kies(paren); const zz = z(k, a);
+      const st = (id, wat) => Object.assign({}, hydra(id).stappen[0], { vr:`Welke kant van het watermolecuul wijst naar het ${wat}, en welke lading heeft die kant?` });
+      return { titel:'Hydratatie', vraag:`Je lost <b>${zz.naam}</b> op in water. Alle ionen worden omringd door watermoleculen.`,
+        stappen:[st(k, ionNaam(ION[k]) + ' (' + ionHTML(ION[k]) + ')'), st(a, ionNaam(ION[a]) + ' (' + ionHTML(ION[a]) + ')')] }; };
+    /* ★ 4.2a: welke oplossing geleidt beter? */
+    const sterGeleid = () => { const [a1, a2] = kies([['Na','Ca'], ['K','Mg'], ['Na','Al']]); const z1 = z(a1, 'Cl'), z2 = z(a2, 'Cl'); const n1 = z1.nk + z1.na, n2 = z2.nk + z2.na;
+      return { titel:'Welke geleidt beter?', ster:true, vraag:`Je hebt twee bekerglazen met elk 1,0 L oplossing. In het ene glas is 0,10 mol ${z1.naam} (${z1.html}) opgelost, in het andere 0,10 mol ${z2.naam} (${z2.html}).`, stappen:[
+        getalStap({ vr:`Hoeveel mol ionen zit er in totaal in de oplossing van ${z2.naam}?`, waarde: 0.1 * n2, eenheid:'mol', sf:2, fouten:[[0.1, 'Eén formule-eenheid levert meer dan één ion op. Schrijf de oplosvergelijking op.'], [0.2, 'Tel alle ionen rechts van de pijl in de oplosvergelijking.']], hint:'Schrijf de oplosvergelijking op en kijk hoeveel ionen er per formule-eenheid ontstaan.', antwoord: () => `0,10 mol × ${n2} = ${fmt(0.1 * n2, 2)} mol ionen` }),
+        kzStap('Welke oplossing geleidt de stroom het best?', [
+          { html:`de oplossing van ${z2.naam}`, g:true },
+          { html:`de oplossing van ${z1.naam}`, fb:'Allebei 0,10 mol zout, maar levert elk zout evenveel ionen op?' },
+          { html:'ze geleiden even goed', fb:'Het aantal mol zout is gelijk, maar het aantal mol ionen niet.' }], { vast:true, goedMsg:`Goed: ${z2.html} levert per formule-eenheid ${n2} ionen op en ${z1.html} maar ${n1}. Meer ionen geeft meer transport van geladen deeltjes. Ook de grotere lading van het ${ionNaam(z2.kat)} helpt.` })] }; };
+    /* ★ 4.2b: kristalwater verdampen */
+    const sterKristalwater = () => { const [k, a, n] = kies([['Cu','SO4',5],['Mg','SO4',7],['Ba','Cl',2],['Na','CO3',10],['Zn','SO4',7]]); const zz = z(k, a); const m0 = kies([1, 2, 5]);
+      const Mz = molmassa(zz.f), Mw = molmassa('H2O'), Mh = Mz + n * Mw, mol = m0 / Mh, rest = mol * Mz;
+      const naam = zz.naam + '-' + TELWOORD[n] + 'hydraat';
+      return { titel:'Kristalwater verdampen', ster:true, vraag:`Je verwarmt ${fmt(m0, 3)} g ${naam} (<span class="f">${subHTML(zz.f)}·${n}H<sub>2</sub>O</span>) tot al het kristalwater is verdampt. Er blijft ${zz.naam} over.`, stappen:[
+        getalStap({ vr:`Hoeveel mol ${naam} heb je?`, waarde: mol, eenheid:'mol', sf:3, fouten:[[m0 / Mz, 'Gebruik de molaire massa van het hydraat, dus inclusief het kristalwater.']], hint:'Bereken de molaire massa van het hydraat: zout + ' + n + ' × water.', antwoord: () => `molaire massa van het hydraat: ${fmtM(Mz)} g/mol + ${n} × ${fmtM(Mw)} g/mol = ${fmtM(Mh)} g/mol<br>n = ${br(fmt(m0, 3) + ' g', fmtM(Mh) + ' g/mol')} = ${fmt(mol, 3)} mol` }),
+        getalStap({ vr:`Hoeveel gram ${zz.naam} blijft er over?`, waarde: rest, eenheid:'g', sf:3, fouten:[[m0 - n * Mw, 'Je hebt de massa van ' + n + ' mol water afgetrokken. Hoeveel mol water zit er echt in?'], [m0 * Mz / (Mz + Mw), 'Er zitten ' + n + ' watermoleculen per formule-eenheid, niet één.']], hint:'Uit 1 mol hydraat blijft 1 mol zout over.', antwoord: () => `1 mol hydraat levert 1 mol ${zz.naam}: ${fmt(mol, 3)} mol × ${fmtM(Mz)} g/mol = ${fmt(rest, 3)} g` })] }; };
+    /* exit 4.2b: welke zouten lossen slecht op? */
+    const slechtMeer = () => { const kand = []; for (const k of KAT) for (const a of AN){ const w = opl(k.id, a.id); if ('gms'.includes(w)) kand.push([k.id, a.id, w]); }
+      const pak = w => schud(kand.filter(x => x[2] === w));
+      const sel = schud(pak('s').slice(0, 2).concat(pak('g').slice(0, 2), pak('m').slice(0, 1)));
+      return { titel:'Slecht oplosbaar', vraag:'Welke van deze zouten zijn slecht oplosbaar in water?', stappen:[
+        kzStap('Gebruik Binas tabel 45A.', sel.map(([k, a, w]) => { const zz = z(k, a); return { html:`${zz.naam} (${zz.html})`, g: w === 's', fb: w === 'm' ? `${zz.naam} lost matig op, niet slecht.` : w === 'g' ? `${zz.naam} lost goed op.` : '' }; }), { meer:true, vast:true, hint:'Positief ion in de rij, negatief ion in de kolom. Let op het verschil tussen m en s.' })] }; };
     /* oplosbaarheid opzoeken in tabel 45A */
     const oplb = () => { const kand = []; for (const k of KAT) for (const a of AN){ const w = opl(k.id, a.id); if ('gms'.includes(w)) kand.push([k.id, a.id, w]); }
       const s3 = schud(kand.filter(x => x[2] === 's')), g3 = schud(kand.filter(x => x[2] === 'g')), m3 = schud(kand.filter(x => x[2] === 'm'));
@@ -1469,21 +1531,24 @@ WPS.push({
       return { titel:'Oplossen van een hydraat', vraag:`Geef de vergelijking van het oplossen van <b>${zz.naam}-${TELWOORD[n]}hydraat</b> in water.`,
         stappen:[{ type:'tekst', vr:'Oplosvergelijking:', ph:'vergelijking met toestandsaanduidingen', check: v => checkVgl(v, verw, { water:true }), goed: () => vglTyp(verw), antwoord: () => vglHTML(verw),
           hint:'Begin met de formule van het hydraat met (s). Rechts de ionen met (aq) en het kristalwater als H2O(l).' }] }; };
-    if (modus === 'a') return [D(opl1, 1), D(opl2, 1), D(hydra(kies(['Mg','Na','Al','K','Ca'])), 2), D(hydra(kies(['Cl','Br','SO4','NO3','I'])), 2), Object.assign(geleid(), { ster:true }), D(tel, 1)];
+    if (modus === 'a') return [
+      B(D(opl1, 1)), B(D(hydra(kies(['Mg','Na','Al','K','Ca'])), 2)), B(D(hydra(kies(['Cl','Br','SO4','NO3','I'])), 2)),
+      V(D(opl2, 1)), V(D(Object.assign(tel, { ster:false }), 1)), V(D(hydZout([['Mg','NO3'],['Al','Cl'],['Ca','Br'],['K','SO4'],['Fe3','Cl'],['Zn','NO3']]), 2)), V(D(geleid(), 2)),
+      D(sterGeleid(), 2)];
     if (modus === 'exitA'){ const e1 = (() => { const zz = z(...kies([['Al','SO4'],['Fe3','SO4'],['NH4','PO4']])); return { titel:'Oplosvergelijking', kat:zz.kat.id, an:zz.an.id, geheim:[zz.f],
         vraag:`Geef de vergelijking van het oplossen van <b>${zz.naam}</b> in water.`, stappen:[vglStap('Oplosvergelijking:', oplosVgl(zz), '')] }; })();
       const e2 = (() => { const zz = z(...kies([['Ca','NO3'],['K','CO3'],['Na','PO4'],['Mg','NO3'],['NH4','CO3']].filter(([k, a]) => k !== e1.kat && a !== e1.an))); return { titel:'Oplosvergelijking', geheim:[zz.f],
         vraag:`Geef de vergelijking van het oplossen van <b>${zz.naam}</b> in water.`, stappen:[vglStap('Oplosvergelijking:', oplosVgl(zz), '')] }; })();
-      const hz = (() => { const [k, a] = kies([['Na','SO4'],['Ca','NO3'],['K','CO3'],['Mg','Cl'],['NH4','Br'],['Al','NO3']]); const zz = z(k, a);
-        const st = (id, wat) => Object.assign({}, hydra(id).stappen[0], { vr:`Welke kant van het watermolecuul wijst naar het ${wat}, en welke lading heeft die kant?` });
-        return { titel:'Hydratatie', vraag:`Je lost <b>${zz.naam}</b> op in water. Alle ionen worden omringd door watermoleculen.`,
-          stappen:[st(k, ionNaam(ION[k]) + ' (' + ionHTML(ION[k]) + ')'), st(a, ionNaam(ION[a]) + ' (' + ionHTML(ION[a]) + ')')] }; })();
+      const hz = hydZout([['Na','SO4'],['Ca','NO3'],['K','CO3'],['Mg','Cl'],['NH4','Br'],['Al','NO3']]);
       return [D(e1, 1), D(e2, 1), D(hz, 2)]; }
-    if (modus === 'b') return [D(hyd(false, true), 1), D(hydN(true), 1), D(hydOpl(), 1), D(oplb(), 2), D(oplb(), 2), D(damp, 3),
-      D(inventaris(kies([[['Fe3','SO4'],['K','NO3']], [['Al','NO3'],['Na','SO4']], [['NH4','PO4'],['Ca','Cl']], [['Cu','NO3'],['Al','SO4']]]), 'Twee zouten samen', true), 3)];
+    if (modus === 'b') return [
+      B(D(hyd(false, true), 1)), B(D(hydN(true), 1)), B(D(oplb(), 2)), B(D(dampVan([['Zn','Cl'],['Fe3','Br'],['Ca','I'],['Al','Cl'],['K','Br']]), 3)),
+      V(D(hydOpl(), 1)), V(D(oplb(), 2)), V(D(inventaris(kies([[['Fe3','SO4'],['K','NO3']], [['Al','NO3'],['Na','SO4']], [['NH4','PO4'],['Ca','Cl']], [['Cu','NO3'],['Al','SO4']]]), 'Twee zouten samen'), 3)),
+      V(D(dampVan([['K','PO4'],['Ca','NO3'],['Na','SO4'],['Cu','NO3'],['Al','SO4']]), 3)),
+      D(sterKristalwater(), 1)];
     if (modus === 'exitB'){ const d2 = (() => { const zz = z(...kies([['Fe3','SO4'],['NH4','PO4'],['Al','NO3'],['Mg','NO3'],['K','CO3']])); return { titel:'Indampen', vraag:`Een oplossing van <b>${zz.naam}</b> wordt ingedampt tot er alleen vast zout over is. Geef de vergelijking.`,
         stappen:[vglStap('Vergelijking:', neerVgl(zz), '')] }; })();
-      return [D(hydOpl(), 1), D(d2, 3), D(oplb(), 2)]; }
+      return [D(hydOpl(), 1), D(d2, 3), D(slechtMeer(), 2)]; }
     if (modus === 'exit'){
       const e1 = (() => { const zz = z(...kies([['Al','SO4'],['Fe3','SO4'],['NH4','PO4'],['Ca','NO3'],['Al','NO3'],['NH4','SO4']])); return { titel:'Oplosvergelijking', geheim:[zz.f],
         vraag:`Geef de vergelijking van het oplossen van <b>${zz.naam}</b> in water.`, stappen:[vglStap('Oplosvergelijking:', oplosVgl(zz), '')] }; })();
@@ -1734,8 +1799,7 @@ WPS.push({
     /* liefst gevarieerd: verschillende neerslagen */
     const gekozen = [], gezien = new Set();
     for (const p of metNeer){ const k = p.a.neer[0].join(); if (!gezien.has(k)){ gezien.add(k); gekozen.push(p); } if (gekozen.length === 4) break; }
-    gekozen.splice(1 + Math.floor(Math.random() * 3), 0, zonder[0]);
-    const opdr = gekozen.map(p => mengOpdracht(p.A, p.B));
+    const opdr = gekozen.map(p => mengOpdracht(p.A, p.B)), opdrZonder = mengOpdracht(zonder[0].A, zonder[0].B);
     /* ★ zelf een zout maken */
     const doel = kies([['Ba','SO4'],['Pb','I'],['Ca','CO3'],['Zn','PO4'],['Mg','PO4'],['Zn','S']]);
     const zd = zoutVan(doel);
@@ -1782,16 +1846,41 @@ WPS.push({
       stappen:[{ type:'ionen', vr:'Noteer in de tabel alle ionen die in de oplossing aanwezig zijn.', check: v => checkIonen(v, iGoed), antwoord: () => ionenAntw(iGoed), hint:'Stel eerst de verhoudingsformule op en schrijf hem in ionnotatie. Welke ionen lees je af?' }] };
     const verw = verwijderOpdracht(kies([['Na','SO4'],['K','SO4']]), { ster:true });
     const D = (o, d) => Object.assign(o, { doel:d });
+    const B = o => Object.assign(o, { fase:'basis' }), V = o => Object.assign(o, { fase:'verdieping' });
     if (modus === 'b'){
+    /* ★ 4.4b: twee ionen tegelijk verwijderen */
+      const sterBaPb = (() => { const o = { titel:'Twee ionen tegelijk verwijderen', ster:true, keuze:null,
+          vraag:'Een oplossing bevat bariumnitraat en lood(II)nitraat. Je wilt met <b>één</b> oplossing zowel de bariumionen als de lood(II)ionen eruit halen.', stappen:[] };
+        const werkt = q => opl('Ba', q[1]) === 's' && opl('Pb', q[1]) === 's' && opl(q[0], 'NO3') === 'g';
+        const vb = OPL_G.find(q => werkt(q) && ['Na','K'].includes(q[0]));
+        o.stappen.push({ type:'tekst', vr:'Welke oplossing voeg je toe?', ph:'naam van de oplossing', check: v => {
+            if (!norm(v)) return { ok:false, msg:'Typ eerst een naam.' };
+            const q = vindOplossing(v); if (!q) return { ok:false, msg:'Deze naam herken ik niet als een goed oplosbaar zout. Typ de naam van het zout dat in de oplossing is opgelost.' };
+            const ba = opl('Ba', q[1]) === 's', pb = opl('Pb', q[1]) === 's';
+            if (!ba && !pb) return { ok:false, msg:'Met deze oplossing slaan de bariumionen en de lood(II)ionen allebei niet neer.' };
+            if (!ba) return { ok:false, msg:'Hiermee verwijder je de lood(II)ionen, maar de bariumionen blijven in de oplossing. Zoek een negatief ion dat met allebei slecht oplosbaar is.' };
+            if (!pb) return { ok:false, msg:'Hiermee verwijder je de bariumionen, maar de lood(II)ionen blijven in de oplossing. Zoek een negatief ion dat met allebei slecht oplosbaar is.' };
+            o.keuze = q; return { ok:true, msg:`Goed: ${ionHTML(ION[q[1]])} vormt met allebei een slecht oplosbaar zout. Na filtreren zijn de barium- en lood(II)ionen eruit.` }; },
+          goed: () => zoutVan(o.keuze || vb).naam, antwoord: () => 'bijvoorbeeld ' + zoutVan(vb).naam + '-oplossing (ook een sulfaat-, carbonaat- of fosfaatoplossing van natrium of kalium is goed)', hint:'Zoek in tabel 45A een kolom (negatief ion) met een s bij Ba²⁺ én bij Pb²⁺.' });
+        o.stappen.push(kzStap('Een leerling stelt een natriumchloride-oplossing voor. Is dat een goed idee?', [
+          { html:'Nee, want de bariumionen blijven dan in de oplossing.', g:true },
+          { html:'Ja, want chloride-ionen vormen met beide ionen een neerslag.', fb:'Kijk in tabel 45A bij Ba²⁺ en Cl⁻.' },
+          { html:'Nee, want natriumionen vormen een neerslag met nitraationen.', fb:'Alle nitraten lossen goed op.' },
+          { html:'Ja, want er ontstaat in elk geval een neerslag.', fb:'Er moeten twee soorten ionen weg. Verdwijnen ze allebei?' }], { vast:true, goedMsg:'Goed: bariumchloride lost goed op. En lood(II)chloride lost maar matig op, dus ook de lood(II)ionen verdwijnen niet helemaal.' }));
+        return o; })();
       const mk = Object.assign(maak, { ster:false });
-      return [D(verwijderOpdracht(kies([['Na','PO4'],['K','CO3'],['Na','SO4'],['K','OH']]), {}), 1), D(verwijderOpdracht(kies([['Pb','NO3'],['Ba','Cl'],['Cu','NO3'],['Zn','NO3'],['Ca','Cl']]), { weg:'kat' }), 1),
-        D(mk, 2), D(aantoonOpdracht(kies(['Cl','SO4','Ba','Ag','CO3','Pb','I'].filter(x => ION[x]))), 3), D(aantoonOpdracht(kies(['OH','Cu','PO4','Fe3','Br'].filter(x => ION[x]))), 3), D(welkZoutOpdracht(), 3)];
+      return [
+        B(D(verwijderOpdracht(kies([['Na','PO4'],['K','CO3'],['Na','SO4'],['K','OH']]), {}), 1)), B(D(mk, 2)), B(D(aantoonOpdracht(kies(['Cl','SO4','Ba','Ag','CO3','Pb','I'].filter(x => ION[x]))), 3)),
+        V(D(verwijderOpdracht(kies([['Pb','NO3'],['Ba','Cl'],['Cu','NO3'],['Zn','NO3'],['Ca','Cl']]), { weg:'kat' }), 1)), V(D(aantoonOpdracht(kies(['OH','Cu','PO4','Fe3','Br'].filter(x => ION[x]))), 3)), V(D(Object.assign(welkZoutOpdracht(), { ster:false }), 3)),
+        D(sterBaPb, 1)];
     }
     if (modus === 'exitB'){
       return [D(verwijderOpdracht(kies([['Zn','NO3'],['Cu','NO3'],['Fe3','Cl'],['Mg','Cl']]), { weg:'kat', titel:'Ionen verwijderen' }), 1), D(aantoonOpdracht(kies(['Ba','SO4','Br','Ag'].filter(x => ION[x]))), 3)];
     }
-    D(naar, 1); D(terug, 1); D(inv, 1); opdr.forEach(o => D(o, 2)); D(verw, 4); D(maak, 4); D(trib, 3);
-    return [naar, terug, inv].concat(opdr, [verw, maak, trib]);
+    return [
+      B(D(naar, 1)), B(D(inv, 1)), B(D(opdr[0], 2)), B(D(opdr[1], 2)), B(D(Object.assign(verw, { ster:false }), 4)),
+      V(D(terug, 1)), V(D(opdr[2], 2)), V(D(opdrZonder, 2)), V(D(opdr[3], 2)),
+      D(maak, 4), D(trib, 3)].filter(Boolean);
   }
 });
 
@@ -2564,7 +2653,7 @@ const LES = {
 /* =====================================================================
    Werkplaatsen 4.3a en 4.3b — Rekenen aan reacties (overmaat, ondermaat, rendement)
    ===================================================================== */
-const ATOOMMASSA = { H:1.008, C:12.01, N:14.01, O:16.00, Na:22.99, Mg:24.31, Al:26.98, S:32.06, Cl:35.45, K:39.10, Ca:40.08, Fe:55.85, Cu:63.55, Zn:65.38, Br:79.90 };
+const ATOOMMASSA = { H:1.008, C:12.01, N:14.01, O:16.00, Na:22.99, Mg:24.31, Al:26.98, S:32.06, Cl:35.45, K:39.10, Ca:40.08, Fe:55.85, Cu:63.55, Zn:65.38, Br:79.90, Ba:137.3 };
 function molmassa(f){
   /* eenvoudige formules met haakjes, bijv. Mg3N2, Ca(OH)2 */
   const stapel = [{}]; let i = 0;
@@ -2611,6 +2700,20 @@ function getalStap({ vr, waarde, eenheid, fouten = [], hint, antwoord, sf = 3, p
       return { ok:false, msg:'Nog niet goed. Controleer je berekening.' };
     },
     goed: () => fmt(waarde, sf), antwoord };
+}
+/* keuze uit opties (één of meer goed) */
+function kzStap(vr, opties, o = {}){
+  const opts = o.vast ? opties : schud(opties);
+  return { type:'keuze', meer: !!o.meer, vr: vr + (o.meer ? ' <i>Kies alle juiste.</i>' : ''), opties: opts, hint: o.hint || '',
+    check: v => {
+      if (!v || !v.length) return { ok:false, msg:'Kies een antwoord.' };
+      const sel = v.map(j => opts[j]);
+      if (sel.length === opts.filter(x => x.g).length && sel.every(x => x.g)) return { ok:true, msg: o.goedMsg };
+      const fb = sel.find(x => !x.g && x.fb); if (fb) return { ok:false, msg: fb.fb };
+      if (o.meer && sel.every(x => x.g)) return { ok:false, msg:'Je mist er nog een.' };
+      return { ok:false, msg:'Nog niet goed.' };
+    },
+    antwoord: () => opts.filter(x => x.g).map(x => x.html).join('; '), goed: () => opts.map((x, j) => x.g ? j : -1).filter(j => j >= 0) };
 }
 /* reacties: a A + b B → producten. geen reacties die al in de decks van 4.3 staan */
 const REK = [
@@ -2719,6 +2822,7 @@ WPS.push({
   exitSerie(){ return this.maakSerie('exitA'); },
   maakSerie(modus){
     const D = (o, d) => Object.assign(o, { doel:d });
+    const B = o => Object.assign(o, { fase:'basis' }), V = o => Object.assign(o, { fase:'verdieping' });
     const kop = S => `${vglRek(S.r)}<br>`;
     const molGeg = S => `Er is ${fmt(S.nA)} mol ${fH(S.r.A)} en ${fmt(S.nB)} mol ${fH(S.r.B)}.`;
     const massaGeg = S => `Er is ${fmt(S.mA)} g ${fH(S.r.A)} en ${fmt(S.mB)} g ${fH(S.r.B)}.`;
@@ -2734,12 +2838,22 @@ WPS.push({
     const overA = S => zetSim({ _S:S, titel:'Wat blijft er over?', ster:true, vraag: kop(S) + molGeg(S), stappen:[ondermaatStap(S), overMolStap(S)] });
     if (modus === 'a'){
       const o1 = wisselend();
-      return [D(ondermaat(nieuwMol(o1)), 1), D(ondermaat(nieuwMol(!o1)), 1), D(product(nieuwMol(!o1)), 2), D(product(nieuwMol(o1)), 2), D(heel(nieuwMol(wisselend())), 2), overA(nieuwMol(wisselend()))];
+      /* ★ hoeveel moet je bijdoen zodat alle A reageert? */
+      const S5 = nieuwMol(false), extra = S5.nodigB - S5.nB;
+      const aanvul = zetSim({ _S:S5, titel:'Genoeg toevoegen', ster:true, vraag: kop(S5) + molGeg(S5) + ` Je wilt dat al het ${fH(S5.r.A)} reageert.`, stappen:[nodigStap(S5),
+        getalStap({ vr:`Hoeveel mol ${fH(S5.r.B)} moet je minstens nog toevoegen?`, eenheid:'mol ' + subHTML(S5.r.B), waarde: extra,
+          fouten:[[S5.nodigB, 'Dit is wat er in totaal nodig is. Er is al een deel aanwezig.'], [S5.nB, 'Dit is wat er al aanwezig is. Hoeveel ontbreekt er nog?']],
+          hint:'Extra = nodig − aanwezig.', antwoord: () => `${fmt(S5.nodigB)} mol − ${fmt(S5.nB)} mol = ${fmt(extra)} mol ${fH(S5.r.B)}` })] });
+      return [
+        B(D(ondermaat(nieuwMol(o1)), 1)), B(D(product(nieuwMol(!o1)), 2)),
+        V(D(ondermaat(nieuwMol(!o1)), 1)), V(D(product(nieuwMol(o1)), 2)), V(D(heel(nieuwMol(wisselend())), 2)),
+        overA(nieuwMol(wisselend())), aanvul];
     }
     if (modus === 'exitA'){
       const o1 = wisselend();
       const sd = o => { o.stappen.forEach((st, k) => st.doel = k < 2 ? 1 : 2); return o; };
-      return [D(sd(product(nieuwMol(o1), 'Overmaat en product')), [1, 2]), D(sd(product(nieuwMol(!o1), 'Overmaat en product')), [1, 2])];
+      const h = heel(nieuwMol(o1)); h.stappen[0].doel = 2;
+      return [D(h, [1, 2]), D(sd(product(nieuwMol(!o1), 'Overmaat en product')), [1, 2])];
     }
     /* ---- 4.3b: massa's en rendement ---- */
     const maxi = S => zetSim({ _S:S, titel:'Maximale opbrengst', vraag: kop(S) + massaGeg(S) + ` Hoeveel gram ${fH(S.Pf)} ontstaat er maximaal?`, stappen:[nUitMassaStap(S, 'A'), nUitMassaStap(S, 'B'), ondermaatStap(S), massaProductStap(S)] });
@@ -2759,7 +2873,10 @@ WPS.push({
           antwoord: () => `m = ${br(fmt(p), '100')} × ${fmt(S.mP)} g = ${fmt(w)} g` })] }); };
     if (modus === 'b'){
       const o1 = wisselend();
-      return [D(maxi(nieuwMassa(o1)), 1), D(maxi(nieuwMassa(!o1)), 1), D(rend(nieuwMassa(wisselend())), 2), D(rend(nieuwMassa(wisselend())), 2), D(rendHeel(nieuwMassa(wisselend())), 2), overB(nieuwMassa(wisselend())), terug(nieuwMassa(wisselend()))];
+      return [
+        B(D(maxi(nieuwMassa(o1)), 1)), B(D(rend(nieuwMassa(wisselend())), 2)),
+        V(D(maxi(nieuwMassa(!o1)), 1)), V(D(rendHeel(nieuwMassa(wisselend())), 2)),
+        overB(nieuwMassa(wisselend())), terug(nieuwMassa(wisselend()))];
     }
     if (modus === 'exitB'){
       const S = nieuwMassa(wisselend()), w = werkVan(S);
