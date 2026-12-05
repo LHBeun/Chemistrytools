@@ -71,6 +71,9 @@ aside .voet .klein{font-size:11.5px;color:#6f859a}
 .oknop .dot.goed{background:var(--goed);border-color:var(--goed);color:#fff}
 .oknop .dot.ster{border-style:dashed}
 .oknop .rechts{margin-left:auto;font-size:13px;color:var(--grijs)}
+.oknop .fasekop{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--grijs);font-weight:700;margin:0 2px 0 8px}
+.oknop .fasekop:first-child{margin-left:0}
+.basisbanner{background:#eef5ea;border:1px solid #b9d3b0;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:14.5px}
 .opdkop{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;font-weight:700;color:var(--grijs);margin-bottom:4px}
 .opdkop .st{color:var(--goud)}
 .opdvraag{font-size:16px;margin-bottom:12px;color:var(--inkt)}
@@ -1906,9 +1909,9 @@ function nieuweSerie(w){
 function exitP(w){
   const key = w.id + '#E';
   if (!PER_WP[key]){
-    const volle = metZaad(STAAT.klascode && STAAT.klascode + '|' + w.id + '|exit', () => w.maakSerie()).filter(o => !o.ster && !o.geenExit);
+    const volle = metZaad(STAAT.klascode && STAAT.klascode + '|' + w.id + '|exit', () => w.exitSerie ? w.exitSerie() : w.maakSerie()).filter(o => !o.ster && !o.geenExit);
     const zonderSim = volle.filter(o => !o.stappen.some(st => st.type === 'sim')), metSim = volle.filter(o => o.stappen.some(st => st.type === 'sim'));
-    const serie = zonderSim.concat(metSim).slice(0, 3);
+    const serie = w.exitSerie ? volle : zonderSim.concat(metSim).slice(0, 3);
     PER_WP[key] = { serie, exit:true, serieNr:'E', sid: 'E' + (STAAT.klascode ? '@' + STAAT.klascode : '') + '#' + (Date.now() % 100000).toString(36), idx:0, st: serie.map(() => ({ stap:0, getoond:false, klaar:false, pogingen:{}, fout:{} })) };
     logSerie(w, PER_WP[key]);
   }
@@ -1960,9 +1963,14 @@ function renderOpdracht(w, p){
   if (p.exit && p.st.every(x => x.klaar)) h += `<div class="klaarbanner"><b>Exit-ticket klaar.</b> Klik links op <b>Inleveren: maak je code</b>.</div>`;
   else if (!p.exit && STAAT.voortgang[w.id] && STAAT.voortgang[w.id].klaar && p.st.every((x, k) => p.serie[k].ster || (x.klaar && !x.getoond)))
     h += `<div class="klaarbanner"><b>Werkplaats afgerond.</b> Probeer ook de ★-opdrachten, of oefen met een nieuwe serie.</div>`;
+  const FASENAAM = { basis:'Basis', verdieping:'Verdieping' };
+  const basisK = p.serie.map((x, k) => x.fase === 'basis' ? k : -1).filter(k => k >= 0);
+  if (!p.exit && basisK.length && basisK.every(k => p.st[k].klaar) && p.serie.some((x, k) => x.fase !== 'basis' && !p.st[k].klaar) && !(STAAT.voortgang[w.id] && STAAT.voortgang[w.id].klaar))
+    h += `<div class="basisbanner"><b>Basis klaar.</b> Ga door met de verdieping, of maak het exit-ticket als je docent dat zegt.</div>`;
   h += `<div class="oknop">` + p.serie.map((x, k) => {
-    const st = p.st[k];
-    return `<span class="dot ${k === p.idx ? 'on' : ''} ${st.klaar && !st.getoond ? 'goed' : ''} ${x.ster ? 'ster' : ''}" data-k="${k}" title="${x.titel}">${x.ster ? '★' : k + 1}</span>`;
+    const st = p.st[k], vorige = p.serie[k - 1], fase = x.ster ? 'ster' : x.fase;
+    const kop = !p.exit && x.fase && fase !== (vorige && (vorige.ster ? 'ster' : vorige.fase)) && FASENAAM[fase] ? `<span class="fasekop">${FASENAAM[fase]}</span>` : '';
+    return kop + `<span class="dot ${k === p.idx ? 'on' : ''} ${st.klaar && !st.getoond ? 'goed' : ''} ${x.ster ? 'ster' : ''}" data-k="${k}" title="${x.titel}">${x.ster ? '★' : k + 1}</span>`;
   }).join('') + (p.exit ? '' : `<span class="rechts"><button class="btn g klein" id="nieuweserie">Nieuwe serie</button></span>`) + `</div>`;
   h += `<div class="opdkop">${o.ster ? '<span class="st">★ </span>' : ''}${p.exit ? 'Exit-ticket ' : 'Opdracht '}${o.ster ? '★' : p.idx + 1}${o.ster ? '' : ' van ' + nTot} · ${o.titel}</div>`;
   if (o.vraag) h += `<div class="opdvraag">${o.vraag}</div>`;
@@ -2147,7 +2155,7 @@ const bijna = (a, b, tol) => Math.abs(a - b) <= tol;
 function meetlogHTML(){
   const w = WPS[STAAT.wp], rijen = METINGEN[w.id] || [];
   if (!rijen.length) return '<div class="kl">Nog geen metingen.</div>';
-  const kol = w.kolommen || ['T', 'CA', 'CB'];
+  const kol = KOLOMMEN || w.kolommen || ['T', 'CA', 'CB'];
   const kop = { T: 'T (K)', CA: '[A] (mol/L)', CB: '[B] (mol/L)', vast: 'beginstof A', kat: 'katalysator' };
   const waarde = (r, k) => k === 'vast' ? (r.vast ? (r.vast === 1 ? '1 blok' : r.vast === 4 ? '4 blokjes' : '16 korrels') : 'opgelost')
     : k === 'kat' ? ['geen', 'weinig', 'veel'][r.kat] : k === 'T' ? r.T : nl(r[k], 2);
@@ -2182,26 +2190,39 @@ $('#meetknop').onclick = startMeting;
 $('#beginknop').onclick = beginstand;
 $('#wisknop').onclick = () => { METINGEN[WPS[STAAT.wp].id] = []; toonMeetlog(); };
 
+let KOLOMMEN = null;
+function toonDelen(bron){
+  BOTS._delenKey = bron.delen.join(); KOLOMMEN = bron.kolommen || null;
+  $$('#simhouder .sh-deel').forEach(e => { e.style.display = bron.delen.includes(e.dataset.deel) ? '' : 'none'; });
+  if (!bron.delen.includes('diagram') && $('#chk-diagram').checked) $('#chk-diagram').click();
+  if (!bron.delen.includes('energie') && $('#chk-energie').checked) $('#chk-energie').click();
+  if (!bron.delen.includes('product') && $('#chk-product').checked) $('#chk-product').click();
+  $('#simsub').textContent = bron.simsub || 'A + B → AB';
+  toonMeetlog();
+}
 const BOTS = {
   init(host){
     const w = WPS[STAAT.wp];
     host.appendChild($('#simhouder'));
     if (BOTS._wp !== w.id){ BOTS._wp = w.id; meetBezig = null; $('#meetknop').disabled = false; beginstand(); }
-    $$('#simhouder .sh-deel').forEach(e => { e.style.display = w.delen.includes(e.dataset.deel) ? '' : 'none'; });
-    if (!w.delen.includes('diagram') && $('#chk-diagram').checked) $('#chk-diagram').click();
-    if (!w.delen.includes('energie') && $('#chk-energie').checked) $('#chk-energie').click();
-    if (!w.delen.includes('product') && $('#chk-product').checked) $('#chk-product').click();
-    $('#simsub').textContent = w.simsub || 'A + B → AB';
-    toonMeetlog();
+    BOTS._delenKey = null; toonDelen(w);
   },
-  opdracht(){}, update(){}, draw(){}
+  /* een werkplaats met opdrachten uit meerdere werkplaatsen: per opdracht de juiste knoppen tonen */
+  opdracht(o){
+    const w = WPS[STAAT.wp]; if (!w.perOpdracht) return;
+    const bron = o && o.delen ? o : w, key = bron.delen.join();
+    if (key === BOTS._delenKey) return;
+    if (BOTS._delenKey !== null){ meetBezig = null; $('#meetknop').disabled = false; beginstand(); }
+    toonDelen(bron);
+  },
+  update(){}, draw(){}
 };
 
 /* ---------- staptypen ---------- */
 function simStap(vr, test, hint, antwoord){
   return { type:'sim', vr, hint, check: () => test() ? { ok:true } : { ok:false, msg: hint }, antwoord: () => antwoord };
 }
-const gemeten = (wp, f) => (METINGEN[wp] || []).some(f);
+const gemeten = (wp, f) => (METINGEN[wp] || []).concat(WPS[STAAT.wp].id !== wp ? METINGEN[WPS[STAAT.wp].id] || [] : []).some(f);
 const lijstGemeten = (wp, sleutel, waarden, tol) => waarden.every(x => gemeten(wp, r => bijna(r[sleutel], x, tol) && isBegin(r, [sleutel])));
 const leerdoelen = (...l) => `<div class="leerdoelen"><b>Leerdoelen</b><ul>${l.map(x => x.startsWith('★') ? `<li class="ster">${x.slice(1).trim()}</li>` : `<li>${x}</li>`).join('')}</ul></div>`;
 
@@ -2532,6 +2553,100 @@ WPS.push({
         { html:'B', g:true }, { html:'A' }, { html:'geen van beide' }])]}
   ]
 });
+
+
+/* ================= Les 4.5b: alles samen, basis → verdieping → ★ ================= */
+{
+  const pak = (id, titel, extra) => { const w = WPS.find(x => x.id === id); const o = w.maakSerie().find(x => x.titel === titel);
+    return Object.assign(o, { delen: w.delen, kolommen: w.kolommen, simsub: w.simsub }, extra || {}); };
+  const B = o => Object.assign(o, { fase:'basis' }), V = o => Object.assign(o, { fase:'verdieping' });
+  const REDEN = [{ v:'bots', t:'meer botsingen per seconde' }, { v:'eff', t:'groter deel effectief' }, { v:'beide', t:'allebei' }];
+  const REDENTXT = { bots:'meer botsingen per seconde', eff:'een groter deel van de botsingen is effectief', beide:'meer botsingen per seconde én een groter deel effectief' };
+  /* één vaste redeneerstap: wat verandert er, het aantal botsingen per seconde of het deel dat effectief is? */
+  const redenOpdracht = (titel, sits) => {
+    const gekozen = schud(sits);
+    return { titel, vraag:'Elke verandering hieronder maakt de reactie sneller. Geef bij elke verandering aan waardoor.', stappen:[{ type:'selects', vr:'Kies bij elke verandering de reden.',
+      selects: gekozen.map(x => ({ lab: x[0], opties: REDEN })),
+      check: v => { if (v.some(x => !x)) return { ok:false, msg:'Kies bij elke verandering iets.' };
+        const fout = gekozen.findIndex((x, j) => v[j] !== x[1]); if (fout < 0) return { ok:true, msg:'Goed. Temperatuur doet allebei, een katalysator alleen het deel dat effectief is.' };
+        const [lab, goed] = gekozen[fout];
+        return { ok:false, msg: `Kijk nog eens naar "${lab.toLowerCase()}".` + (goed === 'bots' ? ' Bewegen de deeltjes daardoor sneller, of zijn er alleen meer deeltjes om tegenaan te botsen?' : goed === 'eff' ? ' Bewegen de deeltjes sneller of zijn er meer? Of verandert de activeringsenergie?' : ' Hier veranderen twee dingen tegelijk.') }; },
+      antwoord: () => gekozen.map(x => `${x[0]}: ${REDENTXT[x[1]]}`).join('<br>'), goed: () => gekozen.map(x => x[1]) }] };
+  };
+  const SIT_BOTS = [['Je gebruikt een oplossing met meer gram per liter.', 'bots'], ['Je maalt de vaste stof fijn.', 'bots'], ['Je gebruikt zuivere zuurstof in plaats van lucht.', 'bots'], ['Je gebruikt poeder in plaats van een blokje.', 'bots']];
+  const SIT_T = [['Je verwarmt het mengsel.', 'beide'], ['Je doet de proef bij 60 °C in plaats van bij 20 °C.', 'beide']];
+  const SIT_K = [['Je voegt een katalysator toe.', 'eff'], ['Je voegt een enzym toe dat de reactie katalyseert.', 'eff']];
+  const sitsVan = () => [kies(SIT_T), kies(SIT_K)].concat(schud(SIT_BOTS).slice(0, 2));
+  /* exit: nieuwe context waarin twee factoren tegelijk veranderen */
+  const CONTEXT2 = [
+    { titel:'Een bruistablet', vraag:'Een bruistablet reageert in water. Daarbij ontstaat koolstofdioxide. Een hele tablet in koud water bruist rustig. Dezelfde tablet, fijngemaakt en in warm water, is in een paar seconden weg.', fijn:'Bij de fijngemaakte tablet', warm:'In warm water' },
+    { titel:'Houtskool', vraag:'Een stuk houtskool gloeit in een barbecue rustig na. Houtskoolpoeder dat in een hete luchtstroom wordt geblazen, verbrandt in een felle steekvlam.', fijn:'Bij het poeder', warm:'In de hete luchtstroom' },
+    { titel:'Ontkalken', vraag:'Een grote kalkkorst in een waterkoker lost in koude azijn pas na een nacht op. Losse kalkschilfers in warme azijn zijn na tien minuten weg.', fijn:'Bij de losse schilfers', warm:'In warme azijn' }];
+  const context2 = () => { const c = kies(CONTEXT2);
+    return { titel: c.titel, vraag: c.vraag, stappen:[keuzeStap('Welke uitspraken verklaren het verschil met het botsende-deeltjesmodel? Kies alle juiste.', [
+      { html:`${c.fijn} zitten er meer deeltjes aan het oppervlak, dus zijn er meer botsingen per seconde.`, g:true },
+      { html:`${c.warm} bewegen de deeltjes sneller, dus botsen ze vaker.`, g:true },
+      { html:`${c.warm} heeft een groter deel van de botsingen genoeg energie om effectief te zijn.`, g:true },
+      { html:`${c.fijn} is een groter deel van de botsingen effectief.`, fb:'Fijner verdelen verandert niet hoe hard de deeltjes botsen.' },
+      { html:`${c.warm} is de activeringsenergie lager.`, fb:'De activeringsenergie hoort bij de reactie. Die verandert niet door de temperatuur.' },
+      { html:`${c.fijn} zijn er meer deeltjes.`, fb:'Het is dezelfde hoeveelheid stof. Wat verandert er wel?' }], { meer:true })] }; };
+  /* exit: energiediagram met katalysator, zonder plaatje */
+  const diagramExit = () => { const endo = Math.random() < 0.5;
+    return { titel:'Energiediagram met katalysator', vraag:`Een reactie is <b>${endo ? 'endotherm' : 'exotherm'}</b>. Je tekent het energiediagram zonder en met katalysator in één figuur.`, stappen:[keuzeStap('Welke uitspraken over dit energiediagram zijn juist? Kies alle juiste.', [
+      { html:'Met katalysator ligt de top lager.', g:true },
+      { html:`De reactieproducten liggen ${endo ? 'hoger' : 'lager'} dan de beginstoffen, met en zonder katalysator.`, g:true },
+      { html:'Het verschil in energie tussen beginstoffen en reactieproducten is met en zonder katalysator gelijk.', g:true },
+      { html:'Met katalysator liggen de reactieproducten lager.', fb:'Een katalysator verandert de beginstoffen en de reactieproducten niet, dus ook hun niveaus niet.' },
+      { html:'Met katalysator begint de pijl van de activeringsenergie bij de reactieproducten.' },
+      { html:`De reactieproducten liggen ${endo ? 'lager' : 'hoger'} dan de beginstoffen.` }], { meer:true })] }; };
+  WPS.unshift({
+    id:'les45b', titel:'Alles samen', par:'§ 4.5b · reactiesnelheid verklaren', sim: BOTS, perOpdracht:true,
+    delen: ['q', 'diagram', 'energie'],
+    uitleg: () => leerdoelen(
+        'Ik kan uitleggen dat een reactie alleen plaatsvindt bij een effectieve botsing, en wat de activeringsenergie is.',
+        'Ik kan in een energiediagram de activeringsenergie, de reactiewarmte en het effect van een katalysator aflezen.',
+        'Ik kan met het botsende-deeltjesmodel uitleggen waarom concentratie, verdelingsgraad, temperatuur en een katalysator de reactiesnelheid veranderen.') + `
+      <h3>Eén redenering voor alle factoren</h3>
+      <p>Een reactie gaat sneller als er meer <b>effectieve botsingen per seconde</b> zijn. Dat kan op twee manieren:</p>
+      <ul><li><b>Meer botsingen per seconde</b>: er zijn meer deeltjes per liter, of meer deeltjes aan het oppervlak, of de deeltjes bewegen sneller.</li>
+      <li><b>Een groter deel van de botsingen is effectief</b>: meer botsingen hebben genoeg energie om de activeringsenergie te halen.</li></ul>
+      <table class="data"><tr><th>factor</th><th>meer botsingen per seconde</th><th>groter deel effectief</th></tr>
+      <tr><td>hogere concentratie</td><td>ja</td><td>nee</td></tr><tr><td>fijnere verdeling</td><td>ja</td><td>nee</td></tr>
+      <tr><td>hogere temperatuur</td><td>ja</td><td>ja</td></tr><tr><td>katalysator</td><td>nee</td><td>ja: lagere activeringsenergie</td></tr></table>
+      <div class="kader">De opdrachten beginnen met een basisronde langs alle leerdoelen. Daarna volgen verdieping en ★.</div>`,
+    voorbeeld: {
+      vraag: 'Een ijzeren spijker roest in vochtige lucht pas na weken. Staalwol (heel dunne ijzerdraadjes) roest in dezelfde ruimte al na een paar dagen. Leg dit uit met het botsende-deeltjesmodel.',
+      stappen: [
+        'Welke factor verschilt? De temperatuur en de lucht zijn gelijk. Alleen de verdelingsgraad van het ijzer verschilt: staalwol is veel fijner verdeeld.',
+        'Wat gebeurt er met het aantal botsingen per seconde? Bij staalwol zitten veel meer ijzeratomen aan het oppervlak. Zuurstof- en watermoleculen botsen dus vaker tegen ijzeratomen.',
+        'Wat gebeurt er met het deel dat effectief is? Dat blijft gelijk: de deeltjes bewegen even snel. Meer botsingen per seconde geeft dus meer effectieve botsingen per seconde: staalwol roest sneller.'
+      ]
+    },
+    maakSerie(){
+      return [
+        B(pak('botsing', 'Uit de les: energiediagram')),
+        B(pak('botsing', 'Effectief of niet?')),
+        B(pak('botsing', 'Het energiediagram')),
+        B(pak('conc', 'Verklaren', { titel:'Concentratie verklaren' })),
+        B(pak('verdeling', 'Verklaren', { titel:'Verdelingsgraad verklaren' })),
+        B(pak('temp', 'Twee redenen', { titel:'Temperatuur: twee redenen' })),
+        B(pak('kat', 'Het energiediagram', { titel:'Katalysator en energiediagram' })),
+        V(redenOpdracht('Welke reden?', sitsVan())),
+        V(pak('conc', 'Een gloeiende houtspaander')),
+        V(pak('verdeling', 'Een stofexplosie')),
+        V(pak('temp', 'De koelkast')),
+        V(pak('kat', 'De autokatalysator')),
+        V(pak('botsing', 'Een knal')),
+        pak('botsing', 'De energieverdeling'),
+        pak('temp', 'De energieverdeling', { titel:'De energieverdeling bij hogere temperatuur' }),
+        pak('conc', 'Allebei meer'),
+        pak('verdeling', 'Even groot oppervlak'),
+        pak('kat', 'Wat de katalysator niet doet')
+      ];
+    },
+    exitSerie(){ return [context2(), diagramExit(), redenOpdracht('Welke reden?', sitsVan())]; }
+  });
+}
 
 /* ---------- start ---------- */
 $('#beamerknop').onclick = () => document.body.classList.toggle('beamer');
