@@ -532,21 +532,47 @@ const KLEUREN = ['#1c6fae','#d9534f','#2f9e57','#8e5bc7','#c98a00','#3aa6b9'];
 const kleur = id => KLEUREN[RX.sp.findIndex(x=>x.id===id)%KLEUREN.length];
 const zichtbareStoffen = () => RX.sp.filter(x=>x.ph!=='s' && !(x.f==='H2O'&&x.ph==='l'));
 let simL=null, simR=null;
+/* ---- Grafiekstijl A1 (hele suite): papier, schreefletter, zacht goudraster (mm) ---- */
+const A1 = { papier:'#fffdf8', raster:'#e2cfa6', as:'#4a4033', tekst:'#3a3127', font:'Georgia, serif' };
+function a1Stap(bereik, n){ const raw = bereik / n, p = Math.pow(10, Math.floor(Math.log10(raw))), q = raw / p; return (q < 1.5 ? 1 : q < 3 ? 2 : q < 7 ? 5 : 10) * p; }
+function a1Dec(stap){ return Math.max(0, -Math.floor(Math.log10(stap) + 1e-9)); }
+function a1Getal(x, d){ return Number(x).toLocaleString('nl-NL', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }); }
+/* raster tussen (L,T) en (L+gw,T+gh) voor waardebereik x0..x1 (stap xs) en y0..y1 (stap ys); fijn = 1/10, half = 1/2 van de stap */
+function a1Raster(c, L, T, gw, gh, x0, x1, xs, y0, y1, ys, fijn = true){
+  c.save(); c.fillStyle = A1.papier; c.fillRect(L, T, gw, gh); c.strokeStyle = A1.raster;
+  const X = x => L + (x - x0) / (x1 - x0) * gw, Y = y => T + gh - (y - y0) / (y1 - y0) * gh;
+  const lijnen = (a, b, st, f) => { const d = fijn ? st / 10 : st; const k0 = Math.ceil(a / d - 1e-6), k1 = Math.floor(b / d + 1e-6);
+    for (let k = k0; k <= k1; k++){ const r = ((k % 10) + 10) % 10; c.lineWidth = !fijn || r === 0 ? 1 : r === 5 ? 0.7 : 0.35; f(k * d); } };
+  lijnen(x0, x1, xs, x => { c.beginPath(); c.moveTo(X(x), T); c.lineTo(X(x), T + gh); c.stroke(); });
+  lijnen(y0, y1, ys, y => { c.beginPath(); c.moveTo(L, Y(y)); c.lineTo(L + gw, Y(y)); c.stroke(); });
+  c.strokeStyle = A1.as; c.lineWidth = 1.3; c.strokeRect(L, T, gw, gh); c.restore();
+}
+/* asverdeling + asopschriften */
+function a1Assen(c, L, T, gw, gh, x0, x1, xs, y0, y1, ys, xlab, ylab, o = {}){
+  const X = x => L + (x - x0) / (x1 - x0) * gw, Y = y => T + gh - (y - y0) / (y1 - y0) * gh;
+  c.save(); c.strokeStyle = A1.as; c.lineWidth = 1; c.fillStyle = A1.tekst; c.font = (o.px || 12) + 'px ' + A1.font;
+  const dx = o.xdec != null ? o.xdec : a1Dec(xs), dy = o.ydec != null ? o.ydec : a1Dec(ys);
+  c.textAlign = 'center'; c.textBaseline = 'top';
+  for (let k = Math.ceil(x0 / xs - 1e-6); k * xs <= x1 + xs * 1e-6; k++){ const x = k * xs; c.beginPath(); c.moveTo(X(x), T + gh); c.lineTo(X(x), T + gh + 4); c.stroke(); c.fillText(o.xfmt ? o.xfmt(x) : a1Getal(Math.abs(x) < xs * 1e-6 ? 0 : x, dx), X(x), T + gh + 7); }
+  c.textAlign = 'right'; c.textBaseline = 'middle';
+  for (let k = Math.ceil(y0 / ys - 1e-6); k * ys <= y1 + ys * 1e-6; k++){ const y = k * ys; c.beginPath(); c.moveTo(L - 4, Y(y)); c.lineTo(L, Y(y)); c.stroke(); c.fillText(o.yfmt ? o.yfmt(y) : a1Getal(Math.abs(y) < ys * 1e-6 ? 0 : y, dy), L - 7, Y(y)); }
+  c.font = ((o.px || 12) + 1.5) + 'px ' + A1.font; c.textAlign = 'center'; c.textBaseline = 'bottom';
+  if (xlab) c.fillText(xlab, L + gw / 2, o.xlabY || (T + gh + (o.px || 12) * 2 + 18));
+  if (ylab){ c.translate(o.ylabX || 14, T + gh / 2); c.rotate(-Math.PI / 2); c.textBaseline = 'middle'; c.fillText(ylab, 0, 0); }
+  c.restore();
+}
 function teken(cvId, sim, sel, p, isLinks){
   const cv=document.getElementById(cvId), dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
   cv.width=W*dpr; cv.height=H*dpr; const ctx=cv.getContext('2d'); ctx.scale(dpr,dpr);
-  ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
-  const ml=58, mr=12, mt=12, mb=38, gW=W-ml-mr, gH=H-mt-mb;
+  ctx.fillStyle=A1.papier; ctx.fillRect(0,0,W,H);
+  const ml=58, mr=12, mt=12, mb=40, gW=W-ml-mr, gH=H-mt-mb;
   let yMax=0.01; zichtbareStoffen().forEach(x=>{ if(sel.has(x.id)) yMax=Math.max(yMax,...sim.reeks[x.id]); });
-  yMax = mooiMax(yMax*1.05);
-  const xMax=sim.tEind, px=t=>ml+t/xMax*gW, py=c=>mt+gH*(1-c/yMax);
+  const ysA=a1Stap(yMax*1.05,5); yMax = Math.ceil(yMax*1.05/ysA-1e-9)*ysA;
+  const xMax=sim.tEind, xsA=a1Stap(xMax,6), px=t=>ml+t/xMax*gW, py=c=>mt+gH*(1-c/yMax);
   cv._geo={ml,mt,gW,gH,xMax,yMax,px,py,sim,sel};
-  ctx.strokeStyle='#eef0f3'; ctx.lineWidth=1; ctx.fillStyle='#64707d'; ctx.font='11px system-ui';
-  for(let i=0;i<=5;i++){ const y=mt+gH*i/5; ctx.beginPath(); ctx.moveTo(ml,y); ctx.lineTo(ml+gW,y); ctx.stroke(); ctx.textAlign='right'; ctx.fillText(fmt(yMax*(1-i/5),2).replace(/^0$/,'0'),ml-5,y+4); }
-  for(let i=0;i<=6;i++){ const x=ml+gW*i/6; ctx.beginPath(); ctx.moveTo(x,mt); ctx.lineTo(x,mt+gH); ctx.stroke(); ctx.textAlign='center'; ctx.fillText(fmt(xMax*i/6,3).replace(/,0+$/,''),x,mt+gH+15); }
-  ctx.strokeStyle='#8a94a3'; ctx.lineWidth=1.3; ctx.beginPath(); ctx.moveTo(ml,mt); ctx.lineTo(ml,mt+gH); ctx.lineTo(ml+gW,mt+gH); ctx.stroke();
-  ctx.fillStyle='#4a5462'; ctx.textAlign='center'; ctx.fillText('t (s)', ml+gW/2, H-5);
-  ctx.save(); ctx.translate(13,mt+gH/2); ctx.rotate(-Math.PI/2); ctx.fillText('c (mol/L)',0,0); ctx.restore();
+  a1Raster(ctx, ml, mt, gW, gH, 0, xMax, xsA, 0, yMax, ysA);
+  a1Assen(ctx, ml, mt, gW, gH, 0, xMax, xsA, 0, yMax, ysA, 't (s)', 'c (mol/L)', { xlabY: H-3 });
+  ctx.font='12px Georgia, serif';
   zichtbareStoffen().forEach(x=>{ if(!sel.has(x.id)) return; ctx.strokeStyle=kleur(x.id); ctx.lineWidth=2.2; ctx.beginPath(); sim.t.forEach((t,i)=>{ const X=px(t),Y=py(sim.reeks[x.id][i]); i?ctx.lineTo(X,Y):ctx.moveTo(X,Y); }); ctx.stroke(); });
   // echte raaklijn
   if(document.getElementById('toonRaak').checked){
@@ -566,8 +592,8 @@ function teken(cvId, sim, sel, p, isLinks){
   if(cv._muis){ const {X}=cv._muis; if(X>=ml && X<=ml+gW){ const t=(X-ml)/gW*xMax, i=Math.round(t/xMax*(sim.t.length-1));
     ctx.strokeStyle='#b0b7c1'; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(X,mt); ctx.lineTo(X,mt+gH); ctx.stroke(); ctx.setLineDash([]);
     let regels=[`t = ${fmt(sim.t[i],3)} s`]; zichtbareStoffen().forEach(x=>{ if(sel.has(x.id)){ regels.push(`[${platte(x.f)}] = ${fmt(sim.reeks[x.id][i],3)} mol/L`); ctx.fillStyle=kleur(x.id); ctx.beginPath(); ctx.arc(X,py(sim.reeks[x.id][i]),3.5,0,7); ctx.fill(); }});
-    ctx.font='12px system-ui'; const bw=Math.max(...regels.map(r=>ctx.measureText(r).width))+12, bh=regels.length*16+6; let bx=X+10; if(bx+bw>W) bx=X-bw-10;
-    ctx.fillStyle='rgba(255,255,255,.95)'; ctx.strokeStyle='#cfd5dc'; ctx.fillRect(bx,mt+4,bw,bh); ctx.strokeRect(bx,mt+4,bw,bh); ctx.fillStyle='#1f2933'; ctx.textAlign='left'; regels.forEach((r,k)=>ctx.fillText(r,bx+6,mt+20+k*16)); } }
+    ctx.font='12px Georgia, serif'; const bw=Math.max(...regels.map(r=>ctx.measureText(r).width))+12, bh=regels.length*16+6; let bx=X+10; if(bx+bw>W) bx=X-bw-10;
+    ctx.fillStyle='rgba(255,253,248,.96)'; ctx.strokeStyle='#c9b98f'; ctx.fillRect(bx,mt+4,bw,bh); ctx.strokeRect(bx,mt+4,bw,bh); ctx.fillStyle='#1f2933'; ctx.textAlign='left'; regels.forEach((r,k)=>ctx.fillText(r,bx+6,mt+20+k*16)); } }
 }
 function mooiMax(x){ const e=Math.pow(10,Math.floor(Math.log10(x))); for(const m of [1,1.2,1.5,2,2.5,3,4,5,6,8,10]) if(m*e>=x) return m*e; return 10*e; }
 function renderLinks(){ const p=refP(); simL=simuleer(p); teken('cvL',simL,selL,p,true); document.getElementById('badgeL').textContent = document.getElementById('toonRaak').checked ? `v₀ = ${fmt(v0Van(p))} mol/(L·s)` : ''; }
@@ -700,16 +726,15 @@ function tekenExpGrafiek(){
   const n=pts.length, sx=pts.reduce((a,p)=>a+p.x,0), sy=pts.reduce((a,p)=>a+p.y,0), sxx=pts.reduce((a,p)=>a+p.x*p.x,0), sxy=pts.reduce((a,p)=>a+p.x*p.y,0), syy=pts.reduce((a,p)=>a+p.y*p.y,0);
   const den=n*sxx-sx*sx, a=den?(n*sxy-sx*sy)/den:0, b=(sy-a*sx)/n, ssTot=syy-sy*sy/n, ssRes=pts.reduce((s,p)=>s+(p.y-a*p.x-b)**2,0), r2=ssTot>0?1-ssRes/ssTot:1;
   const cv=document.getElementById('cvExp'), dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; cv.width=W*dpr; cv.height=H*dpr; const ctx=cv.getContext('2d'); ctx.scale(dpr,dpr);
-  ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
-  const ml=70, mr=14, mt=12, mb=34, gW=W-ml-mr, gH=H-mt-mb;
+  ctx.fillStyle=A1.papier; ctx.fillRect(0,0,W,H);
+  const ml=70, mr=14, mt=12, mb=40, gW=W-ml-mr, gH=H-mt-mb;
   let x0=Math.min(...pts.map(p=>p.x)), x1=Math.max(...pts.map(p=>p.x)), y0=Math.min(...pts.map(p=>p.y)), y1=Math.max(...pts.map(p=>p.y));
   if(xk!=='inv'&&xk!=='ln'&&x0>0) x0=0; if(yk==='lin'&&y0>0) y0=0;
   const dx=(x1-x0)*0.08||1, dy=(y1-y0)*0.08||1; x0-= (x0===0?0:dx); x1+=dx; y0-=(y0===0?0:dy); y1+=dy;
+  const xsE=a1Stap(x1-x0,5), ysE=a1Stap(y1-y0,4); x0=Math.floor(x0/xsE+1e-9)*xsE; x1=Math.ceil(x1/xsE-1e-9)*xsE; y0=Math.floor(y0/ysE+1e-9)*ysE; y1=Math.ceil(y1/ysE-1e-9)*ysE;
   const px=x=>ml+(x-x0)/(x1-x0)*gW, py=y=>mt+gH*(1-(y-y0)/(y1-y0));
-  ctx.strokeStyle='#eef0f3'; ctx.fillStyle='#64707d'; ctx.font='11px system-ui';
-  for(let i=0;i<=4;i++){ const y=mt+gH*i/4; ctx.beginPath(); ctx.moveTo(ml,y); ctx.lineTo(ml+gW,y); ctx.stroke(); ctx.textAlign='right'; ctx.fillText(fmt(y1-(y1-y0)*i/4,3),ml-5,y+4); }
-  for(let i=0;i<=5;i++){ const x=ml+gW*i/5; ctx.beginPath(); ctx.moveTo(x,mt); ctx.lineTo(x,mt+gH); ctx.stroke(); ctx.textAlign='center'; ctx.fillText(fmt(x0+(x1-x0)*i/5,3),x,mt+gH+15); }
-  ctx.strokeStyle='#8a94a3'; ctx.beginPath(); ctx.moveTo(ml,mt); ctx.lineTo(ml,mt+gH); ctx.lineTo(ml+gW,mt+gH); ctx.stroke();
+  a1Raster(ctx, ml, mt, gW, gH, x0, x1, xsE, y0, y1, ysE);
+  a1Assen(ctx, ml, mt, gW, gH, x0, x1, xsE, y0, y1, ysE, '', '');
   ctx.strokeStyle='#d9822b'; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.moveTo(px(x0),py(a*x0+b)); ctx.lineTo(px(x1),py(a*x1+b)); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle='#1c6fae'; pts.forEach(p=>{ ctx.beginPath(); ctx.arc(px(p.x),py(p.y),4.5,0,7); ctx.fill(); });
   const kwal = r2>0.995?'rechte lijn':r2>0.97?'bijna een rechte lijn':'géén rechte lijn';
@@ -1018,16 +1043,14 @@ function check5(stil){
 function tekenArr(pts){
   const cv=document.getElementById('cv5'); cv.classList.remove('verborgen');
   const f=fit(pts), dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; cv.width=W*dpr; cv.height=H*dpr; const ctx=cv.getContext('2d'); ctx.scale(dpr,dpr);
-  ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
-  const ml=70,mr=16,mt=14,mb=40,gW=W-ml-mr,gH=H-mt-mb;
+  ctx.fillStyle=A1.papier; ctx.fillRect(0,0,W,H);
+  const ml=74,mr=16,mt=14,mb=44,gW=W-ml-mr,gH=H-mt-mb;
   let x0=Math.min(...pts.map(p=>p.x)), x1=Math.max(...pts.map(p=>p.x)), y0=Math.min(...pts.map(p=>p.y)), y1=Math.max(...pts.map(p=>p.y));
   const dx=(x1-x0)*0.12, dy=(y1-y0)*0.12; x0-=dx; x1+=dx; y0-=dy; y1+=dy;
+  const xsA=a1Stap(x1-x0,5), ysA=a1Stap(y1-y0,4); x0=Math.floor(x0/xsA+1e-9)*xsA; x1=Math.ceil(x1/xsA-1e-9)*xsA; y0=Math.floor(y0/ysA+1e-9)*ysA; y1=Math.ceil(y1/ysA-1e-9)*ysA;
   const px=x=>ml+(x-x0)/(x1-x0)*gW, py=y=>mt+gH*(1-(y-y0)/(y1-y0));
-  ctx.font='11px system-ui'; ctx.fillStyle='#64707d'; ctx.strokeStyle='#eef0f3';
-  for(let i=0;i<=4;i++){ const y=mt+gH*i/4; ctx.beginPath(); ctx.moveTo(ml,y); ctx.lineTo(ml+gW,y); ctx.stroke(); ctx.textAlign='right'; ctx.fillText(fmtD(y1-(y1-y0)*i/4,2),ml-5,y+4); }
-  for(let i=0;i<=5;i++){ const x=ml+gW*i/5; ctx.beginPath(); ctx.moveTo(x,mt); ctx.lineTo(x,mt+gH); ctx.stroke(); ctx.textAlign='center'; ctx.fillText(fmt(x0+(x1-x0)*i/5,4),x,mt+gH+15); }
-  ctx.strokeStyle='#8a94a3'; ctx.beginPath(); ctx.moveTo(ml,mt); ctx.lineTo(ml,mt+gH); ctx.lineTo(ml+gW,mt+gH); ctx.stroke();
-  ctx.fillStyle='#4a5462'; ctx.textAlign='center'; ctx.fillText('1/T (K⁻¹)',ml+gW/2,H-6); ctx.save(); ctx.translate(14,mt+gH/2); ctx.rotate(-Math.PI/2); ctx.fillText('ln k',0,0); ctx.restore();
+  a1Raster(ctx, ml, mt, gW, gH, x0, x1, xsA, y0, y1, ysA);
+  a1Assen(ctx, ml, mt, gW, gH, x0, x1, xsA, y0, y1, ysA, '1/T (K⁻¹)', 'ln k', { xlabY: H-3, ylabX: 13 });
   ctx.strokeStyle='#d9822b'; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.moveTo(px(x0),py(f.a*x0+f.b)); ctx.lineTo(px(x1),py(f.a*x1+f.b)); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle='#1c6fae'; pts.forEach(p=>{ ctx.beginPath(); ctx.arc(px(p.x),py(p.y),5,0,7); ctx.fill(); });
   document.getElementById('fit5').innerHTML=`Beste rechte lijn door jouw punten: helling = ${fmt(f.a,4)} K, snijpunt = ${fmt(f.b,4)}`;
