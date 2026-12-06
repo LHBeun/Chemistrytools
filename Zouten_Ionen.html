@@ -1216,10 +1216,10 @@ const SMELTBAAR = new Set(['NaCl','KBr','CaCl2','MgCl2','K2SO4','Na2CO3','BaCl2'
 const BX = 150, BY = 70, BW = 300, BH = 290;   /* bekerglas */
 const SIM2 = {
   init(host){
-    this.z = zout(ION.Ca, ION.Cl); this.meter = false; this.geheim = null;
+    this.z = zout(ION.Ca, ION.Cl); this.meter = false; this.fout = false; this.geheim = null;
     host.innerHTML = `<div class="simkop"><b>Oplossen, indampen, smelten</b><span>deeltjesmodel</span></div>
       <div class="ctrl"><label>Zout <select class="sel" id="s2z">${ZOUTEN_G.map(([k, a]) => { const z = zout(ION[k], ION[a]); return `<option value="${k}|${a}">${z.naam} (${subUni(z.f)})</option>`; }).join('')}</select></label></div>
-      <div class="ctrl"><button class="btn" id="s2los">Los op in water</button><button class="btn" id="s2damp">Damp in</button><button class="btn" id="s2smelt">Verhit tot smelten</button><button class="btn g" id="s2koel">Laat afkoelen</button><button class="btn g" id="s2meter">Stroommeter: uit</button></div>
+      <div class="ctrl"><button class="btn" id="s2los">Los op in water</button><button class="btn" id="s2damp">Damp in</button><button class="btn" id="s2smelt">Verhit tot smelten</button><button class="btn g" id="s2koel">Laat afkoelen</button><button class="btn g" id="s2meter">Stroommeter: uit</button><button class="btn g" id="s2fout" title="Alleen met de stroommeter aan en een opgelost zout">Fout model: zout als deeltjes</button></div>
       <div class="doek" id="s2doek"></div>
       <div class="vgl" id="s2vgl"></div>
       <div class="waarneming" id="s2w"></div>`;
@@ -1229,10 +1229,12 @@ const SIM2 = {
     $('#s2damp').onclick = () => this.indampen();
     $('#s2smelt').onclick = () => this.smelten();
     $('#s2koel').onclick = () => this.afkoelen();
-    $('#s2meter').onclick = () => { this.meter = !this.meter; $('#s2meter').textContent = 'Stroommeter: ' + (this.meter ? 'aan' : 'uit'); this.stat(); };
+    $('#s2meter').onclick = () => { this.meter = !this.meter; $('#s2meter').textContent = 'Stroommeter: ' + (this.meter ? 'aan' : 'uit'); if (!this.meter) this.zetFout(false); this.stat(); };
+    $('#s2fout').onclick = () => this.zetFout(!this.fout);
     this.zet('Ca', 'Cl');
   },
   zet(k, a){
+    this.fout = false; this.groepen = null;
     this.z = zout(ION[k], ION[a]); $('#s2z').value = k + '|' + a;
     const per = this.z.nk + this.z.na, nfu = Math.max(2, Math.min(5, Math.round(12 / per)));
     this.ionen = []; this.water = []; this.modus = 'vast'; this.fase = 'vast'; this.niveau = 0; this.temp = 0; this.klok = 0; this.weg = 0;
@@ -1261,10 +1263,32 @@ const SIM2 = {
     this.losVolgorde = this.ionen.slice().sort((a, b) => a.ly - b.ly || Math.abs(b.lx - 300) - Math.abs(a.lx - 300));
     this.stat();
   },
-  indampen(){ if (this.modus === 'opgelost' || this.modus === 'oplossen'){ this.modus = 'indampen'; this.klok = 0; this.stat(); } },
+  indampen(){ if (this.modus === 'opgelost' || this.modus === 'oplossen'){ this.zetFout(false); this.modus = 'indampen'; this.klok = 0; this.stat(); } },
   smelten(){ if (this.modus === 'vast' && SMELTBAAR.has(this.z.f)){ this.modus = 'smelten'; this.klok = 0; this.stat(); } },
   afkoelen(){ if (this.modus === 'gesmolten' || this.modus === 'smelten'){ this.modus = 'afkoelen'; this.klok = 0; this.stat(); } },
-  stroom(){ return this.meter && (this.modus === 'opgelost' || this.modus === 'gesmolten') ? 0.35 : 0; },
+  stroom(){ return this.meter && !this.fout && (this.modus === 'opgelost' || this.modus === 'gesmolten') ? 0.35 : 0; },
+  /* fout model: de ionen van één formule-eenheid blijven als één neutraal "zoutdeeltje" bij elkaar */
+  zetFout(aan){
+    aan = !!aan && this.meter && this.modus === 'opgelost';
+    if (aan === this.fout){ this.stat(); return; }
+    this.fout = aan;
+    if (aan){
+      const kat = this.ionen.filter(i => i.ion.q > 0), an = this.ionen.filter(i => i.ion.q < 0), nk = this.z.nk, na = this.z.na;
+      this.groepen = [];
+      for (let g = 0; g * nk < kat.length; g++){
+        const leden = kat.slice(g * nk, g * nk + nk).concat(an.slice(g * na, g * na + na)), kop = leden[0];
+        leden.forEach((i, k) => { i.gr = { kop, dx: k ? Math.cos(k / (leden.length - 1) * 6.283) * (kop.r + i.r - 2) * (leden.length > 2 ? 1 : 1) : 0, dy: k ? Math.sin(k / (leden.length - 1) * 6.283) * (kop.r + i.r - 2) : 0 }; });
+        if (leden.length === 2) leden[1].gr.dy = 0, leden[1].gr.dx = kop.r + leden[1].r - 2;
+        this.groepen.push({ kop, leden, R: 2 * leden.reduce((m, i) => Math.max(m, Math.hypot(i.gr.dx, i.gr.dy) + i.r), 0) });
+      }
+      for (const m of this.water) m.bind = null;
+    } else {
+      for (const i of this.ionen) delete i.gr;
+      this.groepen = null;
+      if (this.modus === 'opgelost') for (const i of this.ionen) this.hydrateer(i);
+    }
+    this.stat();
+  },
   stat(){
     const z = this.z, v = $('#s2vgl'), w = $('#s2w');
     const geheim = this.geheim && this.geheim.has(z.f);
@@ -1272,8 +1296,14 @@ const SIM2 = {
     v.innerHTML = geheim && ['oplossen','opgelost','indampen'].includes(this.modus) ? '<span style="font-size:14px;color:#7a756b;font-family:var(--sans)">De vergelijking van dit zout hoort bij de opdracht en verschijnt als je de opdracht hebt gedaan.</span>' : vh;
     const toestand = { vast:'Vast zout: de ionen zitten vast in het ionrooster.', oplossen:'Het ionrooster valt uit elkaar. Watermoleculen omringen de ionen.', opgelost:'Een oplossing: de ionen zijn omringd door watermoleculen en kunnen vrij bewegen.',
       indampen:'Het water verdampt. De ionen vormen weer een ionrooster.', smelten:'Het zout wordt verhit. De ionen trillen steeds heftiger.', gesmolten:'Gesmolten zout: de ionen kunnen langs elkaar bewegen.', afkoelen:'Het zout koelt af en wordt weer vast.' }[this.modus];
-    const meterTxt = this.meter ? (this.stroom() ? ' De stroommeter geeft een stroom aan.' : ' De stroommeter geeft geen stroom aan.') : '';
-    w.innerHTML = toestand + meterTxt;
+    let meterTxt = '';
+    if (this.meter){
+      if (this.stroom()) meterTxt = ' De stroommeter geeft een stroom aan. De positieve ionen bewegen naar de negatieve elektrode, de negatieve ionen naar de positieve: los van elkaar en in tegengestelde richting.';
+      else if (this.modus === 'vast') meterTxt = ' De stroommeter geeft geen stroom aan: de ionen kunnen niet naar de elektroden bewegen.';
+      else meterTxt = ' De stroommeter geeft geen stroom aan.';
+    }
+    w.innerHTML = this.fout ? '<b style="color:#b4473a">Fout model: zout als neutrale deeltjes.</b> De stroommeter geeft geen stroom aan. Maar een echte zoutoplossing geleidt wél: dit model klopt niet.' : toestand + meterTxt;
+    const fk = $('#s2fout'); fk.textContent = this.fout ? 'Terug naar losse ionen' : 'Fout model: zout als deeltjes'; fk.disabled = !this.fout && !(this.meter && this.modus === 'opgelost');
     $('#s2damp').disabled = !(this.modus === 'opgelost' || this.modus === 'oplossen');
     $('#s2los').disabled = this.modus !== 'vast'; $('#s2smelt').disabled = this.modus !== 'vast' || !SMELTBAAR.has(z.f);
     if (this.modus === 'vast' && !SMELTBAAR.has(z.f)) w.innerHTML += ' <span style="color:#7a756b">Dit zout ontleedt bij verhitten voordat het smelt; kies een ander zout om te smelten.</span>';
@@ -1312,10 +1342,11 @@ const SIM2 = {
     for (const i of this.ionen){
       if (i.vrij){
         i.vx += rnd(-1, 1) * 420 * dt; i.vy += rnd(-1, 1) * 420 * dt;
-        if (I) i.vx += (i.ion.q > 0 ? -1 : 1) * 28 * dt;
+        if (I){ const doelX = i.ion.q > 0 ? BX + 59 : BX + BW - 59, d = Math.abs(i.x - doelX); i.vx += (i.ion.q > 0 ? -1 : 1) * 70 * Math.max(0, Math.min(1, (d - 40) / 110)) * dt; }
+        if (i.gr && i.gr.kop !== i) continue;
         i.vx *= Math.pow(0.35, dt); i.vy *= Math.pow(0.35, dt);
         i.x += i.vx * dt; i.y += i.vy * dt;
-        const m = i.r + 12;
+        const m = i.gr ? i.r + 44 : i.r + 12;
         if (i.x < BX + m){ i.x = BX + m; i.vx = Math.abs(i.vx); } if (i.x > BX + BW - m){ i.x = BX + BW - m; i.vx = -Math.abs(i.vx); }
         if (i.y < yMin + 4){ i.y = yMin + 4; i.vy = Math.abs(i.vy); } if (i.y > BY + BH - m){ i.y = BY + BH - m; i.vy = -Math.abs(i.vy); }
       } else {
@@ -1323,8 +1354,16 @@ const SIM2 = {
         i.x = lerp(i.x, i.lx, k); i.y = lerp(i.y, i.ly, k);
       }
     }
+    /* fout model: leden volgen hun kop; groepen stoten elkaar af */
+    if (this.groepen){
+      for (const g of this.groepen) for (const i of g.leden) if (i !== g.kop){ i.x = g.kop.x + i.gr.dx; i.y = g.kop.y + i.gr.dy; }
+      for (let a = 0; a < this.groepen.length; a++) for (let b = a + 1; b < this.groepen.length; b++){
+        const p = this.groepen[a].kop, q = this.groepen[b].kop, dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, min = (this.groepen[a].R + this.groepen[b].R) / 2 + 10;
+        if (d < min){ const f = (min - d) / 2; p.x -= dx / d * f; p.y -= dy / d * f; q.x += dx / d * f; q.y += dy / d * f; }
+      }
+    }
     /* ionen botsen niet door elkaar heen (eenvoudig afstoten) */
-    for (let a = 0; a < this.ionen.length; a++) for (let b = a + 1; b < this.ionen.length; b++){
+    for (let a = 0; a < this.ionen.length && !this.groepen; a++) for (let b = a + 1; b < this.ionen.length; b++){
       const p = this.ionen[a], q = this.ionen[b]; if (!p.vrij || !q.vrij) continue;
       const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, min = p.r + q.r + (smelt ? 4 : 22);
       if (d < min){ const f = (min - d) / 2; p.x -= dx / d * f; p.y -= dy / d * f; q.x += dx / d * f; q.y += dy / d * f; }
@@ -1372,6 +1411,16 @@ const SIM2 = {
     }
     for (const m of this.water) if (m.bind) tekenWater(c, m.x, m.y, m.h, 0.95 * m.a, 1.05);
     tekenBeker(c, BX, BY, BW, BH);
+    /* pijltjes: richting waarin elk ion getrokken wordt */
+    if (this.stroom()){
+      c.save(); c.lineWidth = 2.2;
+      for (const i of this.ionen){ if (!i.vrij) continue;
+        const r = i.ion.q > 0 ? -1 : 1, x0 = i.x + r * (i.r + 5), x1 = x0 + r * 16, kl = i.ion.q > 0 ? '#3b6fa8' : '#b4473a';
+        c.strokeStyle = kl; c.fillStyle = kl; c.beginPath(); c.moveTo(x0, i.y); c.lineTo(x1, i.y); c.stroke();
+        c.beginPath(); c.moveTo(x1 + r * 6, i.y); c.lineTo(x1, i.y - 4.5); c.lineTo(x1, i.y + 4.5); c.closePath(); c.fill(); }
+      c.restore();
+    }
+    if (this.fout){ c.save(); c.strokeStyle = '#b4473a'; c.lineWidth = 2.5; c.setLineDash([9, 6]); c.strokeRect(BX - 14, BY - 6, BW + 28, BH + 14); c.restore(); }
     /* stroommeter */
     if (this.meter){
       const I = this.stroom();
@@ -1382,6 +1431,10 @@ const SIM2 = {
       tekst(c, (I ? '0,35' : '0,00') + ' A', 300, 22, { px:16, vet:true, kleur: I ? '#255c3d' : '#5d5a52' });
       tekst(c, '−', BX + 59, BY - 50, { px:16, vet:true, kleur:'#3b6fa8' }); tekst(c, '+', BX + BW - 59, BY - 50, { px:16, vet:true, kleur:'#b4473a' });
       c.restore();
+    }
+    if (this.fout){
+      c.save(); c.fillStyle = '#fff'; c.strokeStyle = '#b4473a'; c.lineWidth = 1.5; c.beginPath(); c.roundRect(300 - 118, BY + 6, 236, 26, 6); c.fill(); c.stroke(); c.restore();
+      tekst(c, '✗ zo níét: dit model klopt niet', 300, BY + 19, { px:14, vet:true, kleur:'#b4473a' });
     }
     tekst(c, { vast:'vast zout', oplossen:'oplossen', opgelost:'oplossing', indampen:'indampen', smelten:'verhitten', gesmolten:'gesmolten zout', afkoelen:'afkoelen' }[this.modus], 300, BY + BH + 22, { i:true });
   }
@@ -1496,6 +1549,14 @@ WPS.push({
       const st = (id, wat) => Object.assign({}, hydra(id).stappen[0], { vr:`Welke kant van het watermolecuul wijst naar het ${wat}, en welke lading heeft die kant?` });
       return { titel:'Hydratatie', vraag:`Je lost <b>${zz.naam}</b> op in water. Alle ionen worden omringd door watermoleculen.`,
         stappen:[st(k, ionNaam(ION[k]) + ' (' + ionHTML(ION[k]) + ')'), st(a, ionNaam(ION[a]) + ' (' + ionHTML(ION[a]) + ')')] }; };
+    /* 4.2a: het foute model (zout als neutrale deeltjes) in de simulatie */
+    const foutModel = () => ({ titel:'Een fout model', vraag:'Kies in de simulatie een zout en los het op. Zet de stroommeter aan en kies <b>Fout model: zout als deeltjes</b>.', stappen:[
+      kzStap('Leg uit waarom de stroommeter in dit model geen stroom aangeeft.', [
+        { html:'Een zoutdeeltje is als geheel neutraal: het beweegt niet naar een elektrode.', g:true },
+        { html:'Er zitten geen ionen meer in de oplossing.', fb:'De ionen zijn er nog wel: neem de simulatie nog eens waar. Wat is de lading van het geheel?' },
+        { html:'De watermoleculen houden de stroom tegen.', fb:'Met losse ionen in water is er wel stroom. Het water is dus niet het probleem.' },
+        { html:'De deeltjes zijn te groot om te bewegen.', fb:'De deeltjes bewegen wel: alleen niet naar een elektrode. Waarom niet?' }],
+        { goedMsg:'Goed: + en − worden even hard, in tegengestelde richting getrokken. Er is geen transport van lading. Een zoutoplossing geleidt wél, dus de ionen moeten los van elkaar zitten.' })] });
     /* ★ 4.2a: welke oplossing geleidt beter? */
     const sterGeleid = () => { const [a1, a2] = kies([['Na','Ca'], ['K','Mg'], ['Na','Al']]); const z1 = z(a1, 'Cl'), z2 = z(a2, 'Cl'); const n1 = z1.nk + z1.na, n2 = z2.nk + z2.na;
       return { titel:'Welke geleidt beter?', ster:true, vraag:`Je hebt twee bekerglazen met elk 1,0 L oplossing. In het ene glas is 0,10 mol ${z1.naam} (${z1.html}) opgelost, in het andere 0,10 mol ${z2.naam} (${z2.html}).`, stappen:[
@@ -1533,7 +1594,7 @@ WPS.push({
           hint:'Begin met de formule van het hydraat met (s). Rechts de ionen met (aq) en het kristalwater als H2O(l).' }] }; };
     if (modus === 'a') return [
       B(D(opl1, 1)), B(D(hydra(kies(['Mg','Na','Al','K','Ca'])), 2)), B(D(hydra(kies(['Cl','Br','SO4','NO3','I'])), 2)),
-      V(D(opl2, 1)), V(D(Object.assign(tel, { ster:false }), 1)), V(D(hydZout([['Mg','NO3'],['Al','Cl'],['Ca','Br'],['K','SO4'],['Fe3','Cl'],['Zn','NO3']]), 2)), V(D(geleid(), 2)),
+      V(D(opl2, 1)), V(D(Object.assign(tel, { ster:false }), 1)), V(D(hydZout([['Mg','NO3'],['Al','Cl'],['Ca','Br'],['K','SO4'],['Fe3','Cl'],['Zn','NO3']]), 2)), V(D(geleid(), 2)), V(D(foutModel(), 2)),
       D(sterGeleid(), 2)];
     if (modus === 'exitA'){ const e1 = (() => { const zz = z(...kies([['Al','SO4'],['Fe3','SO4'],['NH4','PO4']])); return { titel:'Oplosvergelijking', kat:zz.kat.id, an:zz.an.id, geheim:[zz.f],
         vraag:`Geef de vergelijking van het oplossen van <b>${zz.naam}</b> in water.`, stappen:[vglStap('Oplosvergelijking:', oplosVgl(zz), '')] }; })();
