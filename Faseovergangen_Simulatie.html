@@ -1040,6 +1040,36 @@ function findNearestByTd(targetTd) {
   return nearest;
 }
 
+/* ---- Grafiekstijl A1 (hele suite): papier, schreefletter, zacht goudraster (mm) ---- */
+const A1 = { papier:'#fffdf8', raster:'#e2cfa6', as:'#4a4033', tekst:'#3a3127', font:'Georgia, serif' };
+function a1Stap(bereik, n){ const raw = bereik / n, p = Math.pow(10, Math.floor(Math.log10(raw))), q = raw / p; return (q < 1.5 ? 1 : q < 3 ? 2 : q < 7 ? 5 : 10) * p; }
+function a1Dec(stap){ return Math.max(0, -Math.floor(Math.log10(stap) + 1e-9)); }
+function a1Getal(x, d){ return Number(x).toLocaleString('nl-NL', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }); }
+/* raster tussen (L,T) en (L+gw,T+gh) voor waardebereik x0..x1 (stap xs) en y0..y1 (stap ys); fijn = 1/10, half = 1/2 van de stap */
+function a1Raster(c, L, T, gw, gh, x0, x1, xs, y0, y1, ys, fijn = true){
+  c.save(); c.fillStyle = A1.papier; c.fillRect(L, T, gw, gh); c.strokeStyle = A1.raster;
+  const X = x => L + (x - x0) / (x1 - x0) * gw, Y = y => T + gh - (y - y0) / (y1 - y0) * gh;
+  const lijnen = (a, b, st, f) => { const d = fijn ? st / 10 : st; const k0 = Math.ceil(a / d - 1e-6), k1 = Math.floor(b / d + 1e-6);
+    for (let k = k0; k <= k1; k++){ const r = ((k % 10) + 10) % 10; c.lineWidth = !fijn || r === 0 ? 1 : r === 5 ? 0.7 : 0.35; f(k * d); } };
+  lijnen(x0, x1, xs, x => { c.beginPath(); c.moveTo(X(x), T); c.lineTo(X(x), T + gh); c.stroke(); });
+  lijnen(y0, y1, ys, y => { c.beginPath(); c.moveTo(L, Y(y)); c.lineTo(L + gw, Y(y)); c.stroke(); });
+  c.strokeStyle = A1.as; c.lineWidth = 1.3; c.strokeRect(L, T, gw, gh); c.restore();
+}
+/* asverdeling + asopschriften */
+function a1Assen(c, L, T, gw, gh, x0, x1, xs, y0, y1, ys, xlab, ylab, o = {}){
+  const X = x => L + (x - x0) / (x1 - x0) * gw, Y = y => T + gh - (y - y0) / (y1 - y0) * gh;
+  c.save(); c.strokeStyle = A1.as; c.lineWidth = 1; c.fillStyle = A1.tekst; c.font = (o.px || 12) + 'px ' + A1.font;
+  const dx = o.xdec != null ? o.xdec : a1Dec(xs), dy = o.ydec != null ? o.ydec : a1Dec(ys);
+  c.textAlign = 'center'; c.textBaseline = 'top';
+  for (let k = Math.ceil(x0 / xs - 1e-6); k * xs <= x1 + xs * 1e-6; k++){ const x = k * xs; c.beginPath(); c.moveTo(X(x), T + gh); c.lineTo(X(x), T + gh + 4); c.stroke(); c.fillText(o.xfmt ? o.xfmt(x) : a1Getal(Math.abs(x) < xs * 1e-6 ? 0 : x, dx), X(x), T + gh + 7); }
+  c.textAlign = 'right'; c.textBaseline = 'middle';
+  for (let k = Math.ceil(y0 / ys - 1e-6); k * ys <= y1 + ys * 1e-6; k++){ const y = k * ys; c.beginPath(); c.moveTo(L - 4, Y(y)); c.lineTo(L, Y(y)); c.stroke(); c.fillText(o.yfmt ? o.yfmt(y) : a1Getal(Math.abs(y) < ys * 1e-6 ? 0 : y, dy), L - 7, Y(y)); }
+  c.font = ((o.px || 12) + 1.5) + 'px ' + A1.font; c.textAlign = 'center'; c.textBaseline = 'bottom';
+  if (xlab) c.fillText(xlab, L + gw / 2, o.xlabY || (T + gh + (o.px || 12) * 2 + 18));
+  if (ylab){ c.translate(o.ylabX || 14, T + gh / 2); c.rotate(-Math.PI / 2); c.textBaseline = 'middle'; c.fillText(ylab, 0, 0); }
+  c.restore();
+}
+
 function drawCurve() {
   const canvas = document.getElementById('canvas-curve');
   const dpr = window.devicePixelRatio || 1;
@@ -1047,43 +1077,31 @@ function drawCurve() {
   canvas.width = W * dpr; canvas.height = H * dpr;
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = A1.papier;
   ctx.fillRect(0, 0, W, H);
 
-  const ml = 50, mr = 12, mt = 12, mb = 30;
+  const ml = 62, mr = 14, mt = 12, mb = 44;
   const gW = W - ml - mr, gH = H - mt - mb;
 
   const range = Math.max(1, sessionYMax - sessionYMin);
-  const margin = Math.max(2, range * 0.15);
-  let yMin = sessionYMin - margin, yMax = sessionYMax + margin;
+  const marge = Math.max(2, range * 0.15);
+  const ys = a1Stap(range + 2 * marge, 5);
+  const yMin = Math.floor((sessionYMin - marge) / ys) * ys, yMax = Math.ceil((sessionYMax + marge) / ys) * ys;
   const tdMax = Math.max(3, displayTime * 1.05);
+  const xs = tdMax / 5;
 
-  ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
-  for (let i = 0; i <= 4; i++) { const y = mt + gH * i / 4; ctx.beginPath(); ctx.moveTo(ml, y); ctx.lineTo(ml + gW, y); ctx.stroke(); }
-  for (let i = 0; i <= 5; i++) { const x = ml + gW * i / 5; ctx.beginPath(); ctx.moveTo(x, mt); ctx.lineTo(x, mt + gH); ctx.stroke(); }
-
-  ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(ml, mt); ctx.lineTo(ml, mt + gH); ctx.lineTo(ml + gW, mt + gH); ctx.stroke();
+  a1Raster(ctx, ml, mt, gW, gH, 0, tdMax, xs, yMin, yMax, ys);
+  const tEind = findNearestByTd(tdMax).t;
+  a1Assen(ctx, ml, mt, gW, gH, 0, tdMax, xs, yMin, yMax, ys, 'tijd (s)', 'temperatuur (°C)', {
+    xfmt: td => (tEind <= 0 && td > 0) ? '' : a1Getal(findNearestByTd(td).t, tEind < 10 ? 1 : 0),
+    xlabY: mt + gH + 40, ylabX: 13 });
 
   const px = td => ml + (td / tdMax) * gW;
   const py = temp => mt + gH * (1 - (temp - yMin) / (yMax - yMin));
 
-  ctx.fillStyle = '#475569'; ctx.font = '12px system-ui, sans-serif';
-  ctx.textAlign = 'right';
-  for (let i = 0; i <= 4; i++) { const val = yMax - (yMax - yMin) * i / 4; const y = mt + gH * i / 4; ctx.fillText(val.toFixed(0) + ' °C', ml - 6, y + 3); }
-  ctx.textAlign = 'center';
-  for (let i = 0; i <= 5; i++) {
-    const tdVal = tdMax * i / 5;
-    const x = ml + gW * i / 5;
-    const realT = findNearestByTd(tdVal).t; // eerlijk label: de werkelijke tijd op dit punt
-    const tEind = findNearestByTd(tdMax).t;
-    if (tEind <= 0 && i > 0) continue;
-    ctx.fillText(realT.toFixed(tEind < 10 ? 1 : 0) + ' s', x, mt + gH + 16);
-  }
-
   if (history.length > 1) {
     ctx.beginPath();
-    ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2;
+    ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.2;
     history.forEach((h, i) => {
       const x = px(h.td), y = py(h.T);
       i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
@@ -1116,8 +1134,8 @@ function drawCurve() {
       ctx.arc(hx, hy, 5, 0, Math.PI * 2);
       ctx.fill();
 
-      const label = `t = ${nearest.t.toFixed(1)} s,  T = ${nearest.T.toFixed(1)} °C`;
-      ctx.font = '11px Segoe UI';
+      const label = `t = ${a1Getal(nearest.t,1)} s,  T = ${a1Getal(nearest.T,1)} °C`;
+      ctx.font = '12px ' + A1.font;
       const textW = ctx.measureText(label).width;
       let boxX = hx + 10, boxY = hy - 26;
       if (boxX + textW + 14 > W) boxX = hx - textW - 24;
