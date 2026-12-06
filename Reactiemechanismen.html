@@ -1104,16 +1104,12 @@ const KIN = {
     if (!this.g || !$('#kdoek')) return;
     const g = this.g, W = 600, H = 300, L = 58, R = W - 16, T = 16, B = H - 38;
     g.clearRect(0, 0, W, H);
-    g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, W, H);
+    g.fillStyle = A1.papier; g.fillRect(0, 0, W, H);
     const ymax = 0.2;
     const X = t => L + t / 60 * (R - L), Y = c => B - c / ymax * (B - T);
-    g.strokeStyle = '#e3dccb'; g.lineWidth = 1; g.fillStyle = '#7a756b'; g.font = '12px Segoe UI, sans-serif'; g.textAlign = 'right';
-    for (let c = 0; c <= ymax + 1e-9; c += 0.05){ g.beginPath(); g.moveTo(L, Y(c)); g.lineTo(R, Y(c)); g.stroke(); g.fillText(nl(c, 2), L - 6, Y(c) + 4); }
+    a1Raster(g, L, T, R - L, B - T, 0, 60, 10, 0, ymax, 0.05);
+    a1Assen(g, L, T, R - L, B - T, 0, 60, 10, 0, ymax, 0.05, 't (s)', 'c (mol/L)', { xlabY: H - 4 });
     g.textAlign = 'center';
-    for (let t = 0; t <= 60; t += 10){ g.fillText(t, X(t), B + 16); }
-    g.fillText('t (s)', (L + R) / 2, B + 32);
-    g.save(); g.translate(14, (T + B) / 2); g.rotate(-Math.PI / 2); g.fillText('concentratie (mol/L)', 0, 0); g.restore();
-    g.strokeStyle = '#2b2a27'; g.beginPath(); g.moveTo(L, T); g.lineTo(L, B); g.lineTo(R, B); g.stroke();
     if (!this.run) { g.fillStyle = '#7a756b'; g.font = 'italic 14px Georgia, serif'; g.fillText('Kies de concentraties en klik op Meet.', (L + R) / 2, (T + B) / 2); return; }
     const f = Math.min(1, (performance.now() - this.run.t0) / 2600), d = this.run.data, n = Math.max(2, Math.floor(d.length * f));
     const lijn = (idx, kl, schaal = 1, streep) => { g.strokeStyle = kl; g.lineWidth = 2.4; g.setLineDash(streep ? [6, 4] : []); g.beginPath(); for (let i = 0; i < n; i++){ const x = X(d[i][0]), y = Y(Math.min(ymax, d[i][idx] * schaal)); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.setLineDash([]); };
@@ -1131,6 +1127,36 @@ const KIN = {
   }
 };
 function wet(x){ const e = Math.floor(Math.log10(x)); const m = x / Math.pow(10, e); return nl(m, 2) + '·10<sup>' + (e < 0 ? '−' + (-e) : e) + '</sup>'; }
+
+/* ---- Grafiekstijl A1 (hele suite): papier, schreefletter, zacht goudraster (mm) ---- */
+const A1 = { papier:'#fffdf8', raster:'#e2cfa6', as:'#4a4033', tekst:'#3a3127', font:'Georgia, serif' };
+function a1Stap(bereik, n){ const raw = bereik / n, p = Math.pow(10, Math.floor(Math.log10(raw))), q = raw / p; return (q < 1.5 ? 1 : q < 3 ? 2 : q < 7 ? 5 : 10) * p; }
+function a1Dec(stap){ return Math.max(0, -Math.floor(Math.log10(stap) + 1e-9)); }
+function a1Getal(x, d){ return Number(x).toLocaleString('nl-NL', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }); }
+/* raster tussen (L,T) en (L+gw,T+gh) voor waardebereik x0..x1 (stap xs) en y0..y1 (stap ys); fijn = 1/10, half = 1/2 van de stap */
+function a1Raster(c, L, T, gw, gh, x0, x1, xs, y0, y1, ys, fijn = true){
+  c.save(); c.fillStyle = A1.papier; c.fillRect(L, T, gw, gh); c.strokeStyle = A1.raster;
+  const X = x => L + (x - x0) / (x1 - x0) * gw, Y = y => T + gh - (y - y0) / (y1 - y0) * gh;
+  const lijnen = (a, b, st, f) => { const d = fijn ? st / 10 : st; const k0 = Math.ceil(a / d - 1e-6), k1 = Math.floor(b / d + 1e-6);
+    for (let k = k0; k <= k1; k++){ const r = ((k % 10) + 10) % 10; c.lineWidth = !fijn || r === 0 ? 1 : r === 5 ? 0.7 : 0.35; f(k * d); } };
+  lijnen(x0, x1, xs, x => { c.beginPath(); c.moveTo(X(x), T); c.lineTo(X(x), T + gh); c.stroke(); });
+  lijnen(y0, y1, ys, y => { c.beginPath(); c.moveTo(L, Y(y)); c.lineTo(L + gw, Y(y)); c.stroke(); });
+  c.strokeStyle = A1.as; c.lineWidth = 1.3; c.strokeRect(L, T, gw, gh); c.restore();
+}
+/* asverdeling + asopschriften */
+function a1Assen(c, L, T, gw, gh, x0, x1, xs, y0, y1, ys, xlab, ylab, o = {}){
+  const X = x => L + (x - x0) / (x1 - x0) * gw, Y = y => T + gh - (y - y0) / (y1 - y0) * gh;
+  c.save(); c.strokeStyle = A1.as; c.lineWidth = 1; c.fillStyle = A1.tekst; c.font = (o.px || 12) + 'px ' + A1.font;
+  const dx = o.xdec != null ? o.xdec : a1Dec(xs), dy = o.ydec != null ? o.ydec : a1Dec(ys);
+  c.textAlign = 'center'; c.textBaseline = 'top';
+  for (let k = Math.ceil(x0 / xs - 1e-6); k * xs <= x1 + xs * 1e-6; k++){ const x = k * xs; c.beginPath(); c.moveTo(X(x), T + gh); c.lineTo(X(x), T + gh + 4); c.stroke(); c.fillText(o.xfmt ? o.xfmt(x) : a1Getal(Math.abs(x) < xs * 1e-6 ? 0 : x, dx), X(x), T + gh + 7); }
+  c.textAlign = 'right'; c.textBaseline = 'middle';
+  for (let k = Math.ceil(y0 / ys - 1e-6); k * ys <= y1 + ys * 1e-6; k++){ const y = k * ys; c.beginPath(); c.moveTo(L - 4, Y(y)); c.lineTo(L, Y(y)); c.stroke(); c.fillText(o.yfmt ? o.yfmt(y) : a1Getal(Math.abs(y) < ys * 1e-6 ? 0 : y, dy), L - 7, Y(y)); }
+  c.font = ((o.px || 12) + 1.5) + 'px ' + A1.font; c.textAlign = 'center'; c.textBaseline = 'bottom';
+  if (xlab) c.fillText(xlab, L + gw / 2, o.xlabY || (T + gh + (o.px || 12) * 2 + 18));
+  if (ylab){ c.translate(o.ylabX || 14, T + gh / 2); c.rotate(-Math.PI / 2); c.textBaseline = 'middle'; c.fillText(ylab, 0, 0); }
+  c.restore();
+}
 
 /* =====================================================================
    Algemene opbouw: zijbalk, werkplaats, voorbeeld, opdrachten in stappen
