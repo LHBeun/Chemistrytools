@@ -303,8 +303,8 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;","
 function nuc(A,Z,S){return `<span class="nuc"><span class="ms"><span>${A}</span><span>${Z}</span></span>${S}</span>`;}
 
 /* ---------- Grafiek ---------- */
-const W=720,H=390,M={l:54,r:30,t:22,b:42};
-const XMIN=1945,XMAX=2020,YMIN=90,YMAX=195;
+const W=720,H=390,M={l:62,r:30,t:22,b:48};
+const XMIN=1945,XMAX=2020,YMIN=90,YMAX=200;
 const sx=x=>M.l+(x-XMIN)/(XMAX-XMIN)*(W-M.l-M.r);
 const sy=y=>H-M.b-(y-YMIN)/(YMAX-YMIN)*(H-M.t-M.b);
 const ix=px=>XMIN+(px-M.l)/(W-M.l-M.r)*(XMAX-XMIN);
@@ -320,6 +320,10 @@ function drawChart(box, o){
   box.innerHTML="";
   const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Bomcurve: ¹⁴C-gehalte van de lucht per jaar"},box);
   const g=el("g",{},svg);
+  /* grafiekstijl A1: papier en zacht goudraster (fijn = 1 jaar en 1 %) */
+  el("rect",{x:M.l,y:M.t,width:W-M.l-M.r,height:H-M.t-M.b,fill:"#fffdf8"},g);
+  for(let x=XMIN;x<=XMAX;x++)el("line",{x1:sx(x),x2:sx(x),y1:M.t,y2:H-M.b,stroke:"#e2cfa6","stroke-width":x%10===0?1:x%5===0?0.7:0.35},g);
+  for(let y=YMIN;y<=YMAX;y++)el("line",{x1:M.l,x2:W-M.r,y1:sy(y),y2:sy(y),stroke:"#e2cfa6","stroke-width":y%10===0?1:y%5===0?0.7:0.35},g);
   // band testpauze + eventlabels
   if(o.events){
     el("rect",{x:sx(1958.9),y:M.t,width:sx(1961.7)-sx(1958.9),height:H-M.t-M.b,fill:"var(--band)"},g);
@@ -330,16 +334,18 @@ function drawChart(box, o){
     });
   }
   // grid y
-  for(let y=100;y<=190;y+=10){
-    el("line",{x1:M.l,x2:W-M.r,y1:sy(y),y2:sy(y),stroke:"var(--line)","stroke-width":y===100?1.4:0.7},g);
-    el("text",{x:M.l-8,y:sy(y)+4,"text-anchor":"end",fill:"var(--muted)","font-size":12,"font-family":"var(--f-mono)"},g,y);
+  el("line",{x1:M.l,x2:W-M.r,y1:sy(100),y2:sy(100),stroke:"#4a4033","stroke-width":1,"stroke-dasharray":"5 4"},g);
+  el("rect",{x:M.l,y:M.t,width:W-M.l-M.r,height:H-M.t-M.b,fill:"none",stroke:"#4a4033","stroke-width":1.3},g);
+  for(let y=YMIN;y<=YMAX;y+=10){
+    el("line",{x1:M.l-5,x2:M.l,y1:sy(y),y2:sy(y),stroke:"#4a4033"},g);
+    el("text",{x:M.l-8,y:sy(y)+4,"text-anchor":"end",fill:"#3a3127","font-size":15,"font-family":"Georgia, serif"},g,y);
   }
   for(let x=1950;x<=2020;x+=10){
-    el("line",{x1:sx(x),x2:sx(x),y1:H-M.b,y2:H-M.b+5,stroke:"var(--muted)"},g);
-    el("text",{x:sx(x),y:H-M.b+19,"text-anchor":"middle",fill:"var(--muted)","font-size":12,"font-family":"var(--f-mono)"},g,x);
+    el("line",{x1:sx(x),x2:sx(x),y1:H-M.b,y2:H-M.b+5,stroke:"#4a4033"},g);
+    el("text",{x:sx(x),y:H-M.b+19,"text-anchor":"middle",fill:"#3a3127","font-size":15,"font-family":"Georgia, serif"},g,x);
   }
-  el("text",{x:M.l,y:H-6,fill:"var(--muted)","font-size":12},g,"jaar");
-  el("text",{x:14,y:M.t+2,fill:"var(--muted)","font-size":12,transform:`rotate(-90 14 ${M.t+2})`,"text-anchor":"end"},g,"¹⁴C in % van natuurlijk niveau");
+  el("text",{x:M.l+(W-M.l-M.r)/2,y:H-6,"text-anchor":"middle",fill:"#3a3127","font-size":16,"font-family":"Georgia, serif"},g,"jaar");
+  el("text",{x:14,y:M.t+(H-M.t-M.b)/2,fill:"#3a3127","font-size":16,"font-family":"Georgia, serif",transform:`rotate(-90 14 ${M.t+(H-M.t-M.b)/2})`,"text-anchor":"middle"},g,"¹⁴C (% van het natuurlijke niveau)");
   const upto=o.upto??2020;
   // kernproeven (rechteras)
   if(showTests){
