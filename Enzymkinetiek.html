@@ -208,18 +208,29 @@ body.beamer table.b45{font-size:15px}
 .leerdoelen li{padding:4px 0 4px 26px;position:relative;color:var(--inkt2)}
 .leerdoelen li::before{content:"";position:absolute;left:2px;top:9px;width:13px;height:13px;border:1.5px solid var(--goud2);border-radius:3px}
 .leerdoelen li.ster::before{content:"★";border:0;color:var(--goud);top:3px;left:1px;font-size:14px}
+
+.bijschrift{font-size:13.5px;color:var(--inkt2);min-height:42px;background:#fff;border:1px solid var(--rand);border-radius:10px;padding:8px 12px;line-height:1.45}
+.mtabs{display:flex;gap:4px;border-bottom:1px solid var(--rand2);margin-top:4px}
+.mtabs button{background:none;border:0;padding:8px 12px;font-size:13.5px;font-weight:600;color:var(--grijs);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px;font-family:inherit}
+.mtabs button.on{color:var(--inkt);border-bottom-color:var(--goud2)}
+#emeet{display:flex;flex-direction:column;gap:10px}
+.doek.wit{background:#fff}
+.pauzeknop{position:absolute;right:8px;top:8px;z-index:2;opacity:.8}
+.tekst p.klein{font-size:13px;color:var(--grijs)}
+.molrij>div{display:flex;flex-direction:column;align-items:center}
+
 </style>
 </head>
 <body>
 <div class="app">
   <aside>
     <h1>Enzymkinetiek</h1>
-    <div class="sub">6 vwo · structuur, binding en snelheid</div>
+    <div class="sub">6 vwo · lactaatdehydrogenase (LDH)</div>
     <nav id="nav"></nav>
     <div class="voet">
       <button id="beamerknop">Beamerstand</button>
       <button id="resetknop">Voortgang wissen</button>
-      <div class="klein">Een model: de getallen zijn realistisch van grootte, maar niet van één bestaand enzym.</div>
+      <div class="klein">Model van LDH: K<sub>m</sub>, pK<sub>z</sub> van His195 en ε van NADH komen uit metingen; de snelheden zijn modelwaarden. L.H. Beun</div>
     </div>
   </aside>
   <main id="main"></main>
@@ -233,103 +244,288 @@ const kies = arr => arr[Math.floor(Math.random() * arr.length)];
 function schud(arr){ const a = arr.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-function laad(){ try { return JSON.parse(localStorage.getItem('enzymkinetiek-v2')) || {}; } catch (e){ return {}; } }
-function bewaar(o){ try { localStorage.setItem('enzymkinetiek-v2', JSON.stringify(o)); } catch (e){} }
-const nl = (x, d = 2) => Number(x).toLocaleString('nl-NL', { maximumFractionDigits: d, minimumFractionDigits: d });
+const easy = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
+function laad(){ try { return JSON.parse(localStorage.getItem('enzymkinetiek-ldh-v1')) || {}; } catch (e){ return {}; } }
+function bewaar(o){ try { localStorage.setItem('enzymkinetiek-ldh-v1', JSON.stringify(o)); } catch (e){} }
+const nl = (x, d = 2) => Number(x).toLocaleString('nl-NL', { maximumFractionDigits: d, minimumFractionDigits: d, useGrouping: false });
 const sig = (x, n = 3) => { if (!x) return '0'; const d = Math.max(0, n - 1 - Math.floor(Math.log10(Math.abs(x)))); return nl(x, d); };
 const breuk = (t, n) => `<span class="breuk"><span>${t}</span><span>${n}</span></span>`;
 
 /* =====================================================================
-   Model
-   E + S ⇄ ES → E + P
-   - pH: binding vraagt Glu–COO⁻ (pKa 5,0) en Lys–NH₃⁺ (pKa 9,3) → Km;
-         katalyse vraagt His zonder H⁺ (pKa 5,8) → Vmax
-   - T: Arrhenius (Ea 50 kJ/mol) × aandeel gevouwen enzym (Tm 48 °C)
-   - remmer: competitief → Km × (1 + [I]/Ki); niet-competitief → Vmax / (1 + [I]/Ki)
+   Model van lactaatdehydrogenase (LDH)
+   pyruvaat + NADH + H⁺ → lactaat + NAD⁺
+   - K_m(pyruvaat) ≈ 150 µM bij pH 7,0 en 37 °C
+   - binding vraagt His195–H⁺ (pK_z 6,8): K_m = K_m0 · (1 + 10^(pH − 6,8))
+   - extreem lage/hoge pH: de keten ontvouwt (V_max daalt)
+   - T: Arrhenius (E_a 50 kJ/mol) × aandeel gevouwen enzym (T_m 52 °C);
+        binding exotherm: K_m wordt groter bij hogere T
+   - oxamaat: competitief (K_i 25 µM); modelremmer Y: niet-competitief (K_i 10 µM)
+   - NADH in overmaat (200 µM, K_m(NADH) 10 µM)
+   - ε₃₄₀(NADH) = 6,22·10³ L mol⁻¹ cm⁻¹, cuvet ℓ = 1,00 cm
+   De snelheden zijn modelwaarden (voor een vaste hoeveelheid enzym).
    ===================================================================== */
-const MOD = { kcat37: 150, Km0: 30, Ea: 50000, Tm: 48, wT: 2.5, pKaGlu: 5.0, pKaLys: 9.3, pKaHis: 5.8, Ki: 5 };
-const fGlu = pH => 1 / (1 + Math.pow(10, MOD.pKaGlu - pH));      /* aandeel –COO⁻ */
-const fLys = pH => 1 / (1 + Math.pow(10, pH - MOD.pKaLys));      /* aandeel –NH₃⁺ */
-const fHis = pH => 1 / (1 + Math.pow(10, MOD.pKaHis - pH));      /* aandeel His zonder extra H⁺ */
+const MOD = { V37: 30, Km0: 58, pKaHis: 6.8, Ea: 50000, dHb: 15000, Tm: 52, wT: 2.2, KiOx: 25, KiY: 10, KN: 10, N0: 200, eps: 6220 };
+const fHis = pH => 1 / (1 + Math.pow(10, pH - MOD.pKaHis));             /* aandeel His195–H⁺ */
+const fPH  = pH => 1 / (1 + Math.pow(10, 4.6 - pH)) / (1 + Math.pow(10, pH - 10.2)); /* gevouwen bij deze pH */
 const arrh = T => Math.exp(-MOD.Ea / 8.314 * (1 / (T + 273.15) - 1 / 310.15));
+const bindT = T => Math.exp(MOD.dHb / 8.314 * (1 / 310.15 - 1 / (T + 273.15)));   /* >1 boven 37 °C */
 const gevouwen = T => 1 / (1 + Math.exp((T - MOD.Tm) / MOD.wT));
 function kinetiek(c){
-  /* c: { pH, T, E (nM), remmer: 'geen'|'comp'|'noncomp', I (µM) } */
-  const E = c.E / 1000;
-  let Vmax = MOD.kcat37 * arrh(c.T) * gevouwen(c.T) * fHis(c.pH) * E;
-  let Km = MOD.Km0 / (fGlu(c.pH) * fLys(c.pH));
-  const f = 1 + c.I / MOD.Ki;
-  if (c.remmer === 'comp') Km *= f;
-  if (c.remmer === 'noncomp') Vmax /= f;
+  /* c: { pH, T, remmer: 'geen'|'ox'|'Y', I (µM) } → V_max (µM/min), K_m (µM) */
+  let Vmax = MOD.V37 * arrh(c.T) * gevouwen(c.T) * fPH(c.pH);
+  let Km = MOD.Km0 / fHis(c.pH) * bindT(c.T);
+  if (c.remmer === 'ox') Km *= 1 + c.I / MOD.KiOx;
+  if (c.remmer === 'Y') Vmax /= 1 + c.I / MOD.KiY;
   return { Vmax, Km };
 }
 const snelheid = (S, k) => k.Vmax * S / (k.Km + S);
-function ruis(){ let u = 0, v = 0; while (u === 0) u = Math.random(); while (v === 0) v = Math.random(); return 1 + 0.025 * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
-const S_REEKS = [5, 10, 20, 40, 80, 160, 320, 640];
-const REMNAAM = { geen:'geen remmer', comp:'remmer A', noncomp:'remmer B', X:'remmer X' };
-const KLEUREN = ['#1F5FBF', '#C62828', '#1A7F37', '#D9822B', '#6A3D9A', '#00838F', '#8C510A', '#C2185B'];
+function ruis(a = 0.025){ let u = 0, v = 0; while (u === 0) u = Math.random(); while (v === 0) v = Math.random(); return 1 + a * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+const S_REEKS = [20, 40, 80, 160, 320, 640, 1280, 2560];
+const REMNAAM = { geen:'geen remmer', ox:'oxamaat', Y:'modelremmer Y' };
+const KLEUREN = ['#1F4FA8', '#B3261E', '#1B6E35', '#C26A12', '#5B2C91', '#00727F', '#7A4A10', '#B0185E'];
+/* A₃₄₀ in de cuvet: integreer pyruvaat (S) en NADH (N) */
+function cuvet(S0, k, tmax = 200, dt = 0.5, ruisA = 0.0015){
+  let S = S0, N = MOD.N0; const pts = [];
+  for (let t = 0; t <= tmax + 1e-9; t += dt){
+    if (Math.abs(t / 5 - Math.round(t / 5)) < 1e-6) pts.push({ t, A: MOD.eps * N * 1e-6 + (ruisA ? (Math.random() - 0.5) * 2 * ruisA : 0) });
+    const r = k.Vmax * S / (k.Km + S) * N / (MOD.KN + N) / 60;   /* µM/s */
+    S = Math.max(0, S - r * dt); N = Math.max(0, N - r * dt);
+  }
+  return pts;
+}
+const dA1min = (S0, k) => { const p = cuvet(S0, k, 60, 0.05, 0); return p[0].A - p[p.length - 1].A; };
 
 /* =====================================================================
-   Simulatie: het enzym op deeltjesniveau + meten
+   Structuurformules (één tekenaar voor SVG in de tekst en voor het canvas)
+   a: [element, x, y, lading?]   b: [i, j, orde]
+   ===================================================================== */
+const MOL = {
+  pyruvaat: { a:[['C',0,0],['H',-1,0],['H',0,-1],['H',0,1],['C',1,0],['O',1,-1],['C',2,0],['O',2.87,-0.5],['O',2.87,0.5,'−']],
+              b:[[0,1,1],[0,2,1],[0,3,1],[0,4,1],[4,5,2],[4,6,1],[6,7,2],[6,8,1]] },
+  lactaat:  { a:[['C',0,0],['H',-1,0],['H',0,-1],['H',0,1],['C',1,0],['O',1,-1],['H',1.87,-1.5],['H',1,1],['C',2,0],['O',2.87,-0.5],['O',2.87,0.5,'−']],
+              b:[[0,1,1],[0,2,1],[0,3,1],[0,4,1],[4,5,1],[5,6,1],[4,7,1],[4,8,1],[8,9,2],[8,10,1]] },
+  oxamaat:  { a:[['N',0,0],['H',-0.87,-0.5],['H',-0.87,0.5],['C',1,0],['O',1,-1],['C',2,0],['O',2.87,-0.5],['O',2.87,0.5,'−']],
+              b:[[0,1,1],[0,2,1],[0,3,1],[3,4,2],[3,5,1],[5,6,2],[5,7,1]] },
+  oxaloacetaat: { a:[['O',-0.87,-0.5],['O',-0.87,0.5,'−'],['C',0,0],['C',1,0],['H',1,-1],['H',1,1],['C',2,0],['O',2,-1],['C',3,0],['O',3.87,-0.5],['O',3.87,0.5,'−']],
+              b:[[2,0,2],[2,1,1],[2,3,1],[3,4,1],[3,5,1],[3,6,1],[6,7,2],[6,8,1],[8,9,2],[8,10,1]] },
+  NADH: { a:[['N',0,1],['C',0.87,0.5],['C',0.87,-0.5],['C',0,-1],['C',-0.87,-0.5],['C',-0.87,0.5],['R',0,2],['H',1.74,1],['C',1.74,-1],['O',1.74,-2],['N',2.61,-0.5],['H',3.48,-1],['H',2.61,0.5],['H',-0.5,-1.87],['H',0.5,-1.87],['H',-1.74,-1],['H',-1.74,1]],
+          b:[[0,1,1],[1,2,2],[2,3,1],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[1,7,1],[2,8,1],[8,9,2],[8,10,1],[10,11,1],[10,12,1],[3,13,1],[3,14,1],[4,15,1],[5,16,1]] },
+  NADp: { a:[['N',0,1,'+'],['C',0.87,0.5],['C',0.87,-0.5],['C',0,-1],['C',-0.87,-0.5],['C',-0.87,0.5],['R',0,2],['H',1.74,1],['C',1.74,-1],['O',1.74,-2],['N',2.61,-0.5],['H',3.48,-1],['H',2.61,0.5],['H',0,-2],['H',-1.74,-1],['H',-1.74,1]],
+          b:[[0,1,2],[1,2,1],[2,3,2],[3,4,1],[4,5,2],[5,0,1],[0,6,1],[1,7,1],[2,8,1],[8,9,2],[8,10,1],[10,11,1],[10,12,1],[3,13,1],[4,14,1],[5,15,1]] },
+  /* versies voor het actieve centrum: C2 in de oorsprong, C=O omhoog, COO⁻ naar rechts */
+  sPyr: { a:[['C',0,0],['O',0,-1],['C',0,1],['H',-0.87,1.5],['H',0.87,1.5],['H',0,2],['C',1,0],['O',1.6,-0.8],['O',1.6,0.8,'−']],
+          b:[[0,1,2],[0,2,1],[2,3,1],[2,4,1],[2,5,1],[0,6,1],[6,7,2],[6,8,1]] },
+  sLac: { a:[['C',0,0],['O',0,-1],['C',0,1],['H',-0.87,1.5],['H',0.87,1.5],['H',0,2],['C',1,0],['O',1.6,-0.8],['O',1.6,0.8,'−'],['H',-1,0],['H',0.75,-1.65]],
+          b:[[0,1,1],[0,2,1],[2,3,1],[2,4,1],[2,5,1],[0,6,1],[6,7,2],[6,8,1],[0,9,1],[1,10,1]] },
+  sOx:  { a:[['C',0,0],['O',0,-1],['N',0,1],['H',-0.87,1.5],['H',0.87,1.5],['C',1,0],['O',1.6,-0.8],['O',1.6,0.8,'−']],
+          b:[[0,1,2],[0,2,1],[2,3,1],[2,4,1],[0,5,1],[5,6,2],[5,7,1]] },
+};
+const KLEUR_EL = { O:'#B3261E', N:'#1F4FA8', H:'#5a564d', C:'#2b2a27', R:'#7a756b' };
+function molSVG(m, o = {}){
+  const s = o.s || 30, pad = 16;
+  const xs = m.a.map(a => a[1]), ys = m.a.map(a => a[2]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), w = (Math.max(...xs) - x0) * s + 2 * pad, h = (Math.max(...ys) - y0) * s + 2 * pad;
+  const P = a => [(a[1] - x0) * s + pad, (a[2] - y0) * s + pad];
+  let out = `<svg class="mol" viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" width="${w.toFixed(0)}" height="${h.toFixed(0)}">`;
+  for (const [i, j, ord] of m.b){
+    const [x1, y1] = P(m.a[i]), [x2, y2] = P(m.a[j]);
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, k = 8.5;
+    const ax = x1 + ux * k, ay = y1 + uy * k, bx = x2 - ux * k, by = y2 - uy * k;
+    if (ord === 2){ const nx = -uy * 2.6, ny = ux * 2.6;
+      out += `<line x1="${ax + nx}" y1="${ay + ny}" x2="${bx + nx}" y2="${by + ny}" stroke="#2b2a27" stroke-width="1.4"/><line x1="${ax - nx}" y1="${ay - ny}" x2="${bx - nx}" y2="${by - ny}" stroke="#2b2a27" stroke-width="1.4"/>`; }
+    else out += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#2b2a27" stroke-width="1.4"/>`;
+  }
+  for (const a of m.a){
+    const [x, y] = P(a);
+    out += `<text x="${x}" y="${y + 5}" text-anchor="middle" font-family="Georgia,serif" font-size="15" fill="${KLEUR_EL[a[0]] || '#2b2a27'}">${a[0]}</text>`;
+    if (a[3]) out += `<text x="${x + 9}" y="${y - 5}" font-family="Georgia,serif" font-size="13" fill="#2b2a27">${a[3]}</text>`;
+  }
+  return out + '</svg>';
+}
+const molBlok = (naam, sleutel, s) => `<div><div>${molSVG(MOL[sleutel], { s })}</div><div class="molnaam">${naam}</div></div>`;
+
+/* canvas-versie met transformatie: midden (x,y), schaal s, rotatie r (rad), alpha */
+function molCanvas(g, m, x, y, s, r = 0, o = {}){
+  const c = Math.cos(r), sn = Math.sin(r);
+  const P = a => [x + (a[1] * c - a[2] * sn) * s, y + (a[1] * sn + a[2] * c) * s];
+  g.save(); g.globalAlpha = o.alpha == null ? 1 : o.alpha;
+  g.strokeStyle = o.lijn || '#2b2a27'; g.lineWidth = 1.5;
+  for (const [i, j, ord] of m.b){
+    if (o.verberg && (o.verberg.includes(i) || o.verberg.includes(j))) continue;
+    const [x1, y1] = P(m.a[i]), [x2, y2] = P(m.a[j]);
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, k = s * 0.27;
+    const ax = x1 + ux * k, ay = y1 + uy * k, bx = x2 - ux * k, by = y2 - uy * k;
+    g.beginPath();
+    if (ord === 2){ const nx = -uy * 2.4, ny = ux * 2.4; g.moveTo(ax + nx, ay + ny); g.lineTo(bx + nx, by + ny); g.moveTo(ax - nx, ay - ny); g.lineTo(bx - nx, by - ny); }
+    else { g.moveTo(ax, ay); g.lineTo(bx, by); }
+    g.stroke();
+  }
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  m.a.forEach((a, i) => {
+    if (o.verberg && o.verberg.includes(i)) return;
+    const [px, py] = P(a);
+    g.font = `${Math.round(s * 0.5)}px Georgia, serif`; g.fillStyle = (o.kleurEl || KLEUR_EL)[a[0]] || '#2b2a27';
+    g.fillText(a[0], px, py + 1);
+    if (a[3]){ g.font = `${Math.round(s * 0.42)}px Georgia, serif`; g.fillStyle = '#2b2a27'; g.fillText(a[3], px + s * 0.32, py - s * 0.2); }
+  });
+  g.restore();
+  return i => P(m.a[i]);
+}
+
+/* =====================================================================
+   Grafiek in grafiekpapierstijl (mm-raster), canvas
+   ===================================================================== */
+function nietsStap(v, n){ const raw = v / n, p = Math.pow(10, Math.floor(Math.log10(raw))), q = raw / p; return (q < 1.5 ? 1 : q < 3 ? 2 : q < 7 ? 5 : 10) * p; }
+function grafiekpapier(g, o){
+  /* o: { xmax, ymax, xlab, ylab, nx, ny } → { X, Y, m, W, H } */
+  g.clearRect(0, 0, g.W, g.H);
+  const m = { l: 62, r: 18, t: 16, b: 48 }, W = g.W - m.l - m.r, H = g.H - m.t - m.b;
+  const xs = nietsStap(o.xmax, o.nx || 6), ys = nietsStap(o.ymax, o.ny || 5);
+  const xmax = Math.ceil(o.xmax / xs - 1e-9) * xs, ymax = Math.ceil(o.ymax / ys - 1e-9) * ys;
+  const X = x => m.l + W * x / xmax, Y = y => m.t + H - H * y / ymax;
+  g.fillStyle = '#fff'; g.fillRect(m.l, m.t, W, H);
+  /* raster: fijn (1/10), half (1/2), hoofd */
+  const lijnen = (stap, max, f) => { const n = Math.round(max / stap * 10); for (let i = 0; i <= n; i++){ const w = i % 10 === 0 ? 1 : i % 5 === 0 ? 0.7 : 0.35; f(i * stap / 10, w); } };
+  g.strokeStyle = '#f0c29e';
+  lijnen(xs, xmax, (x, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(X(x), m.t); g.lineTo(X(x), m.t + H); g.stroke(); });
+  lijnen(ys, ymax, (y, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(m.l, Y(y)); g.lineTo(m.l + W, Y(y)); g.stroke(); });
+  g.strokeStyle = '#222'; g.lineWidth = 1.3; g.strokeRect(m.l, m.t, W, H);
+  const dec = s => Math.max(0, -Math.floor(Math.log10(s) + 1e-9));
+  g.fillStyle = '#222'; g.font = '12px Arial, sans-serif';
+  for (let x = 0; x <= xmax + 1e-9; x += xs){ g.beginPath(); g.moveTo(X(x), m.t + H); g.lineTo(X(x), m.t + H + 5); g.stroke(); g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(nl(x, dec(xs)), X(x), m.t + H + 8); }
+  for (let y = 0; y <= ymax + 1e-9; y += ys){ g.beginPath(); g.moveTo(m.l - 5, Y(y)); g.lineTo(m.l, Y(y)); g.stroke(); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(nl(y, dec(ys)), m.l - 8, Y(y)); }
+  g.font = '13px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(o.xlab, m.l + W / 2, g.H - 4);
+  g.save(); g.translate(15, m.t + H / 2); g.rotate(-Math.PI / 2); g.textBaseline = 'middle'; g.fillText(o.ylab, 0, 0); g.restore();
+  return { X, Y, m, W, H, xmax, ymax };
+}
+function legendaBox(g, f, items){
+  if (!items.length) return;
+  g.save(); g.font = '12px Arial, sans-serif';
+  const w = Math.max(...items.map(i => g.measureText(i.label).width)) + 44, h = items.length * 18 + 10;
+  const x = f.m.l + f.W - w - 8, y = f.m.t + 8;
+  g.fillStyle = '#fff'; g.strokeStyle = '#999'; g.lineWidth = 0.8; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h);
+  items.forEach((it, i) => { const yy = y + 14 + i * 18;
+    g.strokeStyle = it.kleur; g.lineWidth = 2.4; g.setLineDash(it.dash ? [6, 4] : []);
+    if (it.punt){ g.fillStyle = it.kleur; g.beginPath(); g.arc(x + 18, yy, 4, 0, 7); g.fill(); }
+    else { g.beginPath(); g.moveTo(x + 8, yy); g.lineTo(x + 28, yy); g.stroke(); }
+    g.setLineDash([]); g.fillStyle = '#222'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(it.label, x + 34, yy); });
+  g.restore();
+}
+function tekstC(c, t, x, y, o = {}){ c.save(); c.font = `${o.vet ? '600 ' : ''}${o.i ? 'italic ' : ''}${o.px || 13}px ${o.sans ? 'Arial, sans-serif' : 'Georgia, serif'}`; c.fillStyle = o.kleur || '#5d5a52'; c.textAlign = o.al || 'center'; c.textBaseline = 'middle'; c.fillText(t, x, y); c.restore(); }
+function pijl(g, x1, y1, x2, y2, kleur, buig = 30){
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
+  const cx = mx - dy / L * buig, cy = my + dx / L * buig;
+  g.save(); g.strokeStyle = kleur; g.fillStyle = kleur; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo(cx, cy, x2, y2); g.stroke();
+  const a = Math.atan2(y2 - cy, x2 - cx);
+  g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - 10 * Math.cos(a - 0.4), y2 - 10 * Math.sin(a - 0.4)); g.lineTo(x2 - 10 * Math.cos(a + 0.4), y2 - 10 * Math.sin(a + 0.4)); g.closePath(); g.fill();
+  g.restore();
+}
+function streep(g, a, b, kleur){ g.save(); g.setLineDash([3, 3]); g.strokeStyle = kleur; g.lineWidth = 1.6; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.restore(); }
+
+/* =====================================================================
+   Het lab: actief centrum op deeltjesniveau + spectrofotometer
    ===================================================================== */
 const LAB = {
-  c: { pH: 7, T: 37, E: 20, remmer: 'geen', I: 10 },
-  reeksen: [], lb: false, remX: 'comp', tijd: 0, schat: { i: -1, V: NaN, K: NaN },
+  c: { pH: 7, T: 37, remmer: 'geen', I: 50 },
+  tab: 'reeks', reeksen: [], schat: { i: -1 }, cuv: null, cuvS: 160, tijd: 0, pauze: false,
   init(host){
-    host.innerHTML = `<div class="simkop"><b>Enzymlab</b><span>deeltjesniveau en metingen</span></div>
+    host.innerHTML = `<div class="simkop"><b>Enzymlab · LDH</b><span>actief centrum en spectrofotometer</span></div>
       <div class="ctrl">
-        <span class="schuif">pH <input type="range" id="eph" min="3" max="11" step="0.1"><b id="ephw"></b></span>
-        <span class="schuif">T <input type="range" id="et" min="0" max="75" step="1"><b id="etw"></b></span>
+        <span class="schuif">pH <input type="range" id="eph" min="4" max="9" step="0.1"><b id="ephw"></b></span>
+        <span class="schuif">T <input type="range" id="et" min="10" max="70" step="1"><b id="etw"></b></span>
       </div>
       <div class="ctrl">
-        <label>Remmer <select class="sel" id="erem"><option value="geen">geen</option><option value="comp">remmer A (lijkt op het substraat)</option><option value="noncomp">remmer B (bindt elders)</option><option value="X">onbekende remmer X</option></select></label>
-        <span class="schuif" id="eIbox">[I] <input type="range" id="eI" min="0" max="40" step="1" style="width:100px"><b id="eIw"></b></span>
+        <label>Remmer <select class="sel" id="erem"><option value="geen">geen</option><option value="ox">oxamaat</option><option value="Y">★ modelremmer Y</option></select></label>
+        <span class="schuif" id="eIbox">[I] <input type="range" id="eI" min="0" max="200" step="5" style="width:110px"><b id="eIw"></b></span>
       </div>
-      <div class="doek" id="edoek"></div>
+      <div class="doek" id="edoek"><button class="btn g klein pauzeknop" id="epauze">❚❚</button></div>
+      <div class="bijschrift" id="ebij"></div>
       <div class="info" id="einfo"></div>
-      <div class="ctrl" style="margin-top:4px"><button class="btn" id="emeet">Meet reeks</button><button class="btn g" id="ewis">Wis reeksen</button>
-        <label style="margin-left:auto;font-size:13px"><input type="checkbox" id="elb"> ★ Lineweaver-Burk</label></div>
-      <div class="doek" id="egraf"></div>
-      <div class="reeksen" id="ereeks"></div>
-      <div class="fitvak" id="efit"></div>
-      <div id="etabel"></div>`;
+      <div class="mtabs"><button data-m="cuvet">A<sub>340</sub>-meting</button><button data-m="reeks">Reeks v<sub>0</sub>–[pyruvaat]</button></div>
+      <div id="emeet"></div>`;
     this.cv = maakCanvas($('#edoek'), 600, 360);
-    this.cg = maakCanvas($('#egraf'), 600, 330);
     const c = this.c;
-    $('#eph').value = c.pH; $('#et').value = c.T; $('#erem').value = c.remmer; $('#eI').value = c.I; $('#elb').checked = this.lb;
+    $('#eph').value = c.pH; $('#et').value = c.T; $('#erem').value = c.remmer; $('#eI').value = c.I;
     $('#eph').oninput = e => { c.pH = +e.target.value; this.stat(); };
     $('#et').oninput = e => { c.T = +e.target.value; this.stat(); };
     $('#erem').onchange = e => { c.remmer = e.target.value; this.stat(); };
     $('#eI').oninput = e => { c.I = +e.target.value; this.stat(); };
-    $('#elb').onchange = e => { this.lb = e.target.checked; this.grafiek(); };
-    $('#emeet').onclick = () => this.meet();
-    $('#ewis').onclick = () => { this.reeksen = []; this.schat = { i: -1, V: NaN, K: NaN }; this.fitUI(); this.grafiek(); };
-    this.fitUI();
-    this.deeltjes = [];
-    this.stat(); this.grafiek();
+    $('#epauze').onclick = () => { this.pauze = !this.pauze; $('#epauze').textContent = this.pauze ? '▶' : '❚❚'; };
+    $$('.mtabs button').forEach(b => b.onclick = () => { this.tab = b.dataset.m; this.meetUI(); });
+    this.sc = this.sc || { fase: 'vrij', t: 0, his: true, ontv: false, mol: 'sPyr' };
+    this.stat(); this.meetUI();
   },
-  echteRemmer(){ return this.c.remmer === 'X' ? this.remX : this.c.remmer; },
-  k(){ return kinetiek(Object.assign({}, this.c, { remmer: this.echteRemmer(), I: this.c.remmer === 'geen' ? 0 : this.c.I })); },
+  k(){ return kinetiek(Object.assign({}, this.c, { I: this.c.remmer === 'geen' ? 0 : this.c.I })); },
   label(){ const c = this.c; return `pH ${nl(c.pH, 1)} · ${c.T} °C · ${c.remmer === 'geen' ? 'geen remmer' : REMNAAM[c.remmer] + ' ' + c.I + ' µM'}`; },
+  stat(){
+    const c = this.c;
+    $('#ephw').textContent = nl(c.pH, 1); $('#etw').textContent = c.T + ' °C'; $('#eIw').textContent = c.I + ' µM';
+    $('#eIbox').style.opacity = c.remmer === 'geen' ? .4 : 1;
+    const fh = fHis(c.pH), gv = gevouwen(c.T) * fPH(c.pH);
+    $('#einfo').innerHTML = `
+      <span>His195 (pK<sub>z</sub> 6,8)</span><b>${Math.round(fh * 100)} % geprotoneerd (His195–H<sup>+</sup>)</b>
+      <span>Gevouwen enzym</span><b>${Math.round(gv * 100)} %${gv < 0.9 ? ' (de rest is ontvouwen)' : ''}</b>
+      <span>Remmer</span><b>${c.remmer === 'geen' ? 'geen' : REMNAAM[c.remmer] + ', ' + c.I + ' µM'}</b>`;
+  },
+  opdracht(o){ if (o && o.tab && o.tab !== this.tab){ this.tab = o.tab; this.meetUI(); } },
+  /* ---------- meetgedeelte ---------- */
+  meetUI(){
+    $$('.mtabs button').forEach(b => b.classList.toggle('on', b.dataset.m === this.tab));
+    const host = $('#emeet');
+    if (this.tab === 'cuvet'){
+      host.innerHTML = `<div class="ctrl"><label>[pyruvaat] in de cuvet <select class="sel" id="ecs">${S_REEKS.map(s => `<option value="${s}" ${s === this.cuvS ? 'selected' : ''}>${s} µM</option>`).join('')}</select></label>
+          <button class="btn" id="ecstart">Start meting</button></div>
+        <div class="legenda">In de cuvet: 200 µM NADH (overmaat), pyruvaat en LDH in buffer; ℓ = 1,00 cm. De spectrofotometer meet elke 5 s de absorbantie bij 340 nm.</div>
+        <div class="doek wit" id="ecgraf"></div><div id="ectabel"></div>`;
+      this.cc = maakCanvas($('#ecgraf'), 600, 330);
+      $('#ecs').onchange = e => { this.cuvS = +e.target.value; };
+      $('#ecstart').onclick = () => { const k = this.k(); this.cuv = { S: this.cuvS, label: this.label(), pts: cuvet(this.cuvS, k), t0: performance.now() }; };
+      this.cuvGrafiek();
+    } else {
+      host.innerHTML = `<div class="ctrl"><button class="btn" id="emeetr">Meet reeks</button><button class="btn g" id="ewis">Wis reeksen</button></div>
+        <div class="legenda">Bij elke [pyruvaat] bepaalt de spectrofotometer de beginhelling van A<sub>340</sub> en rekent die om naar v<sub>0</sub>, zoals jij doet in werkplaats 3.</div>
+        <div class="doek wit" id="egraf"></div><div class="reeksen" id="ereeks"></div><div class="fitvak" id="efit"></div><div id="etabel"></div>`;
+      this.cg = maakCanvas($('#egraf'), 600, 340);
+      $('#emeetr').onclick = () => this.meet();
+      $('#ewis').onclick = () => { this.reeksen = []; this.schat = { i: -1 }; this.fitUI(); this.grafiek(); };
+      this.fitUI(); this.grafiek();
+    }
+  },
   meet(){
     const k = this.k();
     const pts = S_REEKS.map(S => ({ S, v: snelheid(S, k) * ruis() }));
-    this.reeksen.push({ label: this.label(), pts, k, kleur: KLEUREN[this.reeksen.length % KLEUREN.length], aan: true });
+    this.reeksen.push({ label: this.label(), pts, k, kleur: KLEUREN[this.reeksen.length % KLEUREN.length], aan: true, fit: { V: NaN, K: NaN } });
     if (this.reeksen.length > 8) this.reeksen.shift();
     this.schat.i = this.reeksen.length - 1;
-    this.reeksen[this.schat.i].fit = { V: NaN, K: NaN };
-    this.fitUI(); this.grafiek();
+    if (this.tab !== 'reeks'){ this.tab = 'reeks'; this.meetUI(); } else { this.fitUI(); this.grafiek(); }
   },
-  /* ---------- jouw schatting: Vmax en Km zelf fitten ---------- */
+  cuvGrafiek(){
+    const g = this.cc; if (!g) return;
+    const cu = this.cuv;
+    const f = grafiekpapier(g, { xmax: 200, ymax: 1.4, xlab: 't (s)', ylab: 'A₃₄₀', nx: 6, ny: 7 });
+    if (!cu){ tekstC(g, 'Kies [pyruvaat] en klik op Start meting.', f.X(100), f.Y(0.7), { i: true, px: 13, kleur: '#7a756b' }); $('#ectabel').innerHTML = ''; return; }
+    const tNu = Math.min(200, (performance.now() - cu.t0) / 1000 * 30);   /* ca. 7 s voor 200 s */
+    const zicht = cu.pts.filter(p => p.t <= tNu + 1e-9);
+    g.save(); g.beginPath(); g.rect(f.m.l, f.m.t, f.W, f.H); g.clip();
+    g.strokeStyle = '#0d47a1'; g.lineWidth = 2; g.beginPath(); zicht.forEach((p, i) => i ? g.lineTo(f.X(p.t), f.Y(p.A)) : g.moveTo(f.X(p.t), f.Y(p.A))); g.stroke();
+    g.fillStyle = '#0d47a1'; zicht.forEach(p => { g.beginPath(); g.arc(f.X(p.t), f.Y(p.A), 2.2, 0, 7); g.fill(); });
+    g.restore();
+    legendaBox(g, f, [{ kleur: '#0d47a1', label: `[pyruvaat]₀ = ${cu.S} µM` }]);
+    if (tNu >= 60 && !cu.tabel){
+      cu.tabel = true;
+      const rij = cu.pts.filter(p => p.t <= 60 && p.t % 10 === 0);
+      $('#ectabel').innerHTML = `<div class="legenda">Meetwaarden (${cu.label}, [pyruvaat]₀ = ${cu.S} µM):</div><table class="data"><tr><th>t (s)</th>${rij.map(p => `<td>${p.t}</td>`).join('')}</tr><tr><th>A<sub>340</sub></th>${rij.map(p => `<td>${nl(p.A, 3)}</td>`).join('')}</tr></table>`;
+    }
+  },
   fitUI(){
     const vak = $('#efit'); if (!vak) return;
     if (!this.reeksen.length){ vak.innerHTML = `<div class="fitkop">Jouw schatting</div><div class="legenda">Meet eerst een reeks met <b>Meet reeks</b>. Daarna schat je hier V<sub>max</sub> en K<sub>m</sub> en verschijnt jouw curve over de meetpunten.</div>`; return; }
     if (this.schat.i < 0 || this.schat.i >= this.reeksen.length) this.schat.i = this.reeksen.length - 1;
     const f = this.schat, r = this.reeksen[f.i], w = x => isNaN(x) ? '' : String(x).replace('.', ',');
-    if (!r.fit) r.fit = { V: NaN, K: NaN };
     vak.innerHTML = `<div class="fitkop">Jouw schatting</div>
       <div class="ctrl"><label>Reeks <select class="sel" id="efr">${this.reeksen.map((r, i) => `<option value="${i}" ${i === f.i ? 'selected' : ''}>${r.label}</option>`).join('')}</select></label></div>
-      <div class="ctrl"><label><span>V<sub>max</sub></span> <input class="inp" id="efv" style="width:80px" value="${w(r.fit.V)}"> µM/s</label>
+      <div class="ctrl"><label><span>V<sub>max</sub></span> <input class="inp" id="efv" style="width:80px" value="${w(r.fit.V)}"> µM/min</label>
         <label><span>K<sub>m</sub></span> <input class="inp" id="efk" style="width:80px" value="${w(r.fit.K)}"> µM</label></div>
       <div class="legenda">Pas V<sub>max</sub> en K<sub>m</sub> aan tot de gestreepte curve door de meetpunten van deze reeks gaat.</div>`;
     $('#efr').onchange = e => { f.i = +e.target.value; this.fitUI(); this.grafiek(); };
@@ -337,201 +533,205 @@ const LAB = {
     $('#efv').oninput = e => { r.fit.V = lees(e.target.value); this.grafiek(); };
     $('#efk').oninput = e => { r.fit.K = lees(e.target.value); this.grafiek(); };
   },
-  stat(){
-    const c = this.c;
-    $('#ephw').textContent = nl(c.pH, 1); $('#etw').textContent = c.T + ' °C'; $('#eIw').textContent = c.I + ' µM';
-    $('#eIbox').style.opacity = c.remmer === 'geen' ? .4 : 1;
-    const glu = fGlu(c.pH) > 0.5, lys = fLys(c.pH) > 0.5, his = fHis(c.pH) > 0.5, gv = gevouwen(c.T);
-    $('#einfo').innerHTML = `
-      <span>Glu (zijgroep)</span><b>${glu ? '–COO<sup>−</sup>: ionbinding met het substraat' : '–COOH: geen ionbinding meer'}</b>
-      <span>Lys (zijgroep)</span><b>${lys ? '–NH<sub>3</sub><sup>+</sup>: ionbinding met het substraat' : '–NH<sub>2</sub>: geen ionbinding meer'}</b>
-      <span>His (katalyse)</span><b>${his ? 'kan een H<sup>+</sup> opnemen: katalyse werkt' : 'heeft al een H<sup>+</sup>: katalyse werkt nauwelijks'}</b>
-      <span>Gevouwen enzymen</span><b>${Math.round(gv * 100)} %${gv < 0.9 ? ' (de rest is gedenatureerd)' : ''}</b>`;
-  },
-  opdracht(o){ if (o && o.remX){ this.remX = o.remX; } },
-  /* ---------- animatie ---------- */
-  update(dt){
-    this.tijd += dt;
-    const c = this.c, k = this.k(), ref = kinetiek({ pH: 7, T: 37, E: 20, remmer: 'geen', I: 0 });
-    const snel = 0.5 + arrh(c.T) * 0.6;
-    if (!this.deeltjes.length) for (let i = 0; i < 5; i++) this.deeltjes.push(this.nieuwS(i));
-    const gv = gevouwen(c.T), rem = this.echteRemmer(), bez = c.remmer === 'geen' ? 0 : c.I / (MOD.Ki + c.I);
-    /* remmer in beeld */
-    if (!this.remmer) this.remmer = { x: 80, y: 60, toestand: 'vrij', t: 0 };
-    const R = this.remmer; R.t -= dt;
-    if (c.remmer === 'geen'){ R.toestand = 'weg'; }
-    else if (R.t <= 0){ R.t = 1.5 + Math.random() * 2; const wil = Math.random() < bez; R.toestand = wil ? 'gebonden' : 'vrij'; if (rem === 'comp' && this.bezet && wil) R.toestand = 'vrij'; }
-    const kat = k.Vmax / (ref.Vmax * (c.remmer === 'X' || rem === 'noncomp' ? 1 : 1));
-    for (const s of this.deeltjes){
-      s.t += dt;
-      if (s.fase === 'zwerf'){
-        s.x += Math.cos(s.a) * 40 * snel * dt; s.y += Math.sin(s.a) * 40 * snel * dt; s.a += rnd(-1, 1) * dt * 2;
-        if (s.x < 30 || s.x > 570) s.a = Math.PI - s.a; if (s.y < 25 || s.y > 80) s.a = -s.a;
-        s.x = clamp(s.x, 30, 570); s.y = clamp(s.y, 25, 80);
-        const vrijCentrum = !this.bezet && !(rem === 'comp' && R.toestand === 'gebonden');
-        if (vrijCentrum && s.t > 1.2 && Math.random() < dt * 0.6){ s.fase = 'naar'; s.t = 0; this.bezet = s; }
-      } else if (s.fase === 'naar'){
-        const doel = this.pocket();
-        const dy = doel.y + doel.diep * 0.5; s.x = lerp(s.x, doel.x, dt * 3); s.y = lerp(s.y, dy, dt * 3);
-        if (Math.hypot(s.x - doel.x, s.y - dy) < 3){
-          /* past het nog? bij denaturatie vaak niet */
-          if (Math.random() > gv){ s.fase = 'weg'; s.t = 0; s.a = -Math.PI / 2 + rnd(-0.8, 0.8); this.bezet = null; }
-          else { s.fase = 'vast'; s.t = 0; }
-        }
-      } else if (s.fase === 'vast'){
-        const doel = this.pocket(); s.x = doel.x; s.y = doel.y + doel.diep * 0.5;
-        /* loslaten: vaker bij zwakke binding (grote Km); omzetten: met kcat */
-        const losKans = 0.25 * (k.Km / ref.Km) * snel, omzetKans = 0.55 * Math.max(0, kat) * (rem === 'noncomp' && R.toestand === 'gebonden' ? 0 : 1);
-        if (Math.random() < losKans * dt){ s.fase = 'weg'; s.t = 0; s.a = -Math.PI / 2 + rnd(-0.8, 0.8); this.bezet = null; }
-        else if (Math.random() < omzetKans * dt){ s.fase = 'product'; s.t = 0; this.bezet = null; this.flits = 0.6; }
-      } else if (s.fase === 'weg' || s.fase === 'product'){
-        s.x += Math.cos(s.a) * 70 * dt; s.y += Math.sin(s.a) * 70 * dt;
-        if (s.y < 20 || s.t > 2.5){ Object.assign(s, this.nieuwS(0)); }
-      }
-    }
-    this.flits = Math.max(0, (this.flits || 0) - dt);
-  },
-  nieuwS(i){ return { x: 60 + i * 120 + rnd(-20, 20), y: rnd(30, 75), a: rnd(0, 6.28), fase: 'zwerf', t: rnd(0, 1) }; },
-  pocket(){
-    const gv = gevouwen(this.c.T), d = 1 - gv, rem = this.echteRemmer();
-    const smal = this.c.remmer !== 'geen' && rem === 'noncomp' && this.remmer && this.remmer.toestand === 'gebonden' ? 6 : 0;
-    return { x: 300 + d * 30, y: 116 + d * 25, w: 74 - d * 40 - smal, diep: 64 - d * 40 };
-  },
-  draw(){
-    const g = this.cv, c = this.c; g.clearRect(0, 0, g.W, g.H);
-    const gv = gevouwen(c.T), d = 1 - gv, t = this.tijd, amp = 0.5 + c.T / 75 * 2.2;
-    const P = this.pocket(), cx = 300, cy = 225, R0 = 150;
-    /* enzym: gevouwen keten als oppervlak met een holte bovenaan */
-    const punten = [];
-    for (let i = 0; i <= 120; i++){
-      const th = -Math.PI / 2 + i / 120 * Math.PI * 2;
-      let r = R0 * (1 + 0.06 * Math.sin(3 * th + 0.7) + 0.04 * Math.sin(5 * th - 1.2)) + Math.sin(t * 4 + i) * amp * 0.6;
-      r += d * 26 * Math.sin(7 * th + t * 0.9) + d * 18 * Math.sin(4 * th - 1);
-      let x = cx + Math.cos(th) * r, y = cy + Math.sin(th) * r * 0.72;
-      /* holte */
-      const dx = x - P.x; if (Math.abs(dx) < P.w && y < cy){ const f = Math.cos(dx / P.w * Math.PI / 2); y += P.diep * f * f; }
-      punten.push([x, y]);
-    }
-    g.save();
-    g.beginPath(); punten.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath();
-    const gr = g.createLinearGradient(0, 130, 0, 330); gr.addColorStop(0, d > 0.5 ? '#e8d9c4' : '#dbe5f1'); gr.addColorStop(1, d > 0.5 ? '#cdb89c' : '#b9cbe2');
-    g.fillStyle = gr; g.fill(); g.strokeStyle = '#3d4b5e'; g.lineWidth = 2; g.stroke();
-    /* binnenin: de gevouwen keten (helices) */
-    g.strokeStyle = 'rgba(61,75,94,.35)'; g.lineWidth = 3;
-    for (let k = 0; k < 4; k++){ g.beginPath();
-      for (let i = 0; i <= 40; i++){ const x = 200 + k * 62 + Math.sin(i * 0.9 + k) * (9 + d * 22), y = 200 + i * 2.4 + Math.cos(i * 0.5 + k * 2) * d * 20; i ? g.lineTo(x, y) : g.moveTo(x, y); }
-      g.stroke(); }
-    g.restore();
-    /* zijgroepen in het actieve centrum */
-    const pH = c.pH, glu = fGlu(pH) > 0.5, lys = fLys(pH) > 0.5, his = fHis(pH) > 0.5;
-    const gp = { x: P.x - P.w * 0.6, y: P.y + P.diep * 0.52 }, lp = { x: P.x + P.w * 0.6, y: P.y + P.diep * 0.52 }, hp = { x: P.x + d * 20, y: P.y + P.diep * 0.95 };
-    const label = d < 0.35;
-    const groep = (p, txt, kl, lab, lx, al) => { g.fillStyle = kl; g.beginPath(); g.arc(p.x, p.y, 10, 0, 7); g.fill(); g.strokeStyle = '#2b2a27'; g.lineWidth = 1; g.stroke();
-      tekstC(g, lab, p.x, p.y + 1, { px: 8.5, kleur: '#fff', vet: true }); if (label) tekstC(g, txt, lx, p.y, { px: 13, kleur: kl === '#9a8f86' || kl === '#8f96a3' || kl === '#8fa394' ? '#6b655a' : kl, vet: true, al }); };
-    groep(gp, glu ? 'Glu: –COO⁻' : 'Glu: –COOH', glu ? '#c0392b' : '#9a8f86', 'Glu', gp.x - 34, 'right');
-    groep(lp, lys ? 'Lys: –NH₃⁺' : 'Lys: –NH₂', lys ? '#2c55a8' : '#8f96a3', 'Lys', lp.x + 34, 'left');
-    groep(hp, his ? 'His' : 'His–H⁺', his ? '#2d8a47' : '#8fa394', 'His', hp.x + 54, 'left');
-    /* remmer */
-    const rem = this.echteRemmer(), R = this.remmer;
-    if (c.remmer !== 'geen' && R){
-      if (rem === 'comp'){
-        const p = R.toestand === 'gebonden' && (!this.bezet || this.bezet.fase !== 'vast') ? { x: P.x, y: P.y + P.diep * 0.5 } : { x: 520, y: 60 };
-        R.x = lerp(R.x, p.x, 0.08); R.y = lerp(R.y, p.y, 0.08);
-        this.tekenS(g, R.x, R.y, '#e08a2a', false);
-      } else {
-        const p = R.toestand === 'gebonden' ? { x: cx + 158, y: cy + 10 } : { x: 540, y: 70 };
-        R.x = lerp(R.x, p.x, 0.08); R.y = lerp(R.y, p.y, 0.08);
-        g.fillStyle = '#e08a2a'; g.beginPath(); g.arc(R.x, R.y, 13, 0, 7); g.fill(); g.strokeStyle = '#2b2a27'; g.stroke();
-        tekstC(g, 'I', R.x, R.y + 1, { px: 12, kleur: '#fff', vet: true });
-      }
-    }
-    /* substraten en bindingen */
-    for (const s of this.deeltjes){
-      if (s.fase === 'product'){ this.tekenP(g, s.x, s.y, s.t); continue; }
-      this.tekenS(g, s.x, s.y, '#f2c14e', true);
-      if (s.fase === 'vast'){
-        g.save(); g.setLineDash([3, 3]); g.lineWidth = 1.8;
-        const lijn = (a, b, sterk) => { g.strokeStyle = sterk ? '#6a3d9a' : 'rgba(106,61,154,.35)'; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); };
-        lijn(gp, { x: s.x - 22, y: s.y }, glu); lijn(lp, { x: s.x + 22, y: s.y }, lys);
-        g.restore();
-      }
-    }
-    if (this.flits > 0){ g.fillStyle = `rgba(255,220,90,${this.flits})`; g.beginPath(); g.arc(P.x, P.y + P.diep * 0.5, 30, 0, 7); g.fill(); }
-    tekstC(g, 'actief centrum', P.x, P.y + P.diep + 26, { i: true, px: 12 });
-    tekstC(g, 'substraat', 60, 18, { i: true, px: 11, al: 'left' });
-    if (d > 0.3) tekstC(g, 'de keten ontvouwt: het actieve centrum raakt zijn vorm kwijt', 300, 348, { i: true, px: 12, kleur: '#8c510a' });
-  },
-  tekenS(g, x, y, kl, lad){
-    g.fillStyle = kl; g.strokeStyle = '#2b2a27'; g.lineWidth = 1.2;
-    g.beginPath(); g.roundRect(x - 22, y - 9, 44, 18, 7); g.fill(); g.stroke();
-    if (lad){ tekstC(g, '+', x - 14, y, { px: 15, kleur: '#2c55a8', vet: true }); tekstC(g, '−', x + 14, y, { px: 16, kleur: '#c0392b', vet: true }); }
-  },
-  tekenP(g, x, y, t){
-    const sp = Math.min(1, t * 2) * 16;
-    g.fillStyle = '#9fd49a'; g.strokeStyle = '#2b2a27'; g.lineWidth = 1.2;
-    g.beginPath(); g.roundRect(x - 22 - sp, y - 9, 20, 18, 6); g.fill(); g.stroke();
-    g.beginPath(); g.roundRect(x + 2 + sp, y - 9, 20, 18, 6); g.fill(); g.stroke();
-  },
-  /* ---------- grafiek ---------- */
   grafiek(){
-    const g = this.cg; g.clearRect(0, 0, g.W, g.H);
-    const lb = this.lb, rs = this.reeksen.filter(r => r.aan);
-    const m = { l: 62, r: 16, t: 14, b: 46 }, W = g.W - m.l - m.r, H = g.H - m.t - m.b;
-    let xmax, ymax;
-    if (lb){ xmax = 0.21; ymax = Math.max(1, ...rs.flatMap(r => r.pts.map(p => 1 / p.v))) * 1.1; }
-    else { xmax = 660; ymax = Math.max(0.5, ...rs.flatMap(r => r.pts.map(p => p.v))) * 1.15; }
-    const stap = (v, n) => { const raw = v / n, p = Math.pow(10, Math.floor(Math.log10(raw))), q = raw / p; return (q < 1.5 ? 1 : q < 3 ? 2 : q < 7 ? 5 : 10) * p; };
-    const xs = stap(xmax, 6), ys = stap(ymax, 5); xmax = Math.ceil(xmax / xs) * xs; ymax = Math.ceil(ymax / ys) * ys;
-    const X = x => m.l + W * x / xmax, Y = y => m.t + H - H * y / ymax;
-    const dec = s => Math.max(0, -Math.floor(Math.log10(s) + 1e-9));
-    g.font = '11.5px system-ui, sans-serif'; g.lineWidth = 1;
-    for (let x = 0; x <= xmax + 1e-9; x += xs){ g.strokeStyle = '#ece6d8'; g.beginPath(); g.moveTo(X(x), Y(0)); g.lineTo(X(x), Y(ymax)); g.stroke(); g.fillStyle = '#5d5a52'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(nl(x, dec(xs)), X(x), Y(0) + 5); }
-    for (let y = 0; y <= ymax + 1e-9; y += ys){ g.strokeStyle = '#ece6d8'; g.beginPath(); g.moveTo(X(0), Y(y)); g.lineTo(X(xmax), Y(y)); g.stroke(); g.fillStyle = '#5d5a52'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(nl(y, dec(ys)), X(0) - 6, Y(y)); }
-    g.strokeStyle = '#2b2a27'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(X(0), Y(ymax)); g.lineTo(X(0), Y(0)); g.lineTo(X(xmax), Y(0)); g.stroke();
-    g.fillStyle = '#2b2a27'; g.font = '13px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
-    g.fillText(lb ? '1/[S] (1/µM)' : '[S] (µM)', X(xmax / 2), g.H - 4);
-    g.save(); g.translate(14, Y(ymax / 2)); g.rotate(-Math.PI / 2); g.textBaseline = 'middle'; g.fillText(lb ? '1/v₀ (s/µM)' : 'v₀ (µM/s)', 0, 0); g.restore();
-    if (!rs.length){ g.fillStyle = '#7a756b'; g.font = 'italic 13px Georgia, serif'; g.textAlign = 'center'; g.fillText('Kies de omstandigheden en klik op Meet reeks.', X(xmax / 2), Y(ymax / 2)); }
-    g.save(); g.beginPath(); g.rect(m.l, m.t, W, H); g.clip();
+    const g = this.cg; if (!g) return;
+    const rs = this.reeksen.filter(r => r.aan);
+    const ymax0 = Math.max(10, ...rs.flatMap(r => r.pts.map(p => p.v))) * 1.12;
+    const f = grafiekpapier(g, { xmax: 2600, ymax: ymax0, xlab: '[pyruvaat] (µM)', ylab: 'v₀ (µM/min)', nx: 6, ny: 6 });
+    if (!rs.length) tekstC(g, 'Kies de omstandigheden en klik op Meet reeks.', f.X(1300), f.Y(f.ymax / 2), { i: true, px: 13, kleur: '#7a756b' });
+    g.save(); g.beginPath(); g.rect(f.m.l, f.m.t, f.W, f.H); g.clip();
     for (const r of rs){
-      g.strokeStyle = r.kleur; g.lineWidth = 2; g.beginPath();
-      if (!lb){ /* geen modelcurve: de leerling fit zelf */ }
-      else if (lb){ for (let i = 0; i <= 60; i++){ const x = -0.02 + i / 60 * (xmax + 0.02), y = (r.k.Km / r.k.Vmax) * x + 1 / r.k.Vmax; i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); } }
-      else { for (let i = 0; i <= 120; i++){ const S = i / 120 * xmax, v = snelheid(S, r.k); i ? g.lineTo(X(S), Y(v)) : g.moveTo(X(S), Y(v)); } }
-      if (lb){ g.globalAlpha = 0.55; g.stroke(); g.globalAlpha = 1; }
-      g.fillStyle = r.kleur; for (const p of r.pts){ const x = lb ? 1 / p.S : p.S, y = lb ? 1 / p.v : p.v; g.beginPath(); g.arc(X(x), Y(y), 4, 0, 7); g.fill(); }
+      const q = r.fit;
+      if (q && q.V > 0 && q.K > 0){
+        g.setLineDash([7, 5]); g.strokeStyle = r.kleur; g.lineWidth = 2; g.beginPath();
+        for (let i = 0; i <= 200; i++){ const S = i / 200 * f.xmax, v = q.V * S / (q.K + S); i ? g.lineTo(f.X(S), f.Y(v)) : g.moveTo(f.X(S), f.Y(v)); }
+        g.stroke(); g.setLineDash([]);
+      }
+      g.fillStyle = r.kleur; g.strokeStyle = '#fff'; g.lineWidth = 1.4;
+      for (const p of r.pts){ g.beginPath(); g.arc(f.X(p.S), f.Y(p.v), 4.5, 0, 7); g.fill(); g.stroke(); }
     }
-    for (const r of rs){
-      const q = r.fit; if (lb || !q || !(q.V > 0) || !(q.K > 0)) continue;
-      g.setLineDash([7, 5]); g.strokeStyle = r.kleur; g.lineWidth = 2.4; g.beginPath();
-      for (let i = 0; i <= 160; i++){ const S = i / 160 * xmax, v = q.V * S / (q.K + S); i ? g.lineTo(X(S), Y(v)) : g.moveTo(X(S), Y(v)); }
-      g.stroke(); g.setLineDash([]);
-    }
-    const fr = this.reeksen[this.schat.i], f = fr && fr.fit;
-    if (!lb && fr && fr.aan && f && f.V > 0 && f.K > 0){
-      g.lineWidth = 1.3; g.strokeStyle = fr.kleur; g.setLineDash([3, 4]);
-      g.beginPath(); g.moveTo(X(0), Y(f.V)); g.lineTo(X(xmax), Y(f.V)); g.stroke();
-      g.strokeStyle = '#8a8f99'; g.beginPath(); g.moveTo(X(0), Y(f.V / 2)); g.lineTo(X(f.K), Y(f.V / 2)); g.lineTo(X(f.K), Y(0)); g.stroke();
+    const fr = this.reeksen[this.schat.i], q = fr && fr.fit;
+    if (fr && fr.aan && q && q.V > 0 && q.K > 0){
+      g.lineWidth = 1.2; g.strokeStyle = '#555'; g.setLineDash([3, 4]);
+      g.beginPath(); g.moveTo(f.X(0), f.Y(q.V)); g.lineTo(f.X(f.xmax), f.Y(q.V)); g.stroke();
+      g.beginPath(); g.moveTo(f.X(0), f.Y(q.V / 2)); g.lineTo(f.X(q.K), f.Y(q.V / 2)); g.lineTo(f.X(q.K), f.Y(0)); g.stroke();
       g.setLineDash([]);
-      tekstC(g, 'Vmax', X(0) + 22, Y(f.V) - 9, { px: 11, kleur: fr.kleur });
-      tekstC(g, 'Km', X(f.K), Y(0) - 9, { px: 11, kleur: '#5d5a52' });
+      tekstC(g, 'Vmax', f.X(f.xmax) - 24, f.Y(q.V) - 9, { px: 11, kleur: '#333', sans: true });
+      tekstC(g, 'Km', f.X(q.K) + 12, f.Y(0) - 10, { px: 11, kleur: '#333', sans: true });
     }
     g.restore();
     $('#ereeks').innerHTML = this.reeksen.map((r, i) => `<label><input type="checkbox" data-i="${i}" ${r.aan ? 'checked' : ''}><i style="background:${r.kleur}"></i>${r.label}</label>`).join('');
     $$('#ereeks input').forEach(c => c.onchange = () => { this.reeksen[+c.dataset.i].aan = c.checked; this.grafiek(); });
-    const laatste = this.reeksen[this.reeksen.length - 1];
-    $('#etabel').innerHTML = laatste ? `<div class="legenda">Meetwaarden van de laatste reeks (${laatste.label}):</div><table class="data"><tr><th>[S] (µM)</th>${laatste.pts.map(p => `<td>${p.S}</td>`).join('')}</tr><tr><th>v₀ (µM/s)</th>${laatste.pts.map(p => `<td>${sig(p.v, 3)}</td>`).join('')}</tr></table>` : '';
+    const l = this.reeksen[this.reeksen.length - 1];
+    $('#etabel').innerHTML = l ? `<div class="legenda">Meetwaarden van de laatste reeks (${l.label}):</div><table class="data"><tr><th>[pyruvaat] (µM)</th>${l.pts.map(p => `<td>${p.S}</td>`).join('')}</tr><tr><th>v<sub>0</sub> (µM/min)</th>${l.pts.map(p => `<td>${sig(p.v, 3)}</td>`).join('')}</tr></table>` : '';
+  },
+  /* ---------- animatie actief centrum ---------- */
+  update(dt){
+    if (this.tab === 'cuvet' && this.cuv && !this.cuv.klaar){ this.cuvGrafiek(); if ((performance.now() - this.cuv.t0) / 1000 * 30 > 202) this.cuv.klaar = true; }
+    if (this.pauze) return;
+    const c = this.c, sc = this.sc; this.tijd += dt; sc.t += dt;
+    const tempo = 0.75 + 0.5 * clamp(arrh(c.T), 0, 2.5);
+    const duur = { vrij: 1.2, binden: 1.0, dicht: 0.8, overdracht: 1.6, product: 1.0, open: 0.7, los: 1.2, laatlos: 1.2, geen: 1.8, wacht: 1.4 };
+    const klaar = sc.t > duur[sc.fase] / tempo;
+    if (!klaar) return;
+    const volg = f => { sc.fase = f; sc.t = 0; };
+    switch (sc.fase){
+      case 'vrij': {
+        const gv = gevouwen(c.T) * fPH(c.pH);
+        sc.ontv = Math.random() > gv;
+        sc.his = Math.random() < fHis(c.pH);
+        sc.Y = c.remmer === 'Y' && Math.random() < c.I / (MOD.KiY + c.I);
+        volg('binden'); break; }
+      case 'binden':
+        if (sc.ontv){ sc.reden = 'ontvouwen'; volg('laatlos'); }
+        else if (!sc.his && sc.mol === 'sPyr' && Math.random() < 0.6){ sc.reden = 'his'; volg('laatlos'); }
+        else volg('dicht');
+        break;
+      case 'dicht': volg(sc.mol === 'sOx' || sc.Y ? 'geen' : 'overdracht'); break;
+      case 'overdracht': volg('product'); break;
+      case 'product': volg('open'); break;
+      case 'geen': volg('open'); break;
+      case 'open': volg('los'); break;
+      case 'los': case 'laatlos': { sc.reden = null;
+        const bezetOx = c.remmer === 'ox' ? (c.I / MOD.KiOx) / (c.I / MOD.KiOx + 160 / MOD.Km0 * fHis(c.pH)) : 0;
+        sc.mol = Math.random() < bezetOx ? 'sOx' : 'sPyr'; volg('vrij'); break; }
+    }
+  },
+  draw(){
+    const g = this.cv; if (!g) return;
+    const c = this.c, sc = this.sc, t = this.tijd, T = c.T;
+    g.clearRect(0, 0, g.W, g.H);
+    const tempo = 0.75 + 0.5 * clamp(arrh(T), 0, 2.5);
+    const fr = { vrij: 1.2, binden: 1.0, dicht: 0.8, overdracht: 1.6, product: 1.0, open: 0.7, los: 1.2, laatlos: 1.2, geen: 1.8 };
+    const u = clamp(sc.t / (fr[sc.fase] / tempo), 0, 1);
+    const tril = (0.4 + T / 70 * 1.4) * (sc.ontv ? 3.5 : 1);
+    const j = (k) => Math.sin(t * 7 + k * 1.7) * tril;
+    const ontv = sc.ontv && sc.fase !== 'vrij' ? 1 : 0;
+    /* eiwit */
+    g.save();
+    const gr = g.createLinearGradient(0, 60, 0, 360); gr.addColorStop(0, ontv ? '#eadfcf' : '#dde7f2'); gr.addColorStop(1, ontv ? '#d3c2a8' : '#c3d3e6');
+    g.fillStyle = gr; g.strokeStyle = '#3d4b5e'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, 360);
+    const rand = [[0, 112], [30, 100], [52, 128], [50, 190], [64, 272], [150, 308], [300, 316], [425, 304], [462, 250], [458, 150], [478, 70], [545, 58], [600, 72]];
+    rand.forEach(([x, y], i) => g.lineTo(x + (ontv ? Math.sin(t * 2 + i) * 14 : j(i) * 0.6), y + (ontv ? Math.cos(t * 1.7 + i) * 12 : j(i + 3) * 0.6)));
+    g.lineTo(600, 360); g.closePath(); g.fill(); g.stroke();
+    /* holte (oplossing) */
+    g.fillStyle = 'rgba(255,253,248,.0)';
+    g.restore();
+    tekstC(g, 'LDH', 545, 330, { px: 15, vet: true, kleur: '#3d4b5e' });
+    tekstC(g, 'actief centrum', 300, 340, { i: true, px: 12 });
+    /* NADH / NAD⁺ (nicotinamidering), C4 naar rechts */
+    const naProd = ['product', 'open', 'los'].includes(sc.fase) && sc.mol === 'sPyr' && !sc.Y;
+    const ringX = 116 + j(1), ringY = 210 + j(2), rs = 26;
+    const nadAlpha = sc.fase === 'los' ? 1 - u : 1;
+    if (naProd){
+      molCanvas(g, MOL.NADp, ringX, ringY, rs, Math.PI / 2, { alpha: nadAlpha });
+      if (sc.fase === 'los') molCanvas(g, MOL.NADH, ringX, ringY, rs, Math.PI / 2, { alpha: u });
+    } else {
+      const verberg = sc.fase === 'overdracht' && u > 0.55 ? [13] : null;
+      molCanvas(g, MOL.NADH, ringX, ringY, rs, Math.PI / 2, { verberg });
+    }
+    tekstC(g, naProd && sc.fase !== 'los' ? 'NAD⁺' : 'NADH', ringX - 30, ringY - 62, { px: 13, vet: true, kleur: '#2b2a27' });
+    /* His195 */
+    const hx = 0 + j(4), hy = 0 + j(5);
+    const His = { Ne:[290 + hx, 132 + hy], Ce:[318 + hx, 143 + hy], Nd:[333 + hx, 115 + hy], Cg:[312 + hx, 92 + hy], Cd:[285 + hx, 105 + hy] };
+    const hisH = sc.his && !(sc.fase === 'overdracht' && u > 0.55) && !(['product', 'open'].includes(sc.fase) && sc.mol === 'sPyr' && !sc.Y);
+    g.save(); g.strokeStyle = '#2b2a27'; g.lineWidth = 1.5;
+    const lijn = (a, b, d) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, k = 8;
+      g.beginPath(); if (d){ const nx = -uy * 2.4, ny = ux * 2.4; g.moveTo(a[0] + ux * k + nx, a[1] + uy * k + ny); g.lineTo(b[0] - ux * k + nx, b[1] - uy * k + ny); g.moveTo(a[0] + ux * k - nx, a[1] + uy * k - ny); g.lineTo(b[0] - ux * k - nx, b[1] - uy * k - ny); }
+      else { g.moveTo(a[0] + ux * k, a[1] + uy * k); g.lineTo(b[0] - ux * k, b[1] - uy * k); } g.stroke(); };
+    lijn(His.Ne, His.Ce, !hisH); lijn(His.Ce, His.Nd, hisH); lijn(His.Nd, His.Cg, false); lijn(His.Cg, His.Cd, true); lijn(His.Cd, His.Ne, false);
+    g.beginPath(); g.moveTo(His.Cg[0], His.Cg[1] - 9); g.lineTo(His.Cg[0] - 4, His.Cg[1] - 40); g.stroke();
+    g.restore();
+    const lab = (txt, p, kl, px = 15) => tekstC(g, txt, p[0], p[1], { px, kleur: kl });
+    lab('N', His.Ne, '#1F4FA8'); lab('C', His.Ce, '#2b2a27'); lab('N', His.Nd, '#1F4FA8'); lab('C', His.Cg, '#2b2a27'); lab('C', His.Cd, '#2b2a27');
+    const HdN = [His.Nd[0] + 20, His.Nd[1] - 6]; lab('H', HdN, '#5a564d', 14); g.save(); g.strokeStyle = '#2b2a27'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(His.Nd[0] + 8, His.Nd[1] - 2); g.lineTo(HdN[0] - 6, HdN[1] + 2); g.stroke(); g.restore();
+    let HeN = null;
+    if (hisH){ HeN = [His.Ne[0] - 17, His.Ne[1] + 18]; lab('H', HeN, '#5a564d', 14); g.save(); g.strokeStyle = '#2b2a27'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(His.Ne[0] - 6, His.Ne[1] + 6); g.lineTo(HeN[0] + 5, HeN[1] - 5); g.stroke(); g.restore(); lab('+', [His.Nd[0] + 9, His.Nd[1] - 16], '#2b2a27', 13); }
+    tekstC(g, 'His195', His.Cg[0] + 4, His.Cg[1] - 50, { px: 12.5, vet: true, kleur: '#1B6E35' });
+    /* Asp168 */
+    const ax = 398 + j(6), ay = 104 + j(7);
+    const AspO1 = [ax - 20, ay + 6], AspO2 = [ax + 6, ay - 22];
+    lijn([ax, ay], AspO1, false); lijn([ax, ay], AspO2, true); lijn([ax, ay], [ax + 26, ay + 12], false);
+    lab('C', [ax, ay], '#2b2a27'); lab('O', AspO1, '#B3261E'); lab('O', AspO2, '#B3261E'); lab('−', [AspO1[0] - 2, AspO1[1] + 15], '#2b2a27', 14);
+    tekstC(g, 'Asp168', ax + 30, ay + 34, { px: 12.5, vet: true, kleur: '#B3261E' });
+    streep(g, [HdN[0] + 6, HdN[1]], [AspO1[0] - 8, AspO1[1] - 1], '#1F4FA8');
+    /* Arg171 (guanidiniumgroep) */
+    const rx = 366 + j(8), ry = 205 + j(9);
+    const N1 = [rx - 30, ry - 22], N2 = [rx - 30, ry + 22], N3 = [rx + 26, ry];
+    lijn([rx, ry], N1, false); lijn([rx, ry], N2, true); lijn([rx, ry], N3, false); lijn(N3, [N3[0] + 22, N3[1] + 14], false);
+    lab('C', [rx, ry], '#2b2a27'); lab('N', N1, '#1F4FA8'); lab('N', N2, '#1F4FA8'); lab('N', N3, '#1F4FA8'); lab('+', [rx + 2, ry + 18], '#2b2a27', 13);
+    const H1 = [N1[0] - 17, N1[1] + 1], H2 = [N2[0] - 17, N2[1] - 1];
+    lab('H', H1, '#5a564d', 13); lab('H', H2, '#5a564d', 13);
+    tekstC(g, 'Arg171', rx + 30, ry + 42, { px: 12.5, vet: true, kleur: '#1F4FA8' });
+    /* lus met Arg109 */
+    const dicht = sc.fase === 'binden' ? 0 : ['dicht'].includes(sc.fase) ? easy(u) : ['overdracht', 'product', 'geen'].includes(sc.fase) ? 1 : sc.fase === 'open' ? 1 - easy(u) : 0;
+    const hoek = lerp(-1.15, 0, dicht);
+    const px0 = 92, py0 = 92, len = 122;
+    const tip = [px0 + Math.cos(hoek) * len + j(10), py0 + Math.sin(hoek) * len * 0.6 + 44 * dicht + j(11)];
+    g.save(); g.strokeStyle = '#8e7cc3'; g.lineWidth = 9; g.lineCap = 'round'; g.globalAlpha = 0.55;
+    g.beginPath(); g.moveTo(px0 - 30, py0 + 10); g.quadraticCurveTo(px0 + 30, py0 - 40 + 40 * dicht, tip[0] - 14, tip[1] - 12); g.stroke(); g.restore();
+    lab('NH₂⁺', [tip[0], tip[1]], '#1F4FA8', 13);
+    tekstC(g, 'lus met Arg109', px0 - 30, py0 - 26, { px: 12, i: true, kleur: '#5B2C91' });
+    /* substraat */
+    const bx = 246, by = 200;
+    let sx = bx, sy = by, salpha = 1;
+    if (sc.fase === 'vrij'){ sx = 212 + Math.sin(t * 0.9) * 18; sy = 32; }
+    else if (sc.fase === 'binden'){ sx = lerp(212, bx, easy((u - 0.5) * 2)); sy = lerp(32, by, easy(u)); }
+    else if (sc.fase === 'laatlos'){ sx = lerp(bx - 6, 212, easy(u * 2)); sy = lerp(by - 40, 20, easy(u)); salpha = 1 - u * 0.6; }
+    else if (sc.fase === 'los'){ sx = lerp(bx, 212, easy(u * 2)); sy = lerp(by, 26, easy(u)); }
+    sx += j(12); sy += j(13);
+    const toonLac = (['product', 'open', 'los'].includes(sc.fase)) && sc.mol === 'sPyr' && !sc.Y;
+    const smol = toonLac ? MOL.sLac : MOL.sOx && sc.mol === 'sOx' ? MOL.sOx : MOL.sPyr;
+    const S = molCanvas(g, smol, sx, sy, 26, 0, { alpha: salpha });
+    const naam = toonLac ? 'lactaat' : sc.mol === 'sOx' ? 'oxamaat' : 'pyruvaat';
+    tekstC(g, naam, sx + 18, sy + 70, { px: 12.5, vet: true, kleur: '#2b2a27' });
+    /* bindingen in het complex */
+    const gebonden = ['dicht', 'overdracht', 'product', 'geen', 'open'].includes(sc.fase) || (sc.fase === 'binden' && u > 0.85 && !sc.ontv);
+    const Ocarb = S(1), Om = S(sc.mol === 'sOx' && !toonLac ? 7 : 8), Od = S(sc.mol === 'sOx' && !toonLac ? 6 : 7);
+    if (gebonden){
+      streep(g, [N1[0] - 8, N1[1] + 4], [Od[0] + 9, Od[1]], '#B3261E');
+      streep(g, [N2[0] - 8, N2[1] - 4], [Om[0] + 9, Om[1]], '#B3261E');
+      if (HeN) streep(g, [HeN[0] - 4, HeN[1] + 5], [Ocarb[0] + 5, Ocarb[1] - 8], '#1F4FA8');
+      if (dicht > 0.6) streep(g, [tip[0] + 10, tip[1] + 8], [Ocarb[0] - 8, Ocarb[1] - 6], '#1F4FA8');
+    }
+    /* pijlen bij de overdracht */
+    if (sc.fase === 'overdracht' || sc.fase === 'geen'){
+      const ring = (i) => { const m = MOL.NADH.a[i]; const x = m[1], y = m[2]; return [ringX + (-y) * rs, ringY + x * rs]; };
+      const Hh = ring(13), C2 = S(0);
+      if (sc.fase === 'overdracht'){
+        if (u < 0.6){ pijl(g, Hh[0] + 6, Hh[1] - 4, C2[0] - 12, C2[1] - 4, '#C26A12', -18); if (HeN) pijl(g, HeN[0] - 6, HeN[1] + 2, Ocarb[0] + 8, Ocarb[1] - 4, '#1B6E35', 14); }
+      } else {
+        pijl(g, Hh[0] + 6, Hh[1] - 4, C2[0] - 12, C2[1] - 4, 'rgba(194,106,18,.45)', -18);
+        const mx = (Hh[0] + C2[0]) / 2, my = Hh[1] - 18; tekstC(g, '✗', mx, my, { px: 26, kleur: '#B3261E', vet: true });
+      }
+    }
+    if (sc.Y && ['dicht', 'geen', 'open'].includes(sc.fase)){
+      g.save(); g.fillStyle = '#e08a2a'; g.strokeStyle = '#2b2a27'; g.beginPath(); g.arc(470, 280, 15, 0, 7); g.fill(); g.stroke(); g.restore();
+      tekstC(g, 'Y', 470, 281, { px: 13, kleur: '#fff', vet: true });
+    }
+    /* bijschrift */
+    const bij = {
+      vrij: (sc.mol === 'sOx' ? 'Oxamaat' : 'Pyruvaat') + ' beweegt in de oplossing. NADH zit al in het actieve centrum.',
+      binden: sc.mol === 'sOx' ? 'Oxamaat bindt in het actieve centrum, op de plek van pyruvaat.' : 'Pyruvaat bindt: een zoutbrug met Arg171 en een waterstofbrug met His195–H⁺.',
+      dicht: 'De lus sluit over het actieve centrum (induced fit): Arg109 vormt een extra waterstofbrug met de C=O-groep.',
+      overdracht: 'NADH geeft een hydride-ion (H⁻) aan C2; His195 geeft een H⁺ aan de zuurstof.',
+      product: 'Lactaat en NAD⁺ zijn gevormd.',
+      geen: sc.Y ? 'Remmer Y zit elders op het enzym: de vorm van het actieve centrum klopt niet meer, er volgt geen reactie.' : 'Oxamaat zit vast in het actieve centrum, maar neemt geen hydride-ion op: geen reactie.',
+      open: 'De lus gaat open.',
+      los: sc.mol === 'sOx' || sc.Y ? 'Het deeltje laat los; het actieve centrum is weer vrij.' : 'Lactaat laat los. NAD⁺ wordt vervangen door een nieuw NADH.',
+      laatlos: sc.reden === 'ontvouwen' ? 'Het enzym is ontvouwen: het actieve centrum heeft niet de juiste vorm, pyruvaat bindt niet.' : 'His195 heeft geen H⁺: geen waterstofbrug met de C=O-groep, pyruvaat laat snel weer los.'
+    };
+    const b = $('#ebij'); if (b && b.dataset.f !== sc.fase + (sc.reden || '') + sc.mol + sc.Y){ b.dataset.f = sc.fase + (sc.reden || '') + sc.mol + sc.Y; b.textContent = bij[sc.fase] || ''; }
   }
 };
-function tekstC(c, t, x, y, o = {}){ c.save(); c.font = `${o.vet ? '600 ' : ''}${o.i ? 'italic ' : ''}${o.px || 13}px Georgia, serif`; c.fillStyle = o.kleur || '#5d5a52'; c.textAlign = o.al || 'center'; c.textBaseline = 'middle'; c.fillText(t, x, y); c.restore(); }
 
 /* =====================================================================
    Algemene opbouw: zijbalk, werkplaats, voorbeeld, opdrachten in stappen
    ===================================================================== */
 const WPS = [];
-const TEKENINGEN = {};
-const STAAT = { wp:0, tab:'uitleg', voortgang: laad(), niveau: (() => { try { return localStorage.getItem('polymeren-niveau') || '5V'; } catch (e){ return '5V'; } })() };
-const PER_WP = {};             /* per werkplaats: { serie, idx, st:[{stap, goed:[], getoond, pogingen}] } */
+const STAAT = { wp:0, tab:'uitleg', voortgang: laad() };
+const PER_WP = {};
 let SIM = null;
 
 function maakCanvas(host, w, h){
@@ -542,7 +742,7 @@ function maakCanvas(host, w, h){
   return ctx;
 }
 
-function zichtbaar(w){ return !w.alleen6 || STAAT.niveau === '6V'; }
+function zichtbaar(w){ return true; }
 function renderNav(){
   $('#nav').innerHTML = WPS.map((w, i) => {
     if (!zichtbaar(w)) return '';
@@ -557,7 +757,7 @@ function open(i){
   const w = WPS[i];
   if (!PER_WP[w.id]) nieuweSerie(w);
   $('#main').innerHTML = `<div class="wp"><section class="tekst" id="tekst"></section><section class="simkol" id="simkol"></section></div>`;
-  SIM = w.sim; SIM.init($('#simkol'));
+  SIM = w.sim; SIM.tab = w.tab || 'reeks'; SIM.init($('#simkol'));
   renderTekst(); renderNav();
   window.scrollTo(0, 0);
 }
@@ -621,20 +821,16 @@ function renderOpdracht(w, p){
     const volgende = p.idx < p.serie.length - 1;
     h += `<div class="rij" style="margin-top:6px">${volgende ? `<button class="btn" id="volgende">Volgende opdracht ▸</button>` : ''}${o.naKlaar ? `<span class="waarneming">${o.naKlaar()}</span>` : ''}</div>`;
   }
-  if (o.stappen.some(x => x.type === 'teken')) h += `<div class="typtip">${TEKENTIP}</div>`;
-  else if (o.stappen.some(x => x.type === 'getal')) h += `<div class="typtip">${GETALTIP}</div>`;
+  if (o.stappen.some(x => x.type === 'getal')) h += `<div class="typtip">${GETALTIP}</div>`;
   return h;
 }
-const TEKENTIP = 'Tekenen: kies een atoomsoort en klik op het raster. Sleep vanaf een atoom om een binding met een nieuw of bestaand atoom te maken. Klik op een binding voor een dubbele binding. <b>+H aanvullen</b> zet ontbrekende H-atomen, maar je mag ze ook zelf zetten. <b>~</b> is een open binding: de keten gaat verder.';
 const GETALTIP = 'Typ een getal met een komma, bijvoorbeeld <code>2,4</code> of <code>35</code>.';
-const TYPTIP = 'Zo typ je (voorbeelden met titaan en chromaat): <code>Ti2(CrO4)3</code> · ion <code>Ti3+</code> of <code>CrO4 2-</code> · pijl <code>-></code> · toestand <code>(s)</code> <code>(aq)</code> <code>(l)</code> · coëfficiënt ervoor: <code>3 CrO4 2-(aq)</code>.';
 
 function invoerHTML(st, k){
   const knoppen = `<button class="btn" data-ctl="${k}">Controleer</button><button class="btn g" data-hint="${k}">Hint</button><button class="btn g" data-toon="${k}" style="display:none">Toon antwoord</button>`;
   if (st.type === 'tekst') return `<div class="rij"><input class="in" id="in${k}" autocomplete="off" spellcheck="false" placeholder="${st.ph || ''}">${knoppen}</div><div class="voorbeeldweergave" id="vw${k}"></div>`;
   if (st.type === 'chips') return `<div class="chips" id="ch${k}">${st.opties.map((x, j) => `<span class="chip" data-j="${j}">${x.html}</span>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   if (st.type === 'keuze') return `<div class="opties" id="op${k}">${st.opties.map((x, j) => `<button class="optie" data-j="${j}">${x.html}</button>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
-  if (st.type === 'teken') return `<div id="tv${k}"></div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   if (st.type === 'getal') return `<div class="rij"><input class="in getal" id="in${k}" autocomplete="off" spellcheck="false" placeholder="${st.ph || 'antwoord'}"><span class="eenheid">${st.eenheid || ''}</span></div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   if (st.type === 'selects') return `<div class="rij">${st.selects.map((s, j) => `<label style="font-size:14px">${s.lab} <select class="sel" id="se${k}_${j}"><option value="">kies…</option>${s.opties.map(x => `<option value="${x.v}">${x.t}</option>`).join('')}</select></label>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   return '';
@@ -648,14 +844,6 @@ function koppelOpdracht(w, p){
   o.stappen.forEach((st, k) => {
     if (k !== s.stap || s.klaar) return;
     const inp = $('#in' + k);
-    if (st.type === 'teken'){
-      const sleutel = w.id + '|' + p.idx + '|' + k + '|' + p.serieNr;
-      const tv = new Tekenveld($('#tv' + k), { breedte: st.breedte || 32, hoogte: st.hoogte || 13 });
-      if (TEKENINGEN[sleutel]) tv.zet(TEKENINGEN[sleutel]);
-      const oud = tv.teken.bind(tv); tv.teken = () => { oud(); TEKENINGEN[sleutel] = tv.g; };
-      tv.melding = m => { const fb = $('#fb' + k); fb.className = 'fb toon hint'; fb.innerHTML = m; };
-      st._tv = tv;
-    }
     if (inp && st.type === 'getal'){ inp.onkeydown = e => { if (e.key === 'Enter') controleer(w, p, k); }; setTimeout(() => inp.focus({ preventScroll:true }), 30); }
     else if (inp){
       inp.onkeydown = e => { if (e.key === 'Enter') controleer(w, p, k); };
@@ -680,7 +868,6 @@ function waardeVan(st, k){
   if (st.type === 'chips') return $$(`#ch${k} .chip.aan`).map(c => +c.dataset.j);
   if (st.type === 'keuze') return $$(`#op${k} .optie.aan`).map(c => +c.dataset.j);
   if (st.type === 'selects') return st.selects.map((x, j) => $(`#se${k}_${j}`).value);
-  if (st.type === 'teken') return st._tv;
   if (st.type === 'getal') return $('#in' + k).value;
 }
 function controleer(w, p, k){
@@ -721,10 +908,6 @@ function lus(t){
   requestAnimationFrame(lus);
 }
 
-
-/* =====================================================================
-   Werkplaatsen
-   ===================================================================== */
 function keuzeStap(vr, opties, o = {}){
   const opts = o.vast ? opties : schud(opties);
   return { type:'keuze', meer: !!o.meer, vr, opties: opts, hint: o.hint || '',
@@ -750,264 +933,354 @@ function getalStap(vr, waarde, eenheid, uitleg, hint, tol){
       return { ok:false, msg:'Nog niet goed. ' + hint }; },
     antwoord: () => uitleg, goed: () => String(+waarde.toPrecision(3)).replace('.', ',') };
 }
-const COMBI = (vm, km) => `Vmax ${vm}, Km ${km}`;
+
+
+/* =====================================================================
+   Werkplaatsen
+   ===================================================================== */
+const COMBI = (vm, km) => `V<sub>max</sub> ${vm}, K<sub>m</sub> ${km}`;
 function combiOpties(goedVm, goedKm){
   const opties = [];
   for (const vm of ['lager','gelijk','hoger']) for (const km of ['kleiner','gelijk','groter']) opties.push({ html: COMBI(vm, km), g: vm === goedVm && km === goedKm });
   return opties;
 }
-/* fit-stappen: leerling schat Vmax en Km van een reeks met 'Jouw schatting' */
 function fitStappen(naam, c){
-  const k = kinetiek(Object.assign({ pH: 7, T: 37, E: 20, remmer: 'geen', I: 0 }, c));
+  const k = kinetiek(Object.assign({ pH: 7, T: 37, remmer: 'geen', I: 0 }, c));
   const Vm = k.Vmax, Km = k.Km;
   return [
-    getalStap(`Reeks ${naam}: V<sub>max</sub> ≈`, Vm, 'µM/s', `V<sub>max</sub> ≈ ${nl(Vm, Vm < 1 ? 2 : 1)} µM/s.`, 'Kies deze reeks bij Jouw schatting en pas V<sub>max</sub> aan tot de gestreepte curve bij hoge [S] door de punten gaat.', 0.10),
-    getalStap(`Reeks ${naam}: K<sub>m</sub> ≈`, Km, 'µM', `K<sub>m</sub> ≈ ${Math.round(Km)} µM.`, 'Pas daarna K<sub>m</sub> aan tot de curve ook bij lage [S] door de punten gaat. K<sub>m</sub> is de [S] bij ½ V<sub>max</sub>.', 0.20)];
+    getalStap(`Reeks ${naam}: V<sub>max</sub> ≈`, Vm, 'µM/min', `V<sub>max</sub> ≈ ${nl(Vm, Vm < 10 ? 1 : 0)} µM/min.`, 'Kies deze reeks bij Jouw schatting en pas V<sub>max</sub> aan tot de gestreepte curve bij hoge [pyruvaat] door de punten gaat.', 0.10),
+    getalStap(`Reeks ${naam}: K<sub>m</sub> ≈`, Km, 'µM', `K<sub>m</sub> ≈ ${Math.round(Km / 10) * 10} µM.`, 'Pas daarna K<sub>m</sub> aan tot de curve ook bij lage [pyruvaat] door de punten gaat. K<sub>m</sub> is de [pyruvaat] bij ½ V<sub>max</sub>.', 0.20)];
 }
-const FITTIP = ' Fit beide reeksen met <b>Jouw schatting</b> onder de grafiek.';
+const FITTIP = ' Fit de reeksen met <b>Jouw schatting</b> onder de grafiek.';
 function dataTabel(k){
   const pts = S_REEKS.map(S => ({ S, v: snelheid(S, k) * (1 + (Math.random() - 0.5) * 0.02) }));
-  return { pts, html: `<table class="data"><tr><th>[S] (µM)</th>${pts.map(p => `<td>${p.S}</td>`).join('')}</tr><tr><th>v₀ (µM/s)</th>${pts.map(p => `<td>${sig(p.v, 3)}</td>`).join('')}</tr></table>` };
+  return { pts, html: `<table class="data"><tr><th>[pyruvaat] (µM)</th>${pts.map(p => `<td>${p.S}</td>`).join('')}</tr><tr><th>v<sub>0</sub> (µM/min)</th>${pts.map(p => `<td>${sig(p.v, 3)}</td>`).join('')}</tr></table>` };
 }
 
-/* ================= 1. Enzym en substraat ================= */
+/* ================= 1. LDH en pyruvaat ================= */
 WPS.push({
-  id:'structuur', titel:'Enzym en substraat', par:'structuur en binding', sim: LAB,
-  uitleg: () => `<div class="leerdoelen"><b>Leerdoelen</b><ul><li>Ik kan uitleggen hoe de ruimtelijke vorm van een enzym tot stand komt.</li><li>Ik kan uitleggen met welke bindingen het substraat in het actieve centrum bindt.</li><li>Ik kan uitleggen waarom een enzym specifiek is.</li></ul></div>
-    <p>Een enzym is een eiwit: een keten van aminozuren (<b>primaire structuur</b>). De keten vouwt zich tot spiralen en vlakken (<b>secundaire structuur</b>, door waterstofbruggen) en daarna tot een vaste ruimtelijke vorm (<b>tertiaire structuur</b>). Die vorm wordt bij elkaar gehouden door waterstofbruggen, ionbindingen, vanderwaalsbindingen en zwavelbruggen tussen de zijgroepen.</p>
-    <p>Door die vouwing komen zijgroepen die in de keten ver uit elkaar liggen, vlak bij elkaar. Samen vormen ze een holte met een precieze vorm en ladingsverdeling: het <b>actieve centrum</b>.</p>
-    <h3>Binden en omzetten</h3>
-    <ul><li>Het substraat past in het actieve centrum en bindt via <b>ionbindingen</b> en <b>waterstofbruggen</b> met de zijgroepen: het enzym-substraatcomplex (ES).</li>
-    <li>Een zijgroep in het actieve centrum helpt bij de reactie (hier His, die een H<sup>+</sup> kan opnemen). Het product laat los en het enzym is weer vrij.</li></ul>
-    <p>In dit model bindt het substraat met zijn <span style="color:#2c55a8">⁺</span>-kant aan de –COO<sup>−</sup>-groep van Glu en met zijn <span style="color:#c0392b">⁻</span>-kant aan de –NH<sub>3</sub><sup>+</sup>-groep van Lys.</p>
-    <div class="kader">E + S ⇄ ES → E + P</div>`,
+  id:'binding', titel:'LDH en pyruvaat', par:'structuur en binding', sim: LAB,
+  uitleg: () => `<div class="leerdoelen"><b>Leerdoelen</b><ul><li>Ik kan uitleggen met welke bindingen pyruvaat in het actieve centrum van LDH bindt.</li><li>Ik kan uitleggen waarom LDH specifiek is voor pyruvaat.</li><li class="ster">Ik kan uitleggen hoe één andere zijgroep het substraat van een enzym verandert.</li></ul></div>
+    <p>Bij een zware inspanning krijgen je spieren te weinig zuurstof. Het enzym <b>lactaatdehydrogenase (LDH)</b> zet dan pyruvaat om in lactaat (het zuurrestion van melkzuur). Daarbij wordt NADH omgezet in NAD<sup>+</sup>.</p>
+    <div class="molkader"><div class="molrij">${molBlok('pyruvaat', 'pyruvaat', 26)}<span class="plus">→</span>${molBlok('lactaat', 'lactaat', 26)}</div></div>
+    <p>LDH is een eiwit. De keten is zo gevouwen dat zijgroepen die in de keten ver uit elkaar liggen, samen het <b>actieve centrum</b> vormen. Daarin bindt pyruvaat met drie zijgroepen:</p>
+    <ul><li><b>Arg171</b>: de positief geladen zijgroep vormt een zoutbrug (ionbinding) met de carboxylaatgroep van pyruvaat;</li>
+    <li><b>His195</b>: de geprotoneerde zijgroep (His195–H<sup>+</sup>) vormt een waterstofbrug met de C=O-groep;</li>
+    <li><b>Arg109</b>: zit op een beweeglijke <b>lus</b> van de keten (aminozuur 98 tot 110).</li></ul>
+    <p>Als pyruvaat gebonden is, klapt de lus dicht over het actieve centrum. Dat heet <b>induced fit</b>: het enzym past zijn vorm aan zodra het substraat bindt. Het getal achter de naam van het aminozuur is de plaats in de keten.</p>
+    <p class="klein">In de simulatie zijn pyruvaat, lactaat en de nicotinamidering van NADH volledig getekend. Van de zijgroepen staat alleen het deel dat meedoet; R is de rest van het NADH-molecuul.</p>`,
   voorbeeld: {
-    vraag: 'Leg uit waarom dit enzym alleen dit substraat goed bindt.',
+    vraag: 'Leg uit waarom de carboxylaatgroep van pyruvaat bij pH 7 negatief geladen is.',
     stappen: [
-      'Neem in de simulatie waar: het substraat past precies in de holte van het actieve centrum.',
-      'De lading van het substraat past bij de zijgroepen: ⁺ tegenover –COO<sup>−</sup> van Glu, ⁻ tegenover –NH<sub>3</sub><sup>+</sup> van Lys. Zo ontstaan twee ionbindingen.',
-      'Een ander molecuul met een andere vorm of ladingsverdeling past niet of bindt niet: het enzym is <b>specifiek</b>.'
+      'Pyrodruivenzuur (CH<sub>3</sub>–CO–COOH) is een vrij sterk zuur: pK<sub>z</sub> ≈ 2,5.',
+      'Bij pH 7 is [H<sub>3</sub>O<sup>+</sup>] veel kleiner dan K<sub>z</sub>: ruim 99,9 % van de –COOH-groepen heeft een H<sup>+</sup> afgestaan.',
+      'De carboxylaatgroep is dus –COO<sup>−</sup>. Daarom spreek je van pyruvaat (het ion) en niet van pyrodruivenzuur.'
     ]
   },
   maakSerie(){
     return [
-      { titel:'Bindingen', vraag:'Zet de simulatie op pH 7 en 37 °C. Tussen welke groepen ontstaat een ionbinding als het substraat in het actieve centrum zit? Kies alles wat van toepassing is.',
+      { titel:'De zoutbrug', vraag:'Neem het actieve centrum in de simulatie waar. Met welke zijgroep vormt pyruvaat een zoutbrug (ionbinding)?',
         stappen:[keuzeStap('Kies:', [
-          { html:'–COO<sup>−</sup> van Glu en de positieve kant van het substraat', g:true },
-          { html:'–NH<sub>3</sub><sup>+</sup> van Lys en de negatieve kant van het substraat', g:true },
-          { html:'–COO<sup>−</sup> van Glu en –NH<sub>3</sub><sup>+</sup> van Lys', g:false, fb:'Die twee zijgroepen binden niet aan elkaar: ze binden allebei aan het substraat.' },
-          { html:'een peptidebinding van het enzym en het substraat', g:false, fb:'Peptidebindingen zitten in de keten van het enzym; het substraat bindt aan zijgroepen.' },
-          { html:'His en de negatieve kant van het substraat', g:false }], { meer:true, hint:'Positief en negatief trekken elkaar aan.' })] },
-      { titel:'Vorm van het actieve centrum', vraag:'Welk niveau van de eiwitstructuur bepaalt dat de zijgroepen van Glu, Lys en His samen een holte vormen?',
+          { html:'Arg171', g:true },
+          { html:'His195', g:false, fb:'His195–H<sup>+</sup> vormt een waterstofbrug met de C=O-groep, niet met de carboxylaatgroep.' },
+          { html:'Arg109', g:false, fb:'Arg109 zit op de lus en vormt een waterstofbrug met de C=O-groep.' },
+          { html:'Asp168', g:false, fb:'Asp168 is zelf negatief geladen: het zou de carboxylaatgroep juist afstoten.' },
+          { html:'de nicotinamidering van NADH', g:false }]),
+          keuzeStap('Leg uit waarom juist deze zijgroep een zoutbrug vormt.', [
+          { html:'De zijgroep van Arg is positief geladen en trekt de negatieve carboxylaatgroep van pyruvaat aan.', g:true },
+          { html:'De zijgroep van Arg is apolair en vormt vanderwaalsbindingen.', g:false },
+          { html:'De zijgroep van Arg vormt een atoombinding met pyruvaat.', g:false, fb:'Bij binding in het actieve centrum ontstaan geen atoombindingen: het substraat moet ook weer los kunnen laten.' }])] },
+      { titel:'Ethanal', vraag:'Ethanal (CH<sub>3</sub>–CHO) heeft ook een C=O-groep. Leg uit of ethanal goed in het actieve centrum van LDH bindt.',
         stappen:[keuzeStap('Kies:', [
-          { html:'de tertiaire structuur: de ruimtelijke vouwing van de hele keten', g:true },
-          { html:'de primaire structuur: de volgorde van de aminozuren', g:false, fb:'De volgorde bepaalt welke zijgroepen er zijn, maar in de keten liggen ze ver uit elkaar. Pas de vouwing brengt ze bij elkaar.' },
-          { html:'de peptidebindingen tussen de aminozuren', g:false },
-          { html:'de grootte van het substraat', g:false }])] },
-      { titel:'Specifiek', vraag:'Een ander molecuul heeft dezelfde vorm als het substraat, maar aan beide kanten een negatieve lading. Leg uit of dit molecuul goed in het actieve centrum bindt.',
+          { html:'Nee: ethanal heeft geen carboxylaatgroep, dus er ontstaat geen zoutbrug met Arg171. Alleen een waterstofbrug is te zwak.', g:true },
+          { html:'Ja: de C=O-groep vormt een waterstofbrug met His195, en meer is niet nodig.', g:false, fb:'Die waterstofbrug kan wel ontstaan, maar de sterkste binding, de zoutbrug met Arg171, ontbreekt.' },
+          { html:'Ja: ethanal is kleiner dan pyruvaat en past dus makkelijker.', g:false, fb:'Passen is niet genoeg: het substraat moet ook binden.' },
+          { html:'Nee: ethanal is positief geladen.', g:false }])] },
+      { titel:'De lus', vraag:'Neem in de simulatie waar wat er gebeurt nadat pyruvaat gebonden is. Leg uit wat het dichtklappen van de lus bijdraagt.',
         stappen:[keuzeStap('Kies:', [
-          { html:'Nee: de negatieve kant tegenover Glu–COO<sup>−</sup> wordt afgestoten, er ontstaat maar één ionbinding.', g:true },
-          { html:'Ja: de vorm past, en daar gaat het om.', g:false, fb:'Vorm alleen is niet genoeg: ook de ladingsverdeling moet passen.' },
-          { html:'Ja: twee negatieve ladingen binden extra sterk aan Lys.', g:false },
-          { html:'Nee: het molecuul is te groot.', g:false }])] },
-      { titel:'Omzetten', ster:true, vraag:'Zet de pH op 5,3 en neem waar wat er met His en Glu gebeurt. Leg uit waarom het substraat dan wel kan binden, maar nauwelijks wordt omgezet.',
+          { html:'Arg109 vormt een extra waterstofbrug met de C=O-groep: pyruvaat zit vaster en precies op de goede plek voor de reactie.', g:true },
+          { html:'De lus breekt pyruvaat in stukken.', g:false },
+          { html:'De lus vormt een peptidebinding met pyruvaat.', g:false },
+          { html:'De lus houdt NADH buiten het actieve centrum.', g:false, fb:'NADH zit juist al in het actieve centrum: het moet de H<sup>−</sup> leveren.' }])] },
+      { titel:'Eén mutatie', ster:true, vraag:`Onderzoekers vervingen in LDH Gln102 (zijgroep –CH<sub>2</sub>–CH<sub>2</sub>–CO–NH<sub>2</sub>) door Arg. Het nieuwe enzym zet vooral oxaloacetaat om:<div class="molkader">${molSVG(MOL.oxaloacetaat, { s: 26 })}</div>Leg uit hoe één andere zijgroep dit kan veroorzaken.`,
         stappen:[keuzeStap('Kies:', [
-          { html:'His heeft dan al een extra H<sup>+</sup> en kan in de reactie geen H<sup>+</sup> meer opnemen: de katalyse werkt niet.', g:true },
-          { html:'Het substraat wordt positief geladen en bindt niet meer.', g:false },
-          { html:'Het enzym denatureert bij deze pH.', g:false, fb:'Kijk naar de vorm in de simulatie: het enzym blijft gevouwen.' },
-          { html:'Glu bindt dan zo sterk dat het substraat niet meer loslaat.', g:false }])] },
+          { html:'Oxaloacetaat heeft een tweede carboxylaatgroep. De positief geladen zijgroep van Arg102 vormt daarmee een extra zoutbrug, zodat oxaloacetaat sterk bindt.', g:true },
+          { html:'Arg102 vormt een atoombinding met oxaloacetaat.', g:false },
+          { html:'Arg102 maakt het actieve centrum kleiner, zodat alleen kleine substraten passen.', g:false, fb:'Oxaloacetaat is juist groter dan pyruvaat.' },
+          { html:'Gln102 was negatief geladen en stootte oxaloacetaat af.', g:false, fb:'Ga na welke lading de zijgroep van Gln heeft: geen.' }])] },
     ];
   }
 });
 
-/* ================= 2. Vmax en Km ================= */
+/* ================= 2. Redox ================= */
+WPS.push({
+  id:'redox', titel:'De reactie: redox', par:'NADH als reductor', sim: LAB,
+  uitleg: () => `<div class="leerdoelen"><b>Leerdoelen</b><ul><li>Ik kan de omzetting van pyruvaat in lactaat beschrijven als redoxreactie met NADH als reductor.</li><li>Ik kan uitleggen welke rol His195 bij de reactie speelt.</li></ul></div>
+    <p>NADH is een co-enzym. Het reagerende deel is de <b>nicotinamidering</b>. In NADH heeft C4 van die ring twee H-atomen; in NAD<sup>+</sup> nog één.</p>
+    <div class="molkader"><div class="molrij">${molBlok('NADH', 'NADH', 24)}<span class="plus">⇄</span>${molBlok('NAD⁺', 'NADp', 24)}</div></div>
+    <p>In het actieve centrum gebeuren twee dingen tegelijk:</p>
+    <ul><li>NADH geeft vanaf C4 een <b>hydride-ion</b> (H<sup>−</sup>: een H-atoom met twee elektronen) aan C2 van pyruvaat;</li>
+    <li>His195–H<sup>+</sup> geeft een <b>H<sup>+</sup></b> aan de zuurstof van de C=O-groep.</li></ul>
+    <p>Pyruvaat neemt dus elektronen op: het wordt <b>gereduceerd</b>. NADH staat elektronen af. Je beschrijft dit met twee halfreacties, net als bij andere redoxreacties.</p>
+    <p>Neem de overdracht in de simulatie waar: de oranje pijl is de H<sup>−</sup>, de groene pijl de H<sup>+</sup>.</p>`,
+  voorbeeld: {
+    vraag: 'Geef de halfreactie van NAD<sup>+</sup> naar NADH.',
+    stappen: [
+      'Vergelijk de formules: NADH heeft één H-atoom meer dan NAD<sup>+</sup> en is niet geladen.',
+      'H-balans met H<sup>+</sup>: NAD<sup>+</sup> + H<sup>+</sup> → NADH.',
+      'Ladingsbalans: links +2, rechts 0. Zet 2 e<sup>−</sup> links: <b>NAD<sup>+</sup> + H<sup>+</sup> + 2 e<sup>−</sup> → NADH</b>. In LDH verloopt deze halfreactie andersom.'
+    ]
+  },
+  maakSerie(){
+    return [
+      { titel:'Halfreactie pyruvaat', vraag:'Geef de halfreactie van pyruvaat naar lactaat.',
+        stappen:[keuzeStap('Kies:', [
+          { html:'CH<sub>3</sub>COCOO<sup>−</sup> + 2 H<sup>+</sup> + 2 e<sup>−</sup> → CH<sub>3</sub>CH(OH)COO<sup>−</sup>', g:true },
+          { html:'CH<sub>3</sub>COCOO<sup>−</sup> + H<sup>+</sup> + 2 e<sup>−</sup> → CH<sub>3</sub>CH(OH)COO<sup>−</sup>', g:false, fb:'Tel de H-atomen: lactaat heeft er twee meer dan pyruvaat.' },
+          { html:'CH<sub>3</sub>COCOO<sup>−</sup> + 2 H<sup>+</sup> → CH<sub>3</sub>CH(OH)COO<sup>−</sup>', g:false, fb:'Controleer de lading: links +1, rechts −1.' },
+          { html:'CH<sub>3</sub>COCOO<sup>−</sup> → CH<sub>3</sub>CH(OH)COO<sup>−</sup> + 2 H<sup>+</sup> + 2 e<sup>−</sup>', g:false, fb:'Pyruvaat neemt elektronen op: de elektronen staan links.' }])] },
+      { titel:'Totaalreactie', vraag:'Geef de totaalreactie van de omzetting door LDH.',
+        stappen:[keuzeStap('Kies:', [
+          { html:'CH<sub>3</sub>COCOO<sup>−</sup> + NADH + H<sup>+</sup> → CH<sub>3</sub>CH(OH)COO<sup>−</sup> + NAD<sup>+</sup>', g:true },
+          { html:'CH<sub>3</sub>COCOO<sup>−</sup> + NADH → CH<sub>3</sub>CH(OH)COO<sup>−</sup> + NAD<sup>+</sup>', g:false, fb:'Controleer de H-balans en de ladingsbalans.' },
+          { html:'CH<sub>3</sub>COCOO<sup>−</sup> + NAD<sup>+</sup> + H<sup>+</sup> → CH<sub>3</sub>CH(OH)COO<sup>−</sup> + NADH', g:false, fb:'NAD<sup>+</sup> kan geen elektronen afstaan.' },
+          { html:'CH<sub>3</sub>COCOO<sup>−</sup> + NADH + 2 H<sup>+</sup> + 2 e<sup>−</sup> → CH<sub>3</sub>CH(OH)COO<sup>−</sup> + NAD<sup>+</sup>', g:false, fb:'In een totaalreactie staan geen elektronen.' }])] },
+      { titel:'De reductor', vraag:'Welk deeltje is in deze reactie de reductor?',
+        stappen:[keuzeStap('Kies:', [
+          { html:'NADH', g:true },
+          { html:'pyruvaat', g:false, fb:'Pyruvaat neemt elektronen op: dat is de oxidator.' },
+          { html:'His195–H<sup>+</sup>', g:false, fb:'His195–H<sup>+</sup> geeft een H<sup>+</sup>: dat is een zuur-basereactie, geen elektronenoverdracht.' },
+          { html:'NAD<sup>+</sup>', g:false }])] },
+      { titel:'His195 na de reactie', ster:true, vraag:'Leg uit waarom His195 na de omzetting eerst weer een H<sup>+</sup> moet opnemen voordat LDH een volgend pyruvaat kan omzetten.',
+        stappen:[keuzeStap('Kies:', [
+          { html:'His195 heeft zijn H<sup>+</sup> aan de zuurstof gegeven. Zonder H<sup>+</sup> kan hij geen waterstofbrug met de C=O-groep van een volgend pyruvaat vormen en geen H<sup>+</sup> leveren.', g:true },
+          { html:'His195 is na de reactie negatief geladen en stoot NADH af.', g:false },
+          { html:'His195 is tijdens de reactie verbruikt en moet opnieuw gemaakt worden.', g:false, fb:'Een enzym wordt niet verbruikt: het moet alleen terug in zijn begintoestand.' }])] },
+    ];
+  }
+});
+
+/* ================= 3. Meten bij 340 nm ================= */
+WPS.push({
+  id:'meten', titel:'Meten bij 340 nm', par:'UV-vis en Lambert-Beer', sim: LAB, tab:'cuvet',
+  uitleg: () => `<div class="leerdoelen"><b>Leerdoelen</b><ul><li>Ik kan uit de absorbantie bij 340 nm de concentratie NADH berekenen.</li><li>Ik kan uit de afname van A<sub>340</sub> de beginsnelheid v<sub>0</sub> berekenen.</li></ul></div>
+    <p>NADH absorbeert UV-licht met een golflengte van 340 nm; NAD<sup>+</sup>, pyruvaat en lactaat doen dat niet. Tijdens de reactie neemt [NADH] af, dus ook de absorbantie A<sub>340</sub>.</p>
+    <p>Volgens de wet van Lambert-Beer geldt:</p>
+    <div class="formule">A = ε · c · ℓ</div>
+    <p>met ε(NADH) = 6,22·10<sup>3</sup> L mol<sup>−1</sup> cm<sup>−1</sup> bij 340 nm en ℓ = 1,00 cm (de breedte van de cuvet). Elke daling van A hoort dus bij een daling van [NADH], en per NADH reageert één pyruvaat.</p>
+    <p>De <b>beginsnelheid v<sub>0</sub></b> bepaal je uit de helling aan het begin van de A<sub>340</sub>-t-curve:</p>
+    <div class="formule">Δ[NADH] = ${breuk('ΔA', 'ε · ℓ')} &nbsp;&nbsp;en&nbsp;&nbsp; v<sub>0</sub> = ${breuk('Δ[NADH]', 'Δt')}</div>
+    <p>Kies rechts <b>A<sub>340</sub>-meting</b>, stel [pyruvaat] in en klik op <b>Start meting</b>.</p>`,
+  voorbeeld: {
+    vraag: 'Bij een meting daalt A<sub>340</sub> in de eerste minuut van 1,2440 naar 1,2129. Bereken v<sub>0</sub> in µM/min.',
+    stappen: [
+      'ΔA in de eerste minuut: 1,2440 − 1,2129 = 0,0311.',
+      `Δc = ${breuk('ΔA', 'ε · ℓ')} = ${breuk('0,0311', '6,22·10<sup>3</sup> L mol<sup>−1</sup> cm<sup>−1</sup> × 1,00 cm')} = 5,00·10<sup>−6</sup> mol L<sup>−1</sup>`,
+      'Die daling is in 1,00 min opgetreden: v<sub>0</sub> = 5,00·10<sup>−6</sup> mol L<sup>−1</sup> per minuut = <b>5,00 µM/min</b>.'
+    ],
+    bijStap(n){ if (n === 1){ LAB.tab = 'cuvet'; LAB.init($('#simkol')); } }
+  },
+  maakSerie(){
+    const A0 = kies([0.995, 1.12, 1.31]);
+    const S = kies([40, 80, 160, 320]);
+    const k = kinetiek({ pH: 7, T: 37, remmer: 'geen', I: 0 });
+    const dA = dA1min(S, k), v0 = dA / MOD.eps * 1e6;
+    return [
+      { titel:'[NADH] uit A₃₄₀', vraag:`In een cuvet (ℓ = 1,00 cm) is A<sub>340</sub> = ${nl(A0, A0 < 1 ? 3 : 2)}. Bereken [NADH] in µM.`,
+        stappen:[getalStap('[NADH] =', A0 / MOD.eps * 1e6, 'µM', `c = ${breuk('A', 'ε · ℓ')} = ${breuk(nl(A0, 3), '6,22·10<sup>3</sup> × 1,00')} = ${sig(A0 / MOD.eps * 1e6, 3)}·10<sup>−6</sup> mol/L = ${sig(A0 / MOD.eps * 1e6, 3)} µM.`, 'Gebruik A = ε · c · ℓ en reken mol/L om naar µM (× 10<sup>6</sup>).', 0.02)] },
+      { titel:'Zelf meten', tab:'cuvet', vraag:`Zet de simulatie op pH 7,0, 37 °C en geen remmer. Kies [pyruvaat] = ${S} µM en klik op <b>Start meting</b>. Gebruik de meetwaarden onder de grafiek.`,
+        stappen:[getalStap('ΔA<sub>340</sub> in de eerste minuut (positief getal) =', dA, '', `ΔA ≈ ${nl(dA, 3)}: het verschil tussen A bij t = 0 s en t = 60 s.`, 'Trek A bij t = 60 s af van A bij t = 0 s.', 0.12),
+          getalStap('v<sub>0</sub> =', v0, 'µM/min', `Δ[NADH] = ${breuk('ΔA', 'ε · ℓ')} in 1 min, dus v<sub>0</sub> ≈ ${sig(v0, 2)} µM/min.`, 'Deel ΔA door ε · ℓ en reken om naar µM; Δt = 1 min.', 0.12)] },
+      { titel:'Alleen het begin', tab:'cuvet', vraag:'Meet bij [pyruvaat] = 20 µM en neem waar hoe de curve na een tijdje verloopt. Leg uit waarom je voor v<sub>0</sub> alleen het begin van de curve gebruikt.',
+        stappen:[keuzeStap('Kies:', [
+          { html:'Later is er minder pyruvaat over, dus de snelheid neemt af. Alleen aan het begin weet je [pyruvaat] precies: de waarde die je hebt ingesteld.', g:true },
+          { html:'Aan het begin is het enzym nog niet opgewarmd.', g:false },
+          { html:'Later absorbeert NAD<sup>+</sup> ook bij 340 nm.', g:false, fb:'NAD<sup>+</sup> absorbeert niet bij 340 nm.' },
+          { html:'Na een minuut is het enzym verbruikt.', g:false }])] },
+      { titel:'Een hoge absorbantie', ster:true, vraag:'Een leerling start een meting met A<sub>340</sub> = 1,87. Leg uit of deze meting betrouwbaar is.',
+        stappen:[keuzeStap('Kies:', [
+          { html:'Minder betrouwbaar: bij A = 1,87 komt maar 10<sup>−1,87</sup> ≈ 1,3 % van het licht door de cuvet. Kleine afnames van A meet je dan onnauwkeurig; verdun liever tot A ≈ 1.', g:true },
+          { html:'Betrouwbaar: hoe hoger A, hoe nauwkeuriger de meting.', g:false },
+          { html:'Niet betrouwbaar: de wet van Lambert-Beer geldt alleen voor A < 1,00.', g:false, fb:'Er is geen harde grens bij 1,00. Het probleem is hoeveel licht er nog doorkomt.' }])] },
+    ];
+  }
+});
+
+/* ================= 4. Vmax en Km ================= */
 WPS.push({
   id:'vmaxkm', titel:'Vmax en Km', par:'Michaelis-Menten', sim: LAB,
-  uitleg: () => `<div class="leerdoelen"><b>Leerdoelen</b><ul><li>Ik kan V<sub>max</sub> en K<sub>m</sub> bepalen uit een meetreeks.</li><li>Ik kan uitleggen wat een kleine of grote K<sub>m</sub> zegt over de binding van het substraat.</li><li class="ster">Ik kan uitleggen wat er met V<sub>max</sub> en K<sub>m</sub> gebeurt bij meer enzym.</li></ul></div>
-    <p>Je meet de beginsnelheid v<sub>0</sub> bij verschillende substraatconcentraties [S].</p>
-    <ul><li>Bij lage [S] is de meeste tijd het actieve centrum leeg: v<sub>0</sub> stijgt bijna evenredig met [S].</li>
-    <li>Bij hoge [S] is (bijna) elk actief centrum steeds bezet: meer substraat helpt niet meer. De snelheid nadert een maximum: <b>V<sub>max</sub></b>.</li></ul>
-    <p><b>K<sub>m</sub></b> is de substraatconcentratie waarbij v<sub>0</sub> = ½ V<sub>max</sub>. Een <b>kleine</b> K<sub>m</sub> betekent dat het substraat <b>sterk</b> bindt: bij lage [S] is de helft van de actieve centra al bezet.</p>
+  uitleg: () => `<div class="leerdoelen"><b>Leerdoelen</b><ul><li>Ik kan V<sub>max</sub> en K<sub>m</sub> bepalen uit een meetreeks.</li><li>Ik kan uitleggen wat een kleine of grote K<sub>m</sub> zegt over de binding van het substraat.</li></ul></div>
+    <p>Je meet v<sub>0</sub> bij verschillende [pyruvaat]. NADH is steeds in overmaat.</p>
+    <ul><li>Bij lage [pyruvaat] is het actieve centrum meestal leeg: v<sub>0</sub> stijgt bijna evenredig met [pyruvaat].</li>
+    <li>Bij hoge [pyruvaat] is (bijna) elk actief centrum steeds bezet: meer substraat helpt niet meer. De snelheid nadert een maximum: <b>V<sub>max</sub></b>.</li></ul>
+    <p><b>K<sub>m</sub></b> is de [pyruvaat] waarbij v<sub>0</sub> = ½ V<sub>max</sub>. Een <b>kleine</b> K<sub>m</sub> betekent dat het substraat <b>sterk</b> bindt: bij een lage concentratie is de helft van de actieve centra al bezet.</p>
     <div class="formule">v<sub>0</sub> = ${breuk('V<sub>max</sub> · [S]', 'K<sub>m</sub> + [S]')}</div>
-    <p>V<sub>max</sub> hangt af van het aantal werkende enzymen en van hoe snel één enzym omzet. K<sub>m</sub> hangt af van hoe sterk het substraat bindt; niet van de hoeveelheid enzym.</p>`,
+    <p>V<sub>max</sub> hangt af van het aantal werkende enzymen en van hoe snel één enzym omzet. K<sub>m</sub> hangt af van hoe sterk het substraat bindt, niet van de hoeveelheid enzym.</p>`,
   voorbeeld: {
-    vraag: 'Bepaal V<sub>max</sub> en K<sub>m</sub> uit een meetreeks bij pH 7 en 37 °C.',
+    vraag: 'Bepaal V<sub>max</sub> en K<sub>m</sub> uit een meetreeks bij pH 7,0 en 37 °C.',
     stappen: [
-      'Klik rechts op <b>Meet reeks</b>. In de grafiek vlakt de curve af bij hoge [S].',
-      'Lees de hoogte af waar de curve naartoe gaat: dat is V<sub>max</sub>. Hier ongeveer 2,8 µM/s.',
-      'Halveer: ½ V<sub>max</sub> ≈ 1,4 µM/s. Lees af bij welke [S] de curve die hoogte heeft: K<sub>m</sub> ≈ 30 µM.'
+      'Kies rechts <b>Reeks v<sub>0</sub>–[pyruvaat]</b> en klik op <b>Meet reeks</b>. De curve vlakt af bij hoge [pyruvaat].',
+      'Lees de hoogte af waar de curve naartoe gaat: V<sub>max</sub> ≈ 30 µM/min.',
+      'Halveer: ½ V<sub>max</sub> ≈ 15 µM/min. Die snelheid hoort bij [pyruvaat] ≈ 150 µM: K<sub>m</sub> ≈ 150 µM.'
     ],
-    bijStap(n){ if (n === 1){ Object.assign(LAB.c, { pH: 7, T: 37, remmer: 'geen' }); LAB.init($('#simkol')); LAB.meet(); } }
+    bijStap(n){ if (n === 1){ Object.assign(LAB.c, { pH: 7, T: 37, remmer: 'geen' }); LAB.tab = 'reeks'; LAB.init($('#simkol')); LAB.meet(); } }
   },
   maakSerie(){
-    const Vm = kies([1.6, 2.4, 3.2, 4.5, 5.2]), Km = kies([12, 18, 45, 60, 80]);
+    const Vm = kies([12, 18, 24, 36, 45]), Km = kies([60, 90, 120, 200, 260]);
     const d = dataTabel({ Vmax: Vm, Km });
-    const o1 = { titel:'Vmax aflezen', vraag:`Een leerling meet de beginsnelheid bij verschillende [S]:${d.html}Bepaal V<sub>max</sub>. Schets zo nodig de grafiek.`,
-      stappen:[getalStap('V<sub>max</sub> ≈', Vm, 'µM/s', `V<sub>max</sub> ≈ ${nl(Vm, 1)} µM/s: de waarde waar v<sub>0</sub> naartoe gaat bij hoge [S].`, 'V<sub>max</sub> is de waarde waar de snelheid naartoe gaat bij hoge [S]; de laatste meting zit er nog iets onder.', 0.12)] };
-    const o2 = { titel:'Km aflezen', vraag:`Gebruik dezelfde meetreeks:${d.html}Bepaal K<sub>m</sub>.`,
-      stappen:[getalStap('K<sub>m</sub> ≈', Km, 'µM', `½ V<sub>max</sub> ≈ ${nl(Vm / 2, 2)} µM/s, en die snelheid hoort bij [S] ≈ ${Km} µM.`, 'Bereken eerst ½ V<sub>max</sub> en zoek dan bij welke [S] v<sub>0</sub> die waarde heeft.', 0.25)] };
-    const [ka, kb] = schud([8, 75]);
-    const o3 = { titel:'Sterkte van de binding', vraag:`Enzym A heeft voor een substraat een K<sub>m</sub> van ${ka} µM, enzym B een K<sub>m</sub> van ${kb} µM. Leg uit welk enzym het substraat het sterkst bindt.`,
-      stappen:[keuzeStap('Kies:', [
-        { html:`enzym ${ka < kb ? 'A' : 'B'}: bij een lagere [S] is al de helft van de actieve centra bezet`, g:true },
-        { html:`enzym ${ka < kb ? 'B' : 'A'}: een grotere K<sub>m</sub> betekent een sterkere binding`, g:false, fb:'K<sub>m</sub> is de [S] waarbij de helft van de actieve centra bezet is. Hoe kleiner die [S], hoe sterker de binding.' },
-        { html:'dat kun je niet zeggen zonder V<sub>max</sub>', g:false }])] };
-    const o4 = { titel:'Meer enzym', vraag:'Meet een reeks bij pH 7 en 37 °C. Stel dat je twee keer zoveel enzym in de oplossing doet. Leg uit wat er met V<sub>max</sub> en K<sub>m</sub> gebeurt.',
-      stappen:[keuzeStap('Kies:', [
-        { html:'V<sub>max</sub> wordt twee keer zo groot, K<sub>m</sub> blijft gelijk: er zijn twee keer zoveel actieve centra, maar de binding verandert niet.', g:true },
-        { html:'V<sub>max</sub> en K<sub>m</sub> worden allebei twee keer zo groot.', g:false, fb:'K<sub>m</sub> gaat over hoe sterk één actief centrum het substraat bindt. Dat verandert niet met de hoeveelheid enzym.' },
-        { html:'V<sub>max</sub> blijft gelijk, K<sub>m</sub> wordt kleiner.', g:false },
-        { html:'Er verandert niets: het enzym wordt niet verbruikt.', g:false }])] };
-    const Kx = kies([20, 25, 40]);
-    const o5 = { titel:'90 % van Vmax', ster:true, vraag:`Een enzym heeft K<sub>m</sub> = ${Kx} µM. Bereken bij welke [S] de beginsnelheid 90 % van V<sub>max</sub> is.`,
-      stappen:[getalStap('[S] =', 9 * Kx, 'µM', `0,90 = ${breuk('[S]', 'K<sub>m</sub> + [S]')} geeft [S] = 9 × K<sub>m</sub> = ${9 * Kx} µM.`, 'Vul v<sub>0</sub> = 0,90 · V<sub>max</sub> in de formule in en los [S] op.', 0.03)] };
-    return [o1, o2, o3, o4, o5];
-  }
-});
-
-/* ================= 3. pH ================= */
-WPS.push({
-  id:'ph', titel:'Invloed van de pH', par:'lading van zijgroepen', sim: LAB,
-  uitleg: () => `<div class="leerdoelen"><b>Leerdoelen</b><ul><li>Ik kan uitleggen hoe de pH de lading van zijgroepen in het actieve centrum verandert.</li><li>Ik kan daarmee verklaren waarom een enzym een pH-optimum heeft.</li></ul></div>
-    <p>Zijgroepen in het actieve centrum kunnen een H<sup>+</sup> opnemen of afstaan. Welke vorm aanwezig is, hangt af van de pH.</p>
-    <ul><li>Glu: –COOH bij lage pH, –COO<sup>−</sup> bij hogere pH.</li><li>Lys: –NH<sub>3</sub><sup>+</sup> bij lage pH, –NH<sub>2</sub> bij hoge pH.</li><li>His: neemt bij lage pH een extra H<sup>+</sup> op.</li></ul>
-    <p>Verandert de lading van een zijgroep, dan verdwijnt een ionbinding met het substraat. Het substraat bindt dan minder sterk: <b>K<sub>m</sub> wordt groter</b>. Verandert de zijgroep die bij de reactie helpt, dan werkt de katalyse slechter: <b>V<sub>max</sub> wordt kleiner</b>.</p>
-    <p>Bij het <b>pH-optimum</b> hebben alle zijgroepen de juiste lading. Bij een extreme pH kan ook de ruimtelijke vorm verloren gaan, omdat ionbindingen in de keten verdwijnen.</p>`,
-  voorbeeld: {
-    vraag: 'Leg uit wat er bij pH 3,5 in het actieve centrum verandert.',
-    stappen: [
-      'Zet rechts de pH op 3,5. Glu heeft nu –COOH: de ionbinding met de positieve kant van het substraat verdwijnt.',
-      'His heeft een extra H<sup>+</sup> opgenomen en kan niet meer helpen bij de reactie.',
-      'Gevolg: het substraat bindt zwakker (K<sub>m</sub> groter) en wordt nauwelijks omgezet (V<sub>max</sub> kleiner).'
-    ],
-    bijStap(n){ if (n === 1){ LAB.c.pH = 3.5; LAB.init($('#simkol')); } }
-  },
-  maakSerie(){
+    const Kx = kies([80, 120, 150]);
     return [
-      { titel:'Lage pH', vraag:'Zet de pH op 4. Welke zijgroep in het actieve centrum verandert, en hoe?',
+      { titel:'Zelf meten en fitten', tab:'reeks', vraag:'Meet een reeks bij pH 7,0 en 37 °C zonder remmer.' + FITTIP, stappen: fitStappen('pH 7,0', {}) },
+      { titel:'Uit een tabel', vraag:`Een andere LDH (uit een vis) geeft deze meetreeks:${d.html}Bepaal V<sub>max</sub> en K<sub>m</sub>. Schets zo nodig de grafiek.`,
+        stappen:[getalStap('V<sub>max</sub> ≈', Vm, 'µM/min', `V<sub>max</sub> ≈ ${Vm} µM/min: de waarde waar v<sub>0</sub> naartoe gaat bij hoge [pyruvaat].`, 'V<sub>max</sub> is de waarde waar de snelheid naartoe gaat; de laatste meting zit er nog iets onder.', 0.12),
+          getalStap('K<sub>m</sub> ≈', Km, 'µM', `½ V<sub>max</sub> ≈ ${nl(Vm / 2, 1)} µM/min hoort bij [pyruvaat] ≈ ${Km} µM.`, 'Bereken ½ V<sub>max</sub> en zoek bij welke [pyruvaat] v<sub>0</sub> die waarde heeft.', 0.25)] },
+      { titel:'Waarom een maximum?', vraag:'Leg uit waarom v<sub>0</sub> bij hoge [pyruvaat] nauwelijks nog stijgt.',
         stappen:[keuzeStap('Kies:', [
-          { html:'Glu: –COO<sup>−</sup> neemt een H<sup>+</sup> op en wordt –COOH', g:true },
-          { html:'Lys: –NH<sub>3</sub><sup>+</sup> staat een H<sup>+</sup> af en wordt –NH<sub>2</sub>', g:false, fb:'Bij lage pH zijn er veel H<sup>+</sup>-ionen: zijgroepen nemen dan juist H<sup>+</sup> op.' },
-          { html:'Glu: –COOH staat een H<sup>+</sup> af en wordt –COO<sup>−</sup>', g:false },
-          { html:'De peptidebindingen breken', g:false }]),
-          keuzeStap('Wat is het gevolg voor de binding van het substraat?', [
-          { html:'Een ionbinding verdwijnt: het substraat bindt zwakker, K<sub>m</sub> wordt groter.', g:true },
-          { html:'Er ontstaat een extra ionbinding: K<sub>m</sub> wordt kleiner.', g:false },
-          { html:'Het substraat bindt niet meer, dus K<sub>m</sub> wordt 0.', g:false }])] },
-      { titel:'Meten bij pH 5', vraag:'Meet een reeks bij pH 7 en een reeks bij pH 5 (beide 37 °C, geen remmer).' + FITTIP,
-        stappen:[...fitStappen('pH 7', { pH: 7 }), ...fitStappen('pH 5', { pH: 5 }), keuzeStap('Wat gebeurt er van pH 7 naar pH 5?', combiOpties('lager', 'groter'), { vast:true, hint:'Lees bij beide curves V<sub>max</sub> en de [S] bij ½ V<sub>max</sub> af.' }),
-          keuzeStap('Welke verandering in het actieve centrum verklaart vooral de daling van V<sub>max</sub>?', [
-          { html:'His neemt een extra H<sup>+</sup> op en kan niet meer helpen bij de reactie.', g:true },
-          { html:'Glu verliest zijn lading.', g:false, fb:'Dat verklaart de grotere K<sub>m</sub> (zwakkere binding), maar niet dat een gebonden substraat slechter wordt omgezet.' },
-          { html:'Het enzym denatureert.', g:false }])] },
-      { titel:'Hoge pH', vraag:'Meet een reeks bij pH 9,8 en vergelijk met pH 7.',
-        stappen:[keuzeStap('Wat gebeurt er van pH 7 naar pH 9,8?', combiOpties('gelijk', 'groter'), { vast:true, hint:'Kijk waar de curves naartoe gaan, en bij welke [S] ze op de helft zitten.' }),
-          keuzeStap('Leg uit welke zijgroep dit veroorzaakt.', [
-          { html:'Lys: –NH<sub>3</sub><sup>+</sup> wordt –NH<sub>2</sub>, de ionbinding met de negatieve kant van het substraat verdwijnt.', g:true },
-          { html:'Glu: –COO<sup>−</sup> wordt –COOH.', g:false },
-          { html:'His neemt een extra H<sup>+</sup> op.', g:false }])] },
-      { titel:'pH-optimum', ster:true, vraag:'Een ander enzym heeft in het actieve centrum alleen een Asp-zijgroep (–COO<sup>−</sup>, pK<sub>z</sub> ≈ 3,9) nodig voor de binding, en verder niets dat van de pH afhangt. Leg uit hoe K<sub>m</sub> van dit enzym verandert tussen pH 2 en pH 9.',
+          { html:'Bijna elk actief centrum is steeds bezet: elk enzym zet al zo snel om als het kan. Extra pyruvaat moet wachten.', g:true },
+          { html:'Bij hoge [pyruvaat] is het NADH op.', g:false, fb:'NADH is in overmaat aanwezig en v<sub>0</sub> meet je aan het begin.' },
+          { html:'Pyruvaat remt het enzym bij hoge concentratie.', g:false },
+          { html:'De oplossing wordt te zuur.', g:false }])] },
+      { titel:'Sterkte van de binding', vraag:`LDH uit hartspier heeft voor pyruvaat een kleinere K<sub>m</sub> dan LDH uit skeletspier. Leg uit welk enzym pyruvaat het sterkst bindt.`,
         stappen:[keuzeStap('Kies:', [
-          { html:'Bij pH 2 is K<sub>m</sub> groot; boven pH 5 wordt K<sub>m</sub> klein en blijft daarna gelijk.', g:true },
-          { html:'K<sub>m</sub> is het kleinst bij pH 3,9 en wordt aan beide kanten groter.', g:false },
-          { html:'K<sub>m</sub> wordt steeds kleiner naarmate de pH hoger wordt, ook boven pH 9.', g:false }])] },
+          { html:'LDH uit hartspier: bij een lagere [pyruvaat] is al de helft van de actieve centra bezet.', g:true },
+          { html:'LDH uit skeletspier: een grotere K<sub>m</sub> betekent een sterkere binding.', g:false, fb:'K<sub>m</sub> is de [S] waarbij de helft van de actieve centra bezet is. Hoe kleiner die [S], hoe sterker de binding.' },
+          { html:'Dat kun je niet zeggen zonder V<sub>max</sub>.', g:false }])] },
+      { titel:'90 % van Vmax', ster:true, vraag:`LDH heeft onder bepaalde omstandigheden K<sub>m</sub> = ${Kx} µM. Bereken bij welke [pyruvaat] de beginsnelheid 90 % van V<sub>max</sub> is.`,
+        stappen:[getalStap('[pyruvaat] =', 9 * Kx, 'µM', `0,90 = ${breuk('[S]', 'K<sub>m</sub> + [S]')} geeft [S] = 9 × K<sub>m</sub> = ${9 * Kx} µM.`, 'Vul v<sub>0</sub> = 0,90 · V<sub>max</sub> in de formule in en los [S] op.', 0.03)] },
     ];
   }
 });
 
-/* ================= 4. Temperatuur ================= */
+/* ================= 5. pH ================= */
 WPS.push({
-  id:'temp', titel:'Invloed van de temperatuur', par:'botsingen en denaturatie', sim: LAB,
-  uitleg: () => `<div class="leerdoelen"><b>Leerdoelen</b><ul><li>Ik kan uitleggen waarom een enzym bij een hogere temperatuur eerst sneller werkt.</li><li>Ik kan uitleggen wat er bij denaturatie gebeurt en welke bindingen dan breken.</li></ul></div>
-    <p>Bij een hogere temperatuur bewegen de deeltjes sneller en hebben meer deeltjes genoeg energie om te reageren. Daardoor stijgt de omzetsnelheid van een enzym: <b>V<sub>max</sub> wordt groter</b>.</p>
-    <p>Boven een bepaalde temperatuur trilt de keten zo hevig dat de bindingen die de ruimtelijke vorm bij elkaar houden breken: waterstofbruggen, ionbindingen en vanderwaalsbindingen. De keten ontvouwt; het actieve centrum raakt zijn vorm kwijt. Dat heet <b>denaturatie</b>. De peptidebindingen blijven heel.</p>
-    <p>Gedenatureerde enzymen werken niet meer. Er zijn dus minder werkende enzymen: <b>V<sub>max</sub> daalt</b>. De enzymen die nog wel gevouwen zijn, binden het substraat zoals altijd: K<sub>m</sub> blijft ongeveer gelijk. Denaturatie is meestal niet omkeerbaar: na afkoelen vouwt de keten niet vanzelf terug in de goede vorm.</p>
-    <p style="font-size:13.5px;color:var(--grijs)">In de simulatie gaat de denaturatie terug als je afkoelt; dat is een vereenvoudiging.</p>`,
+  id:'ph', titel:'Invloed van de pH', par:'His195 en Asp168', sim: LAB,
+  uitleg: () => `<div class="leerdoelen"><b>Leerdoelen</b><ul><li>Ik kan uitleggen waarom de binding van pyruvaat afhangt van de pH.</li><li>Ik kan berekenen welk deel van His195 bij een bepaalde pH geprotoneerd is.</li><li class="ster">Ik kan de rol van Asp168 uitleggen.</li></ul></div>
+    <p>De zijgroep van His195 is een zwakke base. Geprotoneerd (His195–H<sup>+</sup>) vormt hij een waterstofbrug met de C=O-groep van pyruvaat en levert hij de H<sup>+</sup> bij de reactie.</p>
+    <div class="kader">His195–H<sup>+</sup> + H<sub>2</sub>O ⇄ His195 + H<sub>3</sub>O<sup>+</sup> &nbsp;&nbsp; pK<sub>z</sub> = 6,8</div>
+    <p>Hoe hoger de pH, hoe kleiner het deel van His195 dat geprotoneerd is. Pyruvaat bindt dan slechter: <b>K<sub>m</sub> wordt groter</b>. Vlak naast His195 zit <b>Asp168</b> met een negatieve –COO<sup>−</sup>-groep. Die trekt de positieve His195–H<sup>+</sup> aan en houdt hem in het complex in de geprotoneerde vorm.</p>
+    <p>Bij een extreem lage of hoge pH verdwijnen ook ionbindingen in de keten zelf: het enzym ontvouwt en V<sub>max</sub> daalt.</p>`,
   voorbeeld: {
-    vraag: 'Leg uit waarom dit enzym het snelst werkt bij ongeveer 43 °C.',
+    vraag: 'Bereken welk percentage van His195 bij pH 7,0 geprotoneerd is.',
     stappen: [
-      'Van 20 °C naar 40 °C: de deeltjes bewegen sneller en er zijn meer effectieve botsingen. Meet maar: V<sub>max</sub> stijgt.',
-      'Zet de temperatuur op 55 °C. De keten ontvouwt: het actieve centrum raakt zijn vorm kwijt en veel enzymen werken niet meer.',
-      'Het optimum ligt waar het versnellende effect en de denaturatie elkaar in evenwicht houden: rond 43 °C.'
+      `K<sub>z</sub> = ${breuk('[His195][H<sub>3</sub>O<sup>+</sup>]', '[His195–H<sup>+</sup>]')}, dus ${breuk('[His195–H<sup>+</sup>]', '[His195]')} = ${breuk('[H<sub>3</sub>O<sup>+</sup>]', 'K<sub>z</sub>')} = ${breuk('10<sup>−7,0</sup>', '10<sup>−6,8</sup>')} = 0,631`,
+      `Aandeel geprotoneerd = ${breuk('0,631', '1 + 0,631')} = 0,387`,
+      'Bij pH 7,0 is dus <b>39 %</b> van His195 geprotoneerd.'
+    ]
+  },
+  maakSerie(){
+    const pHx = kies([7.3, 7.8, 8.2]);
+    const r = Math.pow(10, 6.8 - pHx), fr = r / (1 + r) * 100;
+    return [
+      { titel:'Meten bij twee pH-waarden', tab:'reeks', vraag:'Meet een reeks bij pH 6,5 en een reeks bij pH 7,5 (beide 37 °C, geen remmer).' + FITTIP,
+        stappen:[...fitStappen('pH 6,5', { pH: 6.5 }), ...fitStappen('pH 7,5', { pH: 7.5 }), keuzeStap('Wat gebeurt er van pH 6,5 naar pH 7,5?', combiOpties('gelijk', 'groter'), { vast:true, hint:'Lees bij beide curves V<sub>max</sub> en de [pyruvaat] bij ½ V<sub>max</sub> af.' })] },
+      { titel:'De trend verklaren', vraag:'Leg uit waarom K<sub>m</sub> groter wordt als de pH stijgt van 6,5 naar 7,5.',
+        stappen:[keuzeStap('Kies:', [
+          { html:'Bij een hogere pH is een kleiner deel van His195 geprotoneerd. Zonder H<sup>+</sup> ontstaat er geen waterstofbrug met de C=O-groep: pyruvaat bindt zwakker.', g:true },
+          { html:'Bij een hogere pH ontvouwt het enzym.', g:false, fb:'Dan zou vooral V<sub>max</sub> dalen. Vergelijk met je metingen en met het aandeel gevouwen enzym rechts.' },
+          { html:'Bij een hogere pH neemt de carboxylaatgroep van pyruvaat een H<sup>+</sup> op.', g:false, fb:'Bij hogere pH neemt een groep juist minder snel een H<sup>+</sup> op.' },
+          { html:'Bij een hogere pH verliest Arg171 zijn lading.', g:false, fb:'De zijgroep van Arg is pas bij een veel hogere pH niet meer geladen.' }])] },
+      { titel:'Rekenen aan His195', vraag:`Bereken welk percentage van His195 bij pH ${nl(pHx, 1)} geprotoneerd is.`,
+        stappen:[getalStap('geprotoneerd =', fr, '%', `${breuk('[His195–H<sup>+</sup>]', '[His195]')} = 10<sup>6,8 − ${nl(pHx, 1)}</sup> = ${sig(r, 3)}; aandeel = ${breuk(sig(r, 3), '1 + ' + sig(r, 3))} = ${nl(fr, 1)} %.`, 'Gebruik K<sub>z</sub> om de verhouding [His195–H<sup>+</sup>] : [His195] te berekenen, en reken die om naar een percentage.', 0.04)] },
+      { titel:'Asp168 vervangen', ster:true, vraag:'In een mutant is Asp168 vervangen door Asn (zijgroep –CH<sub>2</sub>–CO–NH<sub>2</sub>). Pyruvaat bindt dan ongeveer 200 keer zwakker. Leg dat uit.',
+        stappen:[keuzeStap('Kies:', [
+          { html:'Asn is niet geladen. De positieve His195–H<sup>+</sup> wordt in het complex niet meer door een negatieve buur gestabiliseerd: er is minder His195–H<sup>+</sup> om een waterstofbrug met pyruvaat te vormen.', g:true },
+          { html:'Asn vormt een zoutbrug met pyruvaat die de binding blokkeert.', g:false },
+          { html:'Asn is groter dan Asp, waardoor pyruvaat niet meer past.', g:false, fb:'De zijgroepen zijn even groot; het verschil zit in de lading.' }])] },
+    ];
+  }
+});
+
+/* ================= 6. Temperatuur ================= */
+WPS.push({
+  id:'temp', titel:'Invloed van de temperatuur', par:'botsingen en ontvouwing', sim: LAB,
+  uitleg: () => `<div class="leerdoelen"><b>Leerdoelen</b><ul><li>Ik kan uitleggen waarom LDH bij een hogere temperatuur eerst sneller werkt.</li><li>Ik kan uitleggen wat er bij denaturatie gebeurt en welke bindingen dan breken.</li></ul></div>
+    <p>Bij een hogere temperatuur bewegen de deeltjes sneller en hebben meer deeltjes genoeg energie om te reageren. Een gebonden pyruvaat wordt sneller omgezet: <b>V<sub>max</sub> wordt groter</b>.</p>
+    <p>Boven een bepaalde temperatuur trilt de keten zo hevig dat de bindingen die de ruimtelijke vorm bij elkaar houden, breken: waterstofbruggen, ionbindingen en vanderwaalsbindingen. De keten ontvouwt; het actieve centrum raakt zijn vorm kwijt. Dat heet <b>denaturatie</b>. De peptidebindingen blijven heel. Ontvouwen enzymen werken niet: <b>V<sub>max</sub> daalt</b>.</p>
+    <p>Ook de bindingen tussen pyruvaat en het actieve centrum (de zoutbrug en de waterstofbruggen) worden bij hogere temperatuur vaker verbroken.</p>
+    <p class="klein">In de simulatie vouwt LDH terug als je afkoelt; dat is een vereenvoudiging.</p>`,
+  voorbeeld: {
+    vraag: 'Leg uit waarom LDH in dit model het snelst werkt bij ongeveer 48 °C.',
+    stappen: [
+      'Van 20 °C naar 45 °C: de deeltjes bewegen sneller en er zijn meer effectieve botsingen. Meet maar: V<sub>max</sub> stijgt.',
+      'Zet de temperatuur op 60 °C. In de simulatie ontvouwt het enzym vaak: het actieve centrum raakt zijn vorm kwijt en pyruvaat bindt niet.',
+      'Het optimum ligt waar het versnellende effect en de denaturatie elkaar in evenwicht houden.'
     ],
-    bijStap(n){ if (n === 2){ LAB.c.T = 55; LAB.init($('#simkol')); } }
+    bijStap(n){ if (n === 2){ LAB.c.T = 60; LAB.init($('#simkol')); } }
   },
   maakSerie(){
     return [
-      { titel:'Van 20 naar 37 °C', vraag:'Meet een reeks bij 20 °C en bij 37 °C (pH 7, geen remmer).' + FITTIP,
-        stappen:[...fitStappen('20 °C', { T: 20 }), ...fitStappen('37 °C', { T: 37 }), keuzeStap('Wat gebeurt er van 20 °C naar 37 °C?', combiOpties('hoger', 'gelijk'), { vast:true }),
+      { titel:'Van 20 naar 37 °C', tab:'reeks', vraag:'Meet een reeks bij 20 °C en bij 37 °C (pH 7,0, geen remmer).' + FITTIP,
+        stappen:[...fitStappen('20 °C', { T: 20 }), ...fitStappen('37 °C', { T: 37 }), keuzeStap('Wat gebeurt er van 20 °C naar 37 °C?', combiOpties('hoger', 'groter'), { vast:true }),
           keuzeStap('Leg uit waarom V<sub>max</sub> verandert.', [
-          { html:'De deeltjes bewegen sneller: er zijn meer effectieve botsingen, dus een gebonden substraat wordt sneller omgezet.', g:true },
+          { html:'De deeltjes bewegen sneller: er zijn meer effectieve botsingen, dus een gebonden pyruvaat wordt sneller omgezet.', g:true },
           { html:'Er komen meer enzymmoleculen bij.', g:false },
-          { html:'Het substraat bindt sterker.', g:false, fb:'Dan zou K<sub>m</sub> kleiner worden. Kijk of dat in je metingen zo is.' }])] },
-      { titel:'Boven 50 °C', vraag:'Meet een reeks bij 55 °C en vergelijk met 37 °C.',
-        stappen:[keuzeStap('Wat gebeurt er van 37 °C naar 55 °C?', combiOpties('lager', 'gelijk'), { vast:true, hint:'Lees bij beide curves de [S] af waarbij v<sub>0</sub> de helft van de eigen V<sub>max</sub> is.' }),
-          keuzeStap('Leg uit waarom K<sub>m</sub> (ongeveer) gelijk blijft.', [
-          { html:'De enzymen die nog gevouwen zijn, binden het substraat even sterk als bij 37 °C; er zijn er alleen minder.', g:true },
-          { html:'Bij denaturatie verandert alleen de primaire structuur.', g:false },
-          { html:'Het substraat denatureert ook.', g:false }])] },
-      { titel:'Welke bindingen breken?', vraag:'Welke bindingen breken bij denaturatie van een enzym? Kies alles wat van toepassing is.',
+          { html:'Pyruvaat bindt sterker.', g:false, fb:'Dan zou K<sub>m</sub> kleiner worden. Vergelijk met wat je gemeten hebt.' }])] },
+      { titel:'Boven 50 °C', tab:'reeks', vraag:'Meet een reeks bij 60 °C en vergelijk met 37 °C. Neem ook waar wat er in het actieve centrum gebeurt.',
+        stappen:[keuzeStap('Wat gebeurt er met V<sub>max</sub> van 37 °C naar 60 °C?', [
+          { html:'V<sub>max</sub> daalt sterk: een groot deel van de enzymen is ontvouwen.', g:true },
+          { html:'V<sub>max</sub> stijgt, want de deeltjes bewegen sneller.', g:false, fb:'Dat effect is er wel, maar meet de reeks: welk effect wint?' },
+          { html:'V<sub>max</sub> blijft gelijk.', g:false }])] },
+      { titel:'Welke bindingen breken?', vraag:'Welke bindingen breken bij denaturatie van LDH? Kies alles wat van toepassing is.',
         stappen:[keuzeStap('Kies:', [
           { html:'waterstofbruggen', g:true }, { html:'ionbindingen tussen zijgroepen', g:true }, { html:'vanderwaalsbindingen', g:true },
           { html:'peptidebindingen', g:false, fb:'De peptidebindingen (de primaire structuur) blijven heel bij denaturatie door verwarmen.' },
           { html:'atoombindingen in de zijgroepen', g:false }], { meer:true })] },
-      { titel:'Afkoelen', ster:true, vraag:'Een enzymoplossing wordt tien minuten op 70 °C gehouden en daarna afgekoeld tot 37 °C. De activiteit komt niet terug. Leg uit waarom.',
+      { titel:'Km bij hogere temperatuur', ster:true, vraag:'Van 20 °C naar 37 °C wordt K<sub>m</sub> groter, terwijl nog bijna alle enzymen gevouwen zijn. Leg uit hoe dat kan.',
         stappen:[keuzeStap('Kies:', [
-          { html:'De ontvouwen ketens vouwen niet vanzelf terug in de juiste vorm (ze klonteren vaak samen): het actieve centrum is weg.', g:true },
-          { html:'De peptidebindingen zijn gebroken.', g:false },
-          { html:'Bij 37 °C is het te koud om te werken.', g:false },
-          { html:'Al het substraat is verdampt.', g:false }])] },
+          { html:'De zoutbrug en de waterstofbruggen tussen pyruvaat en het actieve centrum worden bij hogere temperatuur vaker verbroken: pyruvaat laat vaker los, dus de binding is zwakker.', g:true },
+          { html:'Bij hogere temperatuur is er minder pyruvaat in de oplossing.', g:false },
+          { html:'Bij hogere temperatuur zijn er meer enzymen.', g:false, fb:'Het aantal enzymen beïnvloedt V<sub>max</sub>, niet K<sub>m</sub>.' }])] },
     ];
   }
 });
 
-/* ================= 5. Remmers ================= */
+/* ================= 7. Remmers ================= */
 WPS.push({
-  id:'remmers', titel:'Remmers', par:'competitief en niet-competitief', sim: LAB,
-  uitleg: () => `<div class="leerdoelen"><b>Leerdoelen</b><ul><li>Ik kan met metingen het verschil aantonen tussen een competitieve en een niet-competitieve remmer.</li><li class="ster">Ik kan remmers herkennen in een Lineweaver-Burk-diagram.</li></ul></div>
+  id:'remmers', titel:'Remmers', par:'oxamaat en remmer Y', sim: LAB,
+  uitleg: () => `<div class="leerdoelen"><b>Leerdoelen</b><ul><li>Ik kan met metingen aantonen dat oxamaat een competitieve remmer is.</li><li>Ik kan uitleggen waarom oxamaat wel bindt maar niet wordt omgezet.</li><li class="ster">Ik kan een niet-competitieve remmer herkennen in metingen.</li></ul></div>
+    <div class="molkader"><div class="molrij">${molBlok('pyruvaat', 'pyruvaat', 24)}${molBlok('oxamaat', 'oxamaat', 24)}</div></div>
     <h3>Competitieve remmer</h3>
-    <p>Lijkt op het substraat en gaat in het actieve centrum zitten. Zolang de remmer daar zit, kan het substraat niet binden. Substraat en remmer <b>concurreren</b>: bij hoge [S] wint het substraat. Het lijkt alsof het substraat slechter bindt: <b>K<sub>m</sub> wordt groter</b>, <b>V<sub>max</sub> blijft gelijk</b>.</p>
-    <h3>Niet-competitieve remmer</h3>
-    <p>Bindt op een andere plek van het enzym. Daardoor verandert de vorm van het actieve centrum net genoeg dat de katalyse niet meer werkt. Meer substraat helpt niet: het enzym met remmer doet gewoon niet mee. <b>V<sub>max</sub> wordt kleiner</b>, <b>K<sub>m</sub> blijft gelijk</b>.</p>
-    <p>In de simulatie is <b>remmer A</b> competitief en <b>remmer B</b> niet-competitief.</p>`,
+    <p>Oxamaat lijkt op pyruvaat en gaat in het actieve centrum zitten. Zolang het daar zit, kan pyruvaat niet binden. Pyruvaat en oxamaat <b>concurreren</b>: bij een hoge [pyruvaat] wint pyruvaat. Het lijkt alsof pyruvaat slechter bindt: <b>K<sub>m</sub> wordt groter</b>, <b>V<sub>max</sub> blijft gelijk</b>.</p>
+    <p>Kies rechts oxamaat en neem waar wat er in het actieve centrum gebeurt.</p>
+    <h3>★ Niet-competitieve remmer</h3>
+    <p>Bindt op een andere plek van het enzym. Daardoor verandert de vorm van het actieve centrum net genoeg dat de reactie niet meer verloopt. Meer substraat helpt niet: een enzym met remmer doet niet mee. <b>V<sub>max</sub> wordt kleiner</b>, <b>K<sub>m</sub> blijft gelijk</b>. In de simulatie is <b>modelremmer Y</b> zo'n remmer; voor LDH is dit een bedacht voorbeeld.</p>`,
   voorbeeld: {
-    vraag: 'Vergelijk de metingen zonder remmer en met remmer A.',
+    vraag: 'Vergelijk de metingen zonder remmer en met 50 µM oxamaat.',
     stappen: [
-      'Meet een reeks zonder remmer en een reeks met remmer A (10 µM).',
-      'Bij lage [S] is de curve met remmer A veel lager; bij hoge [S] komen de curves bij elkaar: V<sub>max</sub> is gelijk.',
-      'De helft van V<sub>max</sub> wordt met remmer pas bij een hogere [S] bereikt: K<sub>m</sub> is groter. Remmer A is competitief.'
+      'Meet een reeks zonder remmer en een reeks met 50 µM oxamaat (pH 7,0 en 37 °C).',
+      'Bij lage [pyruvaat] ligt de curve met oxamaat veel lager; bij hoge [pyruvaat] komen de curves bij elkaar: V<sub>max</sub> is gelijk.',
+      'De helft van V<sub>max</sub> wordt met oxamaat pas bij een hogere [pyruvaat] bereikt: K<sub>m</sub> is groter.'
     ],
-    bijStap(n){ if (n === 1){ Object.assign(LAB.c, { pH: 7, T: 37, remmer: 'geen' }); LAB.init($('#simkol')); LAB.meet(); LAB.c.remmer = 'comp'; LAB.c.I = 10; LAB.init($('#simkol')); LAB.meet(); } }
+    bijStap(n){ if (n === 1){ Object.assign(LAB.c, { pH: 7, T: 37, remmer: 'geen' }); LAB.tab = 'reeks'; LAB.init($('#simkol')); LAB.meet(); Object.assign(LAB.c, { remmer: 'ox', I: 50 }); LAB.init($('#simkol')); LAB.meet(); } }
   },
   maakSerie(){
-    const typeX = kies(['comp','noncomp']);
+    const I = kies([50, 100]);
     return [
-      { titel:'Remmer B', vraag:'Meet een reeks zonder remmer en een reeks met remmer B (10 µM), bij pH 7 en 37 °C.' + FITTIP,
-        stappen:[...fitStappen('zonder remmer', {}), ...fitStappen('remmer B', { remmer: 'noncomp', I: 10 }), keuzeStap('Wat doet remmer B?', combiOpties('lager', 'gelijk'), { vast:true }),
-          keuzeStap('Leg uit waarom meer substraat hier niet helpt.', [
-          { html:'Remmer B bindt elders en vervormt het actieve centrum: een enzym met remmer zet niets om, hoeveel substraat er ook is.', g:true },
-          { html:'Remmer B zit in het actieve centrum en wordt door het substraat verdrongen.', g:false, fb:'Dat geldt voor een competitieve remmer. Kijk in de simulatie waar remmer B bindt.' },
-          { html:'Remmer B breekt het substraat af.', g:false }])] },
-      { titel:'Hoge [S]', vraag:'Leg uit waarom een competitieve remmer bij een hoge substraatconcentratie bijna geen effect meer heeft.',
+      { titel:'Meten met oxamaat', tab:'reeks', vraag:`Meet een reeks zonder remmer en een reeks met ${I} µM oxamaat (pH 7,0, 37 °C).` + FITTIP,
+        stappen:[...fitStappen('zonder remmer', {}), ...fitStappen(`oxamaat ${I} µM`, { remmer: 'ox', I }), keuzeStap('Wat doet oxamaat?', combiOpties('gelijk', 'groter'), { vast:true })] },
+      { titel:'Waarom past oxamaat?', vraag:'Leg met de structuurformules uit waarom oxamaat in het actieve centrum van LDH bindt. Kies alles wat van toepassing is.',
         stappen:[keuzeStap('Kies:', [
-          { html:'Het substraat en de remmer concurreren om het actieve centrum; bij veel substraat zit er bijna altijd substraat in.', g:true },
-          { html:'Bij hoge [S] wordt de remmer afgebroken.', g:false },
-          { html:'Bij hoge [S] bindt de remmer op een andere plek.', g:false }])] },
-      { titel:'Onbekende remmer X', remX: typeX, vraag:'Kies rechts <b>onbekende remmer X</b>. Meet een reeks met en zonder remmer X (pH 7, 37 °C) en bepaal wat voor remmer het is.',
-        stappen:[keuzeStap('Remmer X is:', [
-          { html:'competitief: V<sub>max</sub> gelijk, K<sub>m</sub> groter', g: typeX === 'comp' },
-          { html:'niet-competitief: V<sub>max</sub> lager, K<sub>m</sub> gelijk', g: typeX === 'noncomp' },
-          { html:'geen remmer: er verandert niets', g:false }], { vast:true, hint:'Komen de curves bij hoge [S] bij elkaar, of blijft de curve met remmer lager?' })] },
-      { titel:'Meer remmer', vraag:'Meet met remmer A bij [I] = 5 µM en bij [I] = 30 µM.',
-        stappen:[keuzeStap('Wat gebeurt er met K<sub>m</sub> als [I] groter wordt?', [
-          { html:'K<sub>m</sub> wordt groter: een groter deel van de tijd zit er remmer in het actieve centrum.', g:true },
-          { html:'K<sub>m</sub> blijft gelijk, alleen V<sub>max</sub> daalt.', g:false },
-          { html:'K<sub>m</sub> wordt kleiner.', g:false }])] },
-      { titel:'Lineweaver-Burk', ster:true, vraag:'Zet <b>★ Lineweaver-Burk</b> aan: daar staat 1/v<sub>0</sub> tegen 1/[S]. Elke reeks wordt een rechte lijn; het snijpunt met de y-as is 1/V<sub>max</sub>. Meet zonder remmer, met remmer A en met remmer B.',
-        stappen:[keuzeStap('Welke remmer geeft een lijn die de lijn zonder remmer op de y-as snijdt?', [
-          { html:'remmer A (competitief): V<sub>max</sub> gelijk, dus hetzelfde snijpunt met de y-as', g:true },
-          { html:'remmer B (niet-competitief)', g:false, fb:'Remmer B verlaagt V<sub>max</sub>: dan ligt 1/V<sub>max</sub> hoger op de y-as.' },
-          { html:'allebei', g:false }])] },
+          { html:'Oxamaat heeft dezelfde vorm en grootte als pyruvaat.', g:true },
+          { html:'De carboxylaatgroep vormt een zoutbrug met Arg171.', g:true },
+          { html:'De C=O-groep vormt een waterstofbrug met His195–H<sup>+</sup>.', g:true },
+          { html:'De NH<sub>2</sub>-groep vormt een zoutbrug met Asp168.', g:false, fb:'Asp168 zit achter His195, niet bij het substraat.' },
+          { html:'Oxamaat vormt een atoombinding met NADH.', g:false }], { meer:true })] },
+      { titel:'Waarom geen reactie?', vraag:'Oxamaat bindt op dezelfde plek als pyruvaat en heeft ook een C=O-groep. Toch neemt het C-atoom van die groep geen hydride-ion van NADH op. Leg dat uit.',
+        stappen:[keuzeStap('Kies:', [
+          { html:'Door mesomerie met het vrije elektronenpaar van N is het C-atoom minder positief.', g:true },
+          { html:'De NH<sub>2</sub>-groep is te groot, waardoor oxamaat niet in het actieve centrum past.', g:false, fb:'Oxamaat bindt wel: het past juist goed. Het verschil zit in de reactiviteit.' },
+          { html:'Oxamaat heeft geen C=O-groep.', g:false },
+          { html:'Het N-atoom neemt het hydride-ion op, omdat N een grotere elektronegativiteit heeft dan C.', g:false }]),
+          keuzeStap('Welke grensstructuur hoort bij deze mesomerie?', [
+          { html:'H<sub>2</sub>N<sup>+</sup>=C(–O<sup>−</sup>)–COO<sup>−</sup>', g:true },
+          { html:'H<sub>2</sub>N–C(=O<sup>+</sup>)–COO<sup>−</sup>', g:false },
+          { html:'H<sub>3</sub>N<sup>+</sup>–C(=O)–COO<sup>−</sup>', g:false, fb:'Bij mesomerie verplaatsen elektronen, geen H-atomen.' }])] },
+      { titel:'Modelremmer Y', ster:true, tab:'reeks', vraag:'Meet een reeks zonder remmer en een reeks met 10 µM modelremmer Y (pH 7,0, 37 °C).' + FITTIP,
+        stappen:[...fitStappen('zonder remmer', {}), ...fitStappen('remmer Y 10 µM', { remmer: 'Y', I: 10 }), keuzeStap('Wat doet remmer Y?', combiOpties('lager', 'gelijk'), { vast:true }),
+          keuzeStap('Leg uit waarom meer pyruvaat het effect van remmer Y niet opheft.', [
+          { html:'Remmer Y bindt elders en verandert de vorm van het actieve centrum: een enzym met remmer Y zet niets om, hoeveel pyruvaat er ook is.', g:true },
+          { html:'Remmer Y zit in het actieve centrum en wordt door pyruvaat verdrongen.', g:false, fb:'Dat geldt voor oxamaat. Neem in de simulatie waar waar remmer Y bindt.' },
+          { html:'Remmer Y breekt pyruvaat af.', g:false }])] },
     ];
   }
 });
@@ -1017,6 +1290,7 @@ $('#beamerknop').onclick = () => document.body.classList.toggle('beamer');
 $('#resetknop').onclick = () => { if (confirm('Alle voortgang wissen?')){ STAAT.voortgang = {}; bewaar({}); for (const k in PER_WP) delete PER_WP[k]; open(STAAT.wp); } };
 open(0);
 requestAnimationFrame(lus);
+
 </script>
 </body>
 </html>
