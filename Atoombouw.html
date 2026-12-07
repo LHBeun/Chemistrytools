@@ -1354,12 +1354,13 @@ const OPD_UITLEG = {
       : 'Bij <b>α-verval</b> zendt de kern een heliumkern uit (2 protonen en 2 neutronen): het atoomnummer daalt met 2 en het massagetal met 4. Bij <b>β⁻-verval</b> wordt een neutron een proton en wordt een elektron uitgezonden: het atoomnummer stijgt met 1, het massagetal blijft gelijk.'+
         opdVb(opdNotation('Ra',226,88,0)+' → '+opdNotation('Rn',222,86,0)+' + α') }
 };
-function opdMaak(type, level){
+function opdMaak(type, level, gebruikt){
   const u = OPD_UITLEG[type]; let t;
-  for(let k=0;k<40;k++){ t = OPD_GEN[type](level); if(!u || !u.niet(t)) break; }
+  for(let k=0;k<40;k++){ t = OPD_GEN[type](level); if((!u || !u.niet(t)) && !(gebruikt && gebruikt.has(opdSleutel(t)))) break; }
   t.tries=0; t.done=false; t.hint_used=false; t.shown=false; return t;
 }
 
+const opdSleutel = t => t.prompt + '|' + (t.show || '');
 const opdRand = a => a[Math.floor(Math.random()*a.length)];
 const opdNl = (x,d) => x.toFixed(d).replace('.',',');
 const opdPct = x => String(+x.toFixed(2)).replace('.',',');
@@ -1534,17 +1535,19 @@ let LEVEL = (() => { try { return localStorage.getItem(OPSLAG + '-klas') || '3V'
 let HUIDIG = 0;
 const OPDS = {};
 
-function maakTaak(spec){
+function maakTaak(spec, gebruikt){
   const [type, forceer, ster] = spec;
   FORCEER = forceer || null;
-  const t = opdMaak(type, LEVEL);
+  const t = opdMaak(type, LEVEL, gebruikt);
   FORCEER = null;
   t.spec = spec; if (ster) t.star = true;
   return t;
 }
 function nieuweReeks(){
   const w = WERKPLAATSEN[HUIDIG];
-  OPDS[w.id + LEVEL] = { list: w.taken.map(maakTaak), idx:0, firstTry:0 };
+  const gebruikt = new Set();
+  const list = w.taken.map(spec => { const t = maakTaak(spec, gebruikt); gebruikt.add(opdSleutel(t)); return t; });
+  OPDS[w.id + LEVEL] = { list, idx:0, firstTry:0 };
   renderOpdrachten(el('opd'));
 }
 function leerdoelenVan(w){ return w.leerdoelen[LEVEL] || w.leerdoelen['3V']; }
@@ -1633,7 +1636,7 @@ function renderOpdrachten(content){
   el('opd-hint').onclick = () => { t.hint_used = true; say('info', t.hint); };
   el('opd-show').onclick = () => { t.shown = true; say('info', 'Antwoord: ' + t.explain); finish(); };
   el('opd-next').onclick = () => { if (t.tries === 1 && !t.hint_used && !t.shown) opd.firstTry++; opd.idx++; renderOpdrachten(content); };
-  el('opd-again').onclick = () => { opd.list[opd.idx] = maakTaak(t.spec); renderOpdrachten(content); };
+  el('opd-again').onclick = () => { opd.list[opd.idx] = maakTaak(t.spec, new Set(opd.list.map(opdSleutel))); renderOpdrachten(content); };
   const afterWrong = msg => { say('incorrect', (msg || 'Nog niet goed.') + (t.tries >= 2 ? ' Je kunt ook het antwoord laten zien.' : '')); if (t.tries >= 2) el('opd-show').hidden = false; };
   if (t.mc){
     panel.querySelectorAll('.opd-mc button').forEach(b => b.onclick = () => {
