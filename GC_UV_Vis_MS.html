@@ -395,6 +395,17 @@ body.beamer .question-text,body.beamer .opgave-question-text{font-size:18px}
 </div>
 
 <script>
+/* ---- Grafiekstijl A1 (hele suite): papier, schreefletter, zacht goudraster (mm), als SVG ---- */
+function a1Stap(bereik, n){ const raw = bereik / n, p = Math.pow(10, Math.floor(Math.log10(raw))), q = raw / p; return (q < 1.5 ? 1 : q < 3 ? 2 : q < 7 ? 5 : 10) * p; }
+function a1SvgRaster(L, T, W, H, x0, x1, xs, y0, y1, ys){
+  let o = `<rect x="${L}" y="${T}" width="${W}" height="${H}" fill="#fffdf8"/>`;
+  const X = x => L + (x - x0) / (x1 - x0) * W, Y = y => T + H - (y - y0) / (y1 - y0) * H;
+  const lijnen = (a, b, st, f) => { const d = st / 10; for (let k = Math.ceil(a / d - 1e-6); k <= Math.floor(b / d + 1e-6); k++){ const r = ((k % 10) + 10) % 10; f(k * d, r === 0 ? 1 : r === 5 ? 0.7 : 0.35); } };
+  lijnen(x0, x1, xs, (x, w) => { o += `<line x1="${X(x)}" y1="${T}" x2="${X(x)}" y2="${T + H}" stroke="#e2cfa6" stroke-width="${w}"/>`; });
+  lijnen(y0, y1, ys, (y, w) => { o += `<line x1="${L}" y1="${Y(y)}" x2="${L + W}" y2="${Y(y)}" stroke="#e2cfa6" stroke-width="${w}"/>`; });
+  return o + `<rect x="${L}" y="${T}" width="${W}" height="${H}" fill="none" stroke="#4a4033" stroke-width="1.3"/>`;
+}
+
 
 /* =========================================================================
    GLOBAL STATE
@@ -656,7 +667,7 @@ function renderMsSvg(data, svgId, highlightAnswers) {
     svgContent += `<line x1="${marginL-4}" y1="${y}" x2="${marginL}" y2="${y}" stroke="#222" stroke-width="1"/>`;
     svgContent += `<text x="${marginL-8}" y="${y+4}" font-size="11" text-anchor="end" font-family="monospace" fill="#333">${v}</text>`;
   });
-  svgContent += `<text x="14" y="${marginT+plotH/2}" font-size="11" font-family="sans-serif" fill="#333" transform="rotate(-90 14 ${marginT+plotH/2})">Relatieve intensiteit (%)</text>`;
+  svgContent += `<text x="14" y="${marginT+plotH/2}" font-size="11" font-family="Georgia, serif" fill="#333" transform="rotate(-90 14 ${marginT+plotH/2})">Relatieve intensiteit (%)</text>`;
 
   let step = maxMz > 100 ? 20 : 10;
   for (let mz = 0; mz <= maxMz; mz += step) {
@@ -664,7 +675,7 @@ function renderMsSvg(data, svgId, highlightAnswers) {
     svgContent += `<line x1="${x}" y1="${marginT+plotH}" x2="${x}" y2="${marginT+plotH+4}" stroke="#222" stroke-width="1"/>`;
     svgContent += `<text x="${x}" y="${marginT+plotH+17}" font-size="10" text-anchor="middle" font-family="monospace" fill="#333">${mz}</text>`;
   }
-  svgContent += `<text x="${marginL+plotW/2}" y="${H-6}" font-size="11" text-anchor="middle" font-family="sans-serif" fill="#333">m/z</text>`;
+  svgContent += `<text x="${marginL+plotW/2}" y="${H-6}" font-size="11" text-anchor="middle" font-family="Georgia, serif" fill="#333">m/z</text>`;
 
   drawPeaks.forEach(p => {
     let x = xScale(p.mz);
@@ -909,7 +920,7 @@ function svgSubstituent(v, center, label) {
   const ex = v[0] + ux * 14, ey = v[1] + uy * 14;
   const tx = v[0] + ux * 25, ty = v[1] + uy * 25;
   return `<line x1="${v[0].toFixed(1)}" y1="${v[1].toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#333" stroke-width="1.8"/>` +
-         `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="11" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-weight="600" fill="#1a3a8f">${label}</text>`;
+         `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="11" text-anchor="middle" dominant-baseline="middle" font-family="Georgia, serif" font-weight="600" fill="#1a3a8f">${label}</text>`;
 }
 
 // Eén ring (zeshoek), evt. aromatisch (cirkel = gedelokaliseerde elektronen),
@@ -946,13 +957,13 @@ function svgCentral(substituents) {
   const cx = 50, cy = 50;
   const angles = [-135, -45, 135, 45];
   let svg = `<svg viewBox="0 0 100 100" width="72" height="72">`;
-  svg += `<text x="${cx}" y="${cy}" font-size="12" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-weight="700">C</text>`;
+  svg += `<text x="${cx}" y="${cy}" font-size="12" text-anchor="middle" dominant-baseline="middle" font-family="Georgia, serif" font-weight="700">C</text>`;
   (substituents || []).forEach((label, i) => {
     const a = angles[i] * Math.PI / 180;
     const ex = cx + 20 * Math.cos(a), ey = cy + 20 * Math.sin(a);
     const tx = cx + 33 * Math.cos(a), ty = cy + 33 * Math.sin(a);
     svg += `<line x1="${cx}" y1="${cy}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#333" stroke-width="1.8"/>`;
-    svg += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="11" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-weight="600" fill="#1a3a8f">${label}</text>`;
+    svg += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="11" text-anchor="middle" dominant-baseline="middle" font-family="Georgia, serif" font-weight="600" fill="#1a3a8f">${label}</text>`;
   });
   svg += `</svg>`;
   return svg;
@@ -981,7 +992,7 @@ function svgCholesterolSimplified() {
   const t1 = [tailStart[0] + 14, tailStart[1] - 6];
   const t2 = [t1[0] + 12, t1[1] + 8];
   svg += `<polyline points="${tailStart[0].toFixed(1)},${tailStart[1].toFixed(1)} ${t1[0].toFixed(1)},${t1[1].toFixed(1)} ${t2[0].toFixed(1)},${t2[1].toFixed(1)}" fill="none" stroke="#333" stroke-width="1.8"/>`;
-  svg += `<text x="-30" y="65" font-size="10.5" font-family="sans-serif" fill="#666">cholesterol (vereenvoudigd)</text>`;
+  svg += `<text x="-30" y="65" font-size="10.5" font-family="Georgia, serif" fill="#666">cholesterol (vereenvoudigd)</text>`;
   svg += `</svg>`;
   return svg;
 }
@@ -1356,8 +1367,8 @@ function renderGcChromatogram(svgId, highlightAnswers) {
     svgContent += `<line x1="${x}" y1="${marginT+plotH}" x2="${x}" y2="${marginT+plotH+4}" stroke="#222" stroke-width="1"/>`;
     svgContent += `<text x="${x}" y="${marginT+plotH+17}" font-size="10" text-anchor="middle" font-family="monospace" fill="#333">${t.toFixed(0)}</text>`;
   }
-  svgContent += `<text x="${marginL+plotW/2}" y="${H-6}" font-size="11" text-anchor="middle" font-family="sans-serif" fill="#333">retentietijd (min)</text>`;
-  svgContent += `<text x="14" y="${marginT+plotH/2}" font-size="11" font-family="sans-serif" fill="#333" transform="rotate(-90 14 ${marginT+plotH/2})">signaal</text>`;
+  svgContent += `<text x="${marginL+plotW/2}" y="${H-6}" font-size="11" text-anchor="middle" font-family="Georgia, serif" fill="#333">retentietijd (min)</text>`;
+  svgContent += `<text x="14" y="${marginT+plotH/2}" font-size="11" font-family="Georgia, serif" fill="#333" transform="rotate(-90 14 ${marginT+plotH/2})">signaal</text>`;
 
   // bereken som van gaussians over een fijn grid, teken als lopende lijn (chromatogram-stijl)
   const steps = 400;
@@ -1380,7 +1391,7 @@ function renderGcChromatogram(svgId, highlightAnswers) {
       const colors = ['#2563eb', '#16a34a', '#d97706', '#9333ea'];
       const color = colors[idx % colors.length];
       svgContent += `<line x1="${x}" y1="${marginT+plotH}" x2="${x}" y2="${y-4}" stroke="${color}" stroke-width="1" stroke-dasharray="2,2"/>`;
-      svgContent += `<text x="${x}" y="${y-8}" font-size="10" text-anchor="middle" font-family="sans-serif" fill="${color}" font-weight="600">${p.name}</text>`;
+      svgContent += `<text x="${x}" y="${y-8}" font-size="10" text-anchor="middle" font-family="Georgia, serif" fill="${color}" font-weight="600">${p.name}</text>`;
     });
   }
 
@@ -1950,24 +1961,24 @@ function renderTlcPlate(svgId, highlightAnswers, withRefs) {
       sampleSpots.forEach(s => { svgContent += ellipse(x, s); });
       visibleSorted.forEach((s, k) => {
         const y = plateBottom - s.rf * plateHeight;
-        svgContent += `<text x="${x - Math.min(11, laneWidth / 3) - 5}" y="${y + 4}" font-size="11" text-anchor="end" font-family="sans-serif" font-weight="700" fill="#1F5FBF">${k + 1}</text>`;
+        svgContent += `<text x="${x - Math.min(11, laneWidth / 3) - 5}" y="${y + 4}" font-size="11" text-anchor="end" font-family="Georgia, serif" font-weight="700" fill="#1F5FBF">${k + 1}</text>`;
         if (highlightAnswers && !withRefs) {
-          svgContent += `<text x="${x + Math.min(11, laneWidth / 3) + 4}" y="${y + 3}" font-size="9" font-family="sans-serif" fill="#111" font-weight="600">${s.name}${s.unexpected ? ' (niet verwacht)' : ''}</text>`;
+          svgContent += `<text x="${x + Math.min(11, laneWidth / 3) + 4}" y="${y + 3}" font-size="9" font-family="Georgia, serif" fill="#111" font-weight="600">${s.name}${s.unexpected ? ' (niet verwacht)' : ''}</text>`;
           svgContent += `<text x="${x + Math.min(11, laneWidth / 3) + 4}" y="${y + 13}" font-size="8.5" font-family="monospace" fill="#555">Rf=${s.rf.toFixed(2).replace('.', ',')}</text>`;
         }
       });
-      svgContent += `<text x="${x}" y="${plateBottom + 18}" font-size="12" text-anchor="middle" font-family="sans-serif" font-weight="700" fill="#333">M</text>`;
+      svgContent += `<text x="${x}" y="${plateBottom + 18}" font-size="12" text-anchor="middle" font-family="Georgia, serif" font-weight="700" fill="#333">M</text>`;
     } else {
       const rs = spots.find(s => s.name === lane.name);
       svgContent += ellipse(x, rs);
       if (highlightAnswers && isVisible(rs)) {
         svgContent += `<text x="${x}" y="${plateBottom - rs.rf * plateHeight + 19}" font-size="8.5" text-anchor="middle" font-family="monospace" fill="#555">${rs.rf.toFixed(2).replace('.', ',')}</text>`;
       }
-      svgContent += `<text x="${x + 3}" y="${plateBottom + 14}" font-size="10" text-anchor="end" font-family="sans-serif" fill="#333" transform="rotate(-45 ${x + 3} ${plateBottom + 14})">${lane.name}</text>`;
+      svgContent += `<text x="${x + 3}" y="${plateBottom + 14}" font-size="10" text-anchor="end" font-family="Georgia, serif" fill="#333" transform="rotate(-45 ${x + 3} ${plateBottom + 14})">${lane.name}</text>`;
     }
   });
 
-  svgContent += `<text x="${(plateLeft+plateRight)/2}" y="${H-12}" font-size="10" text-anchor="middle" font-family="sans-serif" fill="#333">M = monster — ${settings.stationary === 'silica' ? 'silica (polair)' : 'C18 (apolair)'} / eluens polariteit ${settings.eluentPolarity}/10</text>`;
+  svgContent += `<text x="${(plateLeft+plateRight)/2}" y="${H-12}" font-size="10" text-anchor="middle" font-family="Georgia, serif" fill="#333">M = monster — ${settings.stationary === 'silica' ? 'silica (polair)' : 'C18 (apolair)'} / eluens polariteit ${settings.eluentPolarity}/10</text>`;
   svg.innerHTML = svgContent;
 }
 
@@ -2543,8 +2554,8 @@ function renderUvvisSpectrum(svgId, highlightAnswers) {
     svgContent += `<line x1="${x}" y1="${marginT+plotH}" x2="${x}" y2="${marginT+plotH+4}" stroke="#222" stroke-width="1"/>`;
     svgContent += `<text x="${x}" y="${marginT+plotH+17}" font-size="10" text-anchor="middle" font-family="monospace" fill="#333">${wl}</text>`;
   }
-  svgContent += `<text x="${marginL+plotW/2}" y="${H-6}" font-size="11" text-anchor="middle" font-family="sans-serif" fill="#333">golflengte (nm)</text>`;
-  svgContent += `<text x="14" y="${marginT+plotH/2}" font-size="11" font-family="sans-serif" fill="#333" transform="rotate(-90 14 ${marginT+plotH/2})">molaire extinctie (relatief)</text>`;
+  svgContent += `<text x="${marginL+plotW/2}" y="${H-6}" font-size="11" text-anchor="middle" font-family="Georgia, serif" fill="#333">golflengte (nm)</text>`;
+  svgContent += `<text x="14" y="${marginT+plotH/2}" font-size="11" font-family="Georgia, serif" fill="#333" transform="rotate(-90 14 ${marginT+plotH/2})">molaire extinctie (relatief)</text>`;
 
   const colors = ['#2563eb', '#dc2626'];
   compounds.forEach((c, idx) => {
@@ -2560,7 +2571,7 @@ function renderUvvisSpectrum(svgId, highlightAnswers) {
   // duidelijk is welke curve bij welke stof hoort.
   compounds.forEach((c, idx) => {
     svgContent += `<rect x="${marginL+10}" y="${marginT+10+idx*16}" width="10" height="10" fill="${colors[idx]}"/>`;
-    svgContent += `<text x="${marginL+24}" y="${marginT+19+idx*16}" font-size="10" font-family="sans-serif" fill="#222">${c.name}</text>`;
+    svgContent += `<text x="${marginL+24}" y="${marginT+19+idx*16}" font-size="10" font-family="Georgia, serif" fill="#222">${c.name}</text>`;
   });
 
   if (highlightAnswers) {
@@ -2569,7 +2580,7 @@ function renderUvvisSpectrum(svgId, highlightAnswers) {
       const x = xScale(lm);
       const y = yScale(uvvisEpsilonAt(c, lm));
       svgContent += `<line x1="${x}" y1="${marginT+plotH}" x2="${x}" y2="${y}" stroke="${colors[idx]}" stroke-width="1" stroke-dasharray="3,3"/>`;
-      svgContent += `<text x="${x}" y="${y-8}" font-size="10" text-anchor="middle" font-family="sans-serif" fill="${colors[idx]}" font-weight="600">λmax=${lm}</text>`;
+      svgContent += `<text x="${x}" y="${y-8}" font-size="10" text-anchor="middle" font-family="Georgia, serif" fill="${colors[idx]}" font-weight="600">λmax=${lm}</text>`;
     });
   }
 
@@ -2590,30 +2601,25 @@ function renderUvvisCalib(svgId, calibPoints, options) {
 
   const secondSet = options.secondCalibPoints || null;
   const allPointsForScale = secondSet ? calibPoints.concat(secondSet) : calibPoints;
-  const maxC = Math.max(...allPointsForScale.map(p => p.concentration)) * 1.15;
-  const maxA = Math.max(...allPointsForScale.map(p => p.absorbance)) * 1.15;
+  const cStap = a1Stap(Math.max(...allPointsForScale.map(p => p.concentration)) * 1.1, 5), aStap = a1Stap(Math.max(...allPointsForScale.map(p => p.absorbance)) * 1.1, 5);
+  const maxC = Math.ceil(Math.max(...allPointsForScale.map(p => p.concentration)) * 1.1 / cStap - 1e-9) * cStap;
+  const maxA = Math.ceil(Math.max(...allPointsForScale.map(p => p.absorbance)) * 1.1 / aStap - 1e-9) * aStap;
   const xScale = c => marginL + (c / maxC) * plotW;
   const yScale = a => marginT + plotH - (a / maxA) * plotH;
 
-  let svgContent = '';
-  svgContent += `<line x1="${marginL}" y1="${marginT}" x2="${marginL}" y2="${marginT+plotH}" stroke="#222" stroke-width="1.2"/>`;
-  svgContent += `<line x1="${marginL}" y1="${marginT+plotH}" x2="${marginL+plotW}" y2="${marginT+plotH}" stroke="#222" stroke-width="1.2"/>`;
-  svgContent += `<text x="${marginL+plotW/2}" y="${H-8}" font-size="10.5" text-anchor="middle" font-family="sans-serif" fill="#333">concentratie (mol/L)</text>`;
-  svgContent += `<text x="16" y="${marginT+plotH/2}" font-size="10.5" font-family="sans-serif" fill="#333" transform="rotate(-90 16 ${marginT+plotH/2})">absorbantie A</text>`;
-
-  // x-as ticks
-  for (let i = 0; i <= 4; i++) {
-    const c = (maxC/4)*i;
-    const x = xScale(c);
-    svgContent += `<line x1="${x}" y1="${marginT+plotH}" x2="${x}" y2="${marginT+plotH+4}" stroke="#222" stroke-width="1"/>`;
-    svgContent += `<text x="${x}" y="${marginT+plotH+16}" font-size="8.5" text-anchor="middle" font-family="monospace" fill="#333">${fmtSci(c, 1)}</text>`;
+  let svgContent = a1SvgRaster(marginL, marginT, plotW, plotH, 0, maxC, cStap, 0, maxA, aStap);
+  svgContent += `<text x="${marginL+plotW/2}" y="${H-8}" font-size="12.5" text-anchor="middle" font-family="Georgia, serif" fill="#3a3127">c (mol/L)</text>`;
+  svgContent += `<text x="16" y="${marginT+plotH/2}" font-size="12.5" text-anchor="middle" font-family="Georgia, serif" fill="#3a3127" transform="rotate(-90 16 ${marginT+plotH/2})">A</text>`;
+  for (let k = 0; k * cStap <= maxC + cStap * 1e-6; k++) {
+    const c = k * cStap, x = xScale(c);
+    svgContent += `<line x1="${x}" y1="${marginT+plotH}" x2="${x}" y2="${marginT+plotH+4}" stroke="#4a4033" stroke-width="1"/>`;
+    svgContent += `<text x="${x}" y="${marginT+plotH+17}" font-size="10.5" text-anchor="middle" font-family="Georgia, serif" fill="#3a3127">${k ? fmtSci(c, 1) : '0'}</text>`;
   }
-  // y-as ticks
-  for (let i = 0; i <= 4; i++) {
-    const a = (maxA/4)*i;
-    const y = yScale(a);
-    svgContent += `<line x1="${marginL-4}" y1="${y}" x2="${marginL}" y2="${y}" stroke="#222" stroke-width="1"/>`;
-    svgContent += `<text x="${marginL-8}" y="${y+3}" font-size="9" text-anchor="end" font-family="monospace" fill="#333">${a.toFixed(2)}</text>`;
+  const aDec = Math.max(0, -Math.floor(Math.log10(aStap) + 1e-9));
+  for (let k = 0; k * aStap <= maxA + aStap * 1e-6; k++) {
+    const a = k * aStap, y = yScale(a);
+    svgContent += `<line x1="${marginL-4}" y1="${y}" x2="${marginL}" y2="${y}" stroke="#4a4033" stroke-width="1"/>`;
+    svgContent += `<text x="${marginL-8}" y="${y+4}" font-size="10.5" text-anchor="end" font-family="Georgia, serif" fill="#3a3127">${a.toFixed(aDec).replace('.', ',')}</text>`;
   }
 
   function drawSeries(points, color, label, textY) {
@@ -2649,7 +2655,7 @@ function renderUvvisCalib(svgId, calibPoints, options) {
   if (options.showSample) {
     const sx = xScale(options.sampleConcentration), sy = yScale(options.sampleAbsorbance);
     svgContent += `<circle cx="${sx}" cy="${sy}" r="5" fill="none" stroke="#d97706" stroke-width="2"/>`;
-    svgContent += `<text x="${sx+8}" y="${sy-6}" font-size="9" font-family="sans-serif" fill="#d97706">monster</text>`;
+    svgContent += `<text x="${sx+8}" y="${sy-6}" font-size="9" font-family="Georgia, serif" fill="#d97706">monster</text>`;
   }
 
   svg.innerHTML = svgContent;
@@ -3004,20 +3010,20 @@ function irSvg(mix, opts = {}) {
   const x = nu => mL + (4000 - nu) / 3500 * pW;
   const y = T => mT + (1 - T / 100) * pH;
   let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">`;
-  if (opts.title) s += `<text x="${mL}" y="18" font-size="14" font-weight="700" font-family="sans-serif" fill="#1F5FBF">${opts.title}</text>`;
+  if (opts.title) s += `<text x="${mL}" y="18" font-size="14" font-weight="700" font-family="Georgia, serif" fill="#1F5FBF">${opts.title}</text>`;
   // vingerafdrukgebied
   s += `<rect x="${x(1500)}" y="${mT}" width="${x(500) - x(1500)}" height="${pH}" fill="#eef2f7"/>`;
-  s += `<text x="${(x(1500) + x(500)) / 2}" y="${mT + pH + 30}" font-size="11" text-anchor="middle" font-family="sans-serif" fill="#7a8696">vingerafdrukgebied</text>`;
+  s += `<text x="${(x(1500) + x(500)) / 2}" y="${mT + pH + 30}" font-size="11" text-anchor="middle" font-family="Georgia, serif" fill="#7a8696">vingerafdrukgebied</text>`;
   for (let nu = 4000; nu >= 500; nu -= 500) {
     s += `<line x1="${x(nu)}" y1="${mT}" x2="${x(nu)}" y2="${mT + pH}" stroke="#e3e7ec" stroke-width="1"/>`;
-    s += `<text x="${x(nu)}" y="${mT + pH + 16}" font-size="11" text-anchor="middle" font-family="sans-serif" fill="#333">${nu}</text>`;
+    s += `<text x="${x(nu)}" y="${mT + pH + 16}" font-size="11" text-anchor="middle" font-family="Georgia, serif" fill="#333">${nu}</text>`;
   }
   [0, 50, 100].forEach(T => {
-    s += `<text x="${mL - 6}" y="${y(T) + 4}" font-size="11" text-anchor="end" font-family="sans-serif" fill="#333">${T}</text>`;
+    s += `<text x="${mL - 6}" y="${y(T) + 4}" font-size="11" text-anchor="end" font-family="Georgia, serif" fill="#333">${T}</text>`;
   });
   s += `<rect x="${mL}" y="${mT}" width="${pW}" height="${pH}" fill="none" stroke="#222" stroke-width="1.1"/>`;
-  s += `<text x="${mL + pW / 2}" y="${H - 6}" font-size="12" text-anchor="middle" font-family="sans-serif" fill="#333">golfgetal (cm⁻¹)</text>`;
-  s += `<text x="14" y="${mT + pH / 2}" font-size="12" text-anchor="middle" font-family="sans-serif" fill="#333" transform="rotate(-90 14 ${mT + pH / 2})">transmissie (%)</text>`;
+  s += `<text x="${mL + pW / 2}" y="${H - 6}" font-size="12" text-anchor="middle" font-family="Georgia, serif" fill="#333">golfgetal (cm⁻¹)</text>`;
+  s += `<text x="14" y="${mT + pH / 2}" font-size="12" text-anchor="middle" font-family="Georgia, serif" fill="#333" transform="rotate(-90 14 ${mT + pH / 2})">transmissie (%)</text>`;
   const pts = [];
   for (let nu = 4000; nu >= 500; nu -= 4) pts.push(`${x(nu).toFixed(1)} ${y(irTransmission(mix, nu)).toFixed(1)}`);
   s += `<path d="M ${pts.join(' L ')}" fill="none" stroke="#c0392b" stroke-width="1.6"/>`;
@@ -3025,8 +3031,8 @@ function irSvg(mix, opts = {}) {
     const T = irTransmission(mix, m.nu);
     s += `<line x1="${x(m.nu)}" y1="${mT + 4}" x2="${x(m.nu)}" y2="${y(T) - 4}" stroke="#1F5FBF" stroke-width="1" stroke-dasharray="3,3"/>`;
     s += `<circle cx="${x(m.nu)}" cy="${mT + 12}" r="10" fill="#1F5FBF"/>`;
-    s += `<text x="${x(m.nu)}" y="${mT + 16}" font-size="12" font-weight="700" text-anchor="middle" font-family="sans-serif" fill="#fff">${m.letter}</text>`;
-    if (opts.showNu) s += `<text x="${x(m.nu) + 13}" y="${mT + 16}" font-size="11" font-family="sans-serif" fill="#1F5FBF">${m.nu}</text>`;
+    s += `<text x="${x(m.nu)}" y="${mT + 16}" font-size="12" font-weight="700" text-anchor="middle" font-family="Georgia, serif" fill="#fff">${m.letter}</text>`;
+    if (opts.showNu) s += `<text x="${x(m.nu) + 13}" y="${mT + 16}" font-size="11" font-family="Georgia, serif" fill="#1F5FBF">${m.nu}</text>`;
   });
   return s + '</svg>';
 }
@@ -3311,11 +3317,11 @@ function vbGc() {
   for (let i = 0; i <= 400; i++) { const t = i / 400 * tMax; let v = 0.01; pieken.forEach(([c, h, w]) => { v += h * Math.exp(-0.5 * ((t - c) / w) ** 2); }); p.push(`${x(t).toFixed(1)} ${y(v).toFixed(1)}`); }
   let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
   s += `<line x1="${mL}" y1="${mT}" x2="${mL}" y2="${mT + pH}" stroke="#222"/><line x1="${mL}" y1="${mT + pH}" x2="${mL + pW}" y2="${mT + pH}" stroke="#222"/>`;
-  for (let t = 0; t <= tMax; t++) s += `<line x1="${x(t)}" y1="${mT + pH}" x2="${x(t)}" y2="${mT + pH + 4}" stroke="#222"/><text x="${x(t)}" y="${mT + pH + 17}" font-size="11" text-anchor="middle" font-family="sans-serif">${t}</text>`;
-  s += `<text x="${mL + pW / 2}" y="${H - 8}" font-size="12" text-anchor="middle" font-family="sans-serif">retentietijd (min)</text>`;
-  s += `<text x="16" y="${mT + pH / 2}" font-size="12" text-anchor="middle" font-family="sans-serif" transform="rotate(-90 16 ${mT + pH / 2})">detectorsignaal</text>`;
+  for (let t = 0; t <= tMax; t++) s += `<line x1="${x(t)}" y1="${mT + pH}" x2="${x(t)}" y2="${mT + pH + 4}" stroke="#222"/><text x="${x(t)}" y="${mT + pH + 17}" font-size="11" text-anchor="middle" font-family="Georgia, serif">${t}</text>`;
+  s += `<text x="${mL + pW / 2}" y="${H - 8}" font-size="12" text-anchor="middle" font-family="Georgia, serif">retentietijd (min)</text>`;
+  s += `<text x="16" y="${mT + pH / 2}" font-size="12" text-anchor="middle" font-family="Georgia, serif" transform="rotate(-90 16 ${mT + pH / 2})">detectorsignaal</text>`;
   s += `<path d="M ${p.join(' L ')}" fill="none" stroke="#24323f" stroke-width="1.8"/>`;
-  pieken.forEach(([c, h], i) => { s += `<circle cx="${x(c)}" cy="${y(h) - 14}" r="10" fill="#e2a84b"/><text x="${x(c)}" y="${y(h) - 10}" font-size="12" font-weight="700" text-anchor="middle" font-family="sans-serif" fill="#24323f">${i + 1}</text>`; });
+  pieken.forEach(([c, h], i) => { s += `<circle cx="${x(c)}" cy="${y(h) - 14}" r="10" fill="#e2a84b"/><text x="${x(c)}" y="${y(h) - 10}" font-size="12" font-weight="700" text-anchor="middle" font-family="Georgia, serif" fill="#24323f">${i + 1}</text>`; });
   s += '</svg>';
   return { html: `<div class="vbfig">${s}<div class="onder">Chromatogram uit het voorbeeld: apolaire kolom, 90 °C, 30 mL/min.</div></div>` };
 }
@@ -3324,13 +3330,13 @@ function vbTlc() {
   const vlek = [[0.78, 'antraceen'], [0.55, 'decaan-1-ol'], [0.30, 'fenol']];
   let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
   s += `<rect x="70" y="20" width="150" height="340" rx="4" fill="#fbfaf5" stroke="#999"/>`;
-  s += `<line x1="70" y1="${yF}" x2="220" y2="${yF}" stroke="#1F5FBF" stroke-dasharray="5,4"/><text x="226" y="${yF + 4}" font-size="12" font-family="sans-serif" fill="#1F5FBF">front</text>`;
-  s += `<line x1="70" y1="${y0}" x2="220" y2="${y0}" stroke="#555"/><text x="226" y="${y0 + 4}" font-size="12" font-family="sans-serif" fill="#555">startlijn</text>`;
-  s += `<text x="145" y="${y0 + 22}" font-size="13" text-anchor="middle" font-family="sans-serif">M</text><circle cx="145" cy="${y0}" r="3" fill="#555"/>`;
-  vlek.forEach(([rf], i) => { const yy = y0 - rf * hoog; s += `<ellipse cx="145" cy="${yy}" rx="15" ry="8" fill="#8a5a22" fill-opacity=".75"/><text x="114" y="${yy + 4}" font-size="12" font-weight="700" text-anchor="end" font-family="sans-serif">${i + 1}</text>`; });
+  s += `<line x1="70" y1="${yF}" x2="220" y2="${yF}" stroke="#1F5FBF" stroke-dasharray="5,4"/><text x="226" y="${yF + 4}" font-size="12" font-family="Georgia, serif" fill="#1F5FBF">front</text>`;
+  s += `<line x1="70" y1="${y0}" x2="220" y2="${y0}" stroke="#555"/><text x="226" y="${y0 + 4}" font-size="12" font-family="Georgia, serif" fill="#555">startlijn</text>`;
+  s += `<text x="145" y="${y0 + 22}" font-size="13" text-anchor="middle" font-family="Georgia, serif">M</text><circle cx="145" cy="${y0}" r="3" fill="#555"/>`;
+  vlek.forEach(([rf], i) => { const yy = y0 - rf * hoog; s += `<ellipse cx="145" cy="${yy}" rx="15" ry="8" fill="#8a5a22" fill-opacity=".75"/><text x="114" y="${yy + 4}" font-size="12" font-weight="700" text-anchor="end" font-family="Georgia, serif">${i + 1}</text>`; });
   const yv = y0 - 0.30 * hoog;
-  s += `<line x1="50" y1="${y0}" x2="50" y2="${yv}" stroke="#a0701f" stroke-width="1.5" marker-end="url(#pv)" marker-start="url(#pv)"/><text x="44" y="${(y0 + yv) / 2 + 4}" font-size="12" text-anchor="end" font-family="sans-serif" fill="#a0701f">2,4 cm</text>`;
-  s += `<line x1="295" y1="${y0}" x2="295" y2="${yF}" stroke="#1F5FBF" stroke-width="1.5" marker-end="url(#pb)" marker-start="url(#pb)"/><text x="301" y="${(y0 + yF) / 2 + 4}" font-size="12" font-family="sans-serif" fill="#1F5FBF">8,0 cm</text>`;
+  s += `<line x1="50" y1="${y0}" x2="50" y2="${yv}" stroke="#a0701f" stroke-width="1.5" marker-end="url(#pv)" marker-start="url(#pv)"/><text x="44" y="${(y0 + yv) / 2 + 4}" font-size="12" text-anchor="end" font-family="Georgia, serif" fill="#a0701f">2,4 cm</text>`;
+  s += `<line x1="295" y1="${y0}" x2="295" y2="${yF}" stroke="#1F5FBF" stroke-width="1.5" marker-end="url(#pb)" marker-start="url(#pb)"/><text x="301" y="${(y0 + yF) / 2 + 4}" font-size="12" font-family="Georgia, serif" fill="#1F5FBF">8,0 cm</text>`;
   s += `<defs><marker id="pv" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a0701f"/></marker><marker id="pb" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F5FBF"/></marker></defs>`;
   s += '</svg>';
   return { html: `<div class="vbfig" style="max-width:340px;align-self:center;width:100%">${s}<div class="onder">Silicaplaat uit het voorbeeld, na jodiumdamp.</div></div>` };
@@ -3338,18 +3344,17 @@ function vbTlc() {
 const VB_UV = [[2.0, 0.182], [4.0, 0.358], [6.0, 0.551], [8.0, 0.724], [10.0, 0.905]];
 function vbUv() {
   const W = 480, H = 330, mL = 56, mR = 20, mT = 20, mB = 50, pW = W - mL - mR, pH = H - mT - mB;
-  const x = c => mL + c / 11 * pW, y = a => mT + pH - a / 1.0 * pH;
-  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
-  for (let c = 0; c <= 10; c += 2) s += `<line x1="${x(c)}" y1="${mT}" x2="${x(c)}" y2="${mT + pH}" stroke="#eee"/><text x="${x(c)}" y="${mT + pH + 16}" font-size="11" text-anchor="middle" font-family="sans-serif">${c},0</text>`;
-  for (let a = 0; a <= 10; a += 2) s += `<line x1="${mL}" y1="${y(a / 10)}" x2="${mL + pW}" y2="${y(a / 10)}" stroke="#eee"/><text x="${mL - 6}" y="${y(a / 10) + 4}" font-size="11" text-anchor="end" font-family="sans-serif">${(a / 10).toFixed(1).replace('.', ',')}</text>`;
-  s += `<rect x="${mL}" y="${mT}" width="${pW}" height="${pH}" fill="none" stroke="#222"/>`;
-  s += `<text x="${mL + pW / 2}" y="${H - 10}" font-size="12" text-anchor="middle" font-family="sans-serif">c (10⁻⁶ mol/L)</text>`;
-  s += `<text x="16" y="${mT + pH / 2}" font-size="12" text-anchor="middle" font-family="sans-serif" transform="rotate(-90 16 ${mT + pH / 2})">absorbantie A (630 nm)</text>`;
+  const x = c => mL + c / 12 * pW, y = a => mT + pH - a / 1.0 * pH;
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">` + a1SvgRaster(mL, mT, pW, pH, 0, 12, 2, 0, 1, 0.2);
+  for (let c = 0; c <= 12; c += 2) s += `<text x="${x(c)}" y="${mT + pH + 16}" font-size="11" text-anchor="middle" font-family="Georgia, serif">${c},0</text>`;
+  for (let a = 0; a <= 10; a += 2) s += `<text x="${mL - 6}" y="${y(a / 10) + 4}" font-size="11" text-anchor="end" font-family="Georgia, serif">${(a / 10).toFixed(1).replace('.', ',')}</text>`;
+  s += `<text x="${mL + pW / 2}" y="${H - 10}" font-size="12" text-anchor="middle" font-family="Georgia, serif">c (10⁻⁶ mol/L)</text>`;
+  s += `<text x="16" y="${mT + pH / 2}" font-size="12" text-anchor="middle" font-family="Georgia, serif" transform="rotate(-90 16 ${mT + pH / 2})">absorbantie A (630 nm)</text>`;
   s += `<line x1="${x(0)}" y1="${y(0)}" x2="${x(11)}" y2="${y(0.0905 * 11)}" stroke="#24323f" stroke-width="1.6"/>`;
   VB_UV.forEach(([c, a]) => { s += `<circle cx="${x(c)}" cy="${y(a)}" r="4.5" fill="#1F5FBF"/>`; });
   const cm = 0.470 / 0.0905;
   s += `<line x1="${x(0)}" y1="${y(0.47)}" x2="${x(cm)}" y2="${y(0.47)}" stroke="#a0701f" stroke-dasharray="5,4" stroke-width="1.5"/><line x1="${x(cm)}" y1="${y(0.47)}" x2="${x(cm)}" y2="${y(0)}" stroke="#a0701f" stroke-dasharray="5,4" stroke-width="1.5"/>`;
-  s += `<text x="${x(0) + 6}" y="${y(0.47) - 7}" font-size="12" font-family="sans-serif" fill="#a0701f">monster: A = 0,470</text>`;
+  s += `<text x="${x(0) + 6}" y="${y(0.47) - 7}" font-size="12" font-family="Georgia, serif" fill="#a0701f">monster: A = 0,470</text>`;
   s += '</svg>';
   return { html: `<div class="vbfig">${s}<div class="onder">IJkreeks van briljantblauw FCF (E133) bij 630 nm, met de aflezing voor het monster.</div></div>` };
 }

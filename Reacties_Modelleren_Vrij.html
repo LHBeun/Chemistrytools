@@ -325,10 +325,10 @@ const LIGHT_MAP = {
 function tc(c) { return lightTheme && LIGHT_MAP[c] ? LIGHT_MAP[c] : c; }
 function CV() {
   return lightTheme
-    ? { bg:'#ffffff', watermark:'#bbbbbb', grid:'#dde1ea', axis:'#8a8a8a', axisTitle:'#666666',
-        xTick:'#777777', yTick:'#555555', cross:'rgba(0,0,0,0.20)', snapGrays:['#8a8a8a','#9a9a9a','#ababab'] }
-    : { bg:'#1a1a2e', watermark:'#333333', grid:'#222840', axis:'#333333', axisTitle:'#444444',
-        xTick:'#555555', yTick:'#888888', cross:'rgba(255,255,255,0.15)', snapGrays:['#666','#555','#444'] };
+    ? { bg:'#fffdf8', watermark:'#bbbbbb', grid:'#e2cfa6', axis:'#4a4033', axisTitle:'#3a3127',
+        xTick:'#3a3127', yTick:'#3a3127', cross:'rgba(0,0,0,0.20)', snapGrays:['#8a8a8a','#9a9a9a','#ababab'] }
+    : { bg:'#1a1a2e', watermark:'#333333', grid:'#2c3456', axis:'#7a84a8', axisTitle:'#aab2cc',
+        xTick:'#aab2cc', yTick:'#aab2cc', cross:'rgba(255,255,255,0.15)', snapGrays:['#666','#555','#444'] };
 }
 const SPEED_STEPS = [1, 5, 20, 100, 500, 2000];
 const SPEED_LABELS = ['heel langzaam','langzaam','normaal','snel','sneller','snelst'];
@@ -923,7 +923,7 @@ function drawGraph() {
   if (!allHistories.length) {
     ctx.fillStyle = CV().watermark; ctx.font = `${12*dp}px Georgia`; ctx.textAlign = 'center';
     ctx.fillText(speciesList.length ? 'Klik ▶ Start' : 'Voeg stoffen toe en stel parameters in', W/2, H/2);
-    drawAxes(ctx, mg, gW, gH, dp, {lo:0,hi:1}, {lo:0,hi:1}, 1, true);
+    drawAxes(ctx, mg, gW, gH, dp, mooiSchaal({lo:0,hi:1}), mooiSchaal({lo:0,hi:1}), 1, true, 0.2);
     return;
   }
 
@@ -945,14 +945,15 @@ function drawGraph() {
     }
   }));
 
-  const scC = makeScale(cMin, cMax, 0, 1);
-  const scQ = makeScale(qMin, qMax, 0, 1);
+  const scC = mooiSchaal(makeScale(cMin, cMax, 0, 1));
+  const scQ = mooiSchaal(makeScale(qMin, qMax, 0, 1));
+  const tSt = a1Stap(tMax, 6);
 
   const xS  = t => mg.left + (t / tMax) * gW;
   const yCS = v => mg.top + gH - ((v - scC.lo) / (scC.hi - scC.lo)) * gH;
   const yQS = v => mg.top + gH - ((v - scQ.lo) / (scQ.hi - scQ.lo)) * gH;
 
-  drawAxes(ctx, mg, gW, gH, dp, scC, scQ, tMax, false);
+  drawAxes(ctx, mg, gW, gH, dp, scC, scQ, tMax, false, tSt);
 
   ctx.save();
   ctx.beginPath(); ctx.rect(mg.left, mg.top, gW, gH); ctx.clip();
@@ -1030,60 +1031,67 @@ function drawGraph() {
   }
 }
 
-function drawAxes(ctx, mg, gW, gH, dp, scC, scQ, tMax, empty) {
-  const TICKS = 5;
-  // Horizontal gridlines
-  ctx.strokeStyle = CV().grid; ctx.lineWidth = 1; ctx.setLineDash([3*dp, 5*dp]);
-  for (let i = 1; i <= TICKS; i++) {
-    const y = mg.top + gH - (i/TICKS) * gH;
-    ctx.beginPath(); ctx.moveTo(mg.left, y); ctx.lineTo(mg.left + gW, y); ctx.stroke();
-  }
-  // Vertical gridlines + x labels
-  for (let i = 0; i <= 6; i++) {
-    const x = mg.left + (i/6) * gW;
-    if (i > 0) { ctx.beginPath(); ctx.moveTo(x, mg.top); ctx.lineTo(x, mg.top + gH); ctx.stroke(); }
-    if (!empty) {
-      const val = (i/6) * tMax;
-      const s = (i === 0 ? '0' : val >= 1000 ? val.toExponential(0) : val.toFixed(val < 10 ? 1 : 0)).replace('.', ',');
-      ctx.fillStyle = CV().xTick; ctx.font = `${9*dp}px monospace`; ctx.textAlign = 'center';
-      ctx.fillText(s, x, mg.top + gH + 14*dp);
-    }
-  }
-  ctx.setLineDash([]);
-
+/* ---- Grafiekstijl A1 (hele suite): papier, schreefletter, zacht goudraster (mm) ---- */
+const A1 = { papier:'#fffdf8', raster:'#e2cfa6', as:'#4a4033', tekst:'#3a3127', font:'Georgia, serif' };
+function a1Stap(bereik, n){ const raw = bereik / n, p = Math.pow(10, Math.floor(Math.log10(raw))), q = raw / p; return (q < 1.5 ? 1 : q < 3 ? 2 : q < 7 ? 5 : 10) * p; }
+function a1Dec(stap){ return Math.max(0, -Math.floor(Math.log10(stap) + 1e-9)); }
+function a1Getal(x, d){ return Number(x).toLocaleString('nl-NL', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }); }
+/* raster tussen (L,T) en (L+gw,T+gh) voor waardebereik x0..x1 (stap xs) en y0..y1 (stap ys); fijn = 1/10, half = 1/2 van de stap */
+function a1Raster(c, L, T, gw, gh, x0, x1, xs, y0, y1, ys, fijn = true){
+  c.save(); c.fillStyle = A1.papier; c.fillRect(L, T, gw, gh); c.strokeStyle = A1.raster;
+  const X = x => L + (x - x0) / (x1 - x0) * gw, Y = y => T + gh - (y - y0) / (y1 - y0) * gh;
+  const lijnen = (a, b, st, f) => { const d = fijn ? st / 10 : st; const k0 = Math.ceil(a / d - 1e-6), k1 = Math.floor(b / d + 1e-6);
+    for (let k = k0; k <= k1; k++){ const r = ((k % 10) + 10) % 10; c.lineWidth = !fijn || r === 0 ? 1 : r === 5 ? 0.7 : 0.35; f(k * d); } };
+  lijnen(x0, x1, xs, x => { c.beginPath(); c.moveTo(X(x), T); c.lineTo(X(x), T + gh); c.stroke(); });
+  lijnen(y0, y1, ys, y => { c.beginPath(); c.moveTo(L, Y(y)); c.lineTo(L + gw, Y(y)); c.stroke(); });
+  c.strokeStyle = A1.as; c.lineWidth = 1.3; c.strokeRect(L, T, gw, gh); c.restore();
+}
+/* asverdeling + asopschriften */
+function a1Assen(c, L, T, gw, gh, x0, x1, xs, y0, y1, ys, xlab, ylab, o = {}){
+  const X = x => L + (x - x0) / (x1 - x0) * gw, Y = y => T + gh - (y - y0) / (y1 - y0) * gh;
+  c.save(); c.strokeStyle = A1.as; c.lineWidth = 1; c.fillStyle = A1.tekst; c.font = (o.px || 12) + 'px ' + A1.font;
+  const dx = o.xdec != null ? o.xdec : a1Dec(xs), dy = o.ydec != null ? o.ydec : a1Dec(ys);
+  c.textAlign = 'center'; c.textBaseline = 'top';
+  for (let k = Math.ceil(x0 / xs - 1e-6); k * xs <= x1 + xs * 1e-6; k++){ const x = k * xs; c.beginPath(); c.moveTo(X(x), T + gh); c.lineTo(X(x), T + gh + 4); c.stroke(); c.fillText(o.xfmt ? o.xfmt(x) : a1Getal(Math.abs(x) < xs * 1e-6 ? 0 : x, dx), X(x), T + gh + 7); }
+  c.textAlign = 'right'; c.textBaseline = 'middle';
+  for (let k = Math.ceil(y0 / ys - 1e-6); k * ys <= y1 + ys * 1e-6; k++){ const y = k * ys; c.beginPath(); c.moveTo(L - 4, Y(y)); c.lineTo(L, Y(y)); c.stroke(); c.fillText(o.yfmt ? o.yfmt(y) : a1Getal(Math.abs(y) < ys * 1e-6 ? 0 : y, dy), L - 7, Y(y)); }
+  c.font = ((o.px || 12) + 1.5) + 'px ' + A1.font; c.textAlign = 'center'; c.textBaseline = 'bottom';
+  if (xlab) c.fillText(xlab, L + gw / 2, o.xlabY || (T + gh + (o.px || 12) * 2 + 18));
+  if (ylab){ c.translate(o.ylabX || 14, T + gh / 2); c.rotate(-Math.PI / 2); c.textBaseline = 'middle'; c.fillText(ylab, 0, 0); }
+  c.restore();
+}
+function mooiSchaal(sc){ const st = a1Stap(sc.hi - sc.lo, 5); return { lo: Math.floor(sc.lo / st + 1e-9) * st, hi: Math.ceil(sc.hi / st - 1e-9) * st, st }; }
+function drawAxes(ctx, mg, gW, gH, dp, scC, scQ, tMax, empty, tSt) {
+  /* mm-raster volgens de concentratie-as (links) en de tijdas */
+  const T = CV();
+  ctx.save(); ctx.strokeStyle = T.grid;
+  const fx = tSt / 10, fy = scC.st / 10;
+  for (let k = 0; k * fx <= tMax + 1e-9; k++){ const x = mg.left + k * fx / tMax * gW; ctx.lineWidth = (k % 10 === 0 ? 1 : k % 5 === 0 ? 0.7 : 0.35) * dp; ctx.beginPath(); ctx.moveTo(x, mg.top); ctx.lineTo(x, mg.top + gH); ctx.stroke(); }
+  for (let k = 0; scC.lo + k * fy <= scC.hi + 1e-9; k++){ const y = mg.top + gH - k * fy / (scC.hi - scC.lo) * gH; ctx.lineWidth = (k % 10 === 0 ? 1 : k % 5 === 0 ? 0.7 : 0.35) * dp; ctx.beginPath(); ctx.moveTo(mg.left, y); ctx.lineTo(mg.left + gW, y); ctx.stroke(); }
+  ctx.restore();
+  const tekst = (v, st) => a1Getal(Math.abs(v) < st * 1e-6 ? 0 : v, a1Dec(st));
+  ctx.font = `${11*dp}px Georgia, serif`;
   if (!empty) {
-    // Left axis labels (concentrations)
-    ctx.fillStyle = CV().yTick; ctx.font = `${9*dp}px monospace`; ctx.textAlign = 'right';
-    for (let i = 0; i <= TICKS; i++) {
-      const y = mg.top + gH - (i/TICKS) * gH;
-      const val = scC.lo + (i/TICKS) * (scC.hi - scC.lo);
-      ctx.fillText(fmtAxis(val), mg.left - 5*dp, y + 3*dp);
-    }
-    // Right axis labels (Q)
-    ctx.fillStyle = tc(Q_COLOR) + 'cc'; ctx.textAlign = 'left';
-    for (let i = 0; i <= TICKS; i++) {
-      const y = mg.top + gH - (i/TICKS) * gH;
-      const val = scQ.lo + (i/TICKS) * (scQ.hi - scQ.lo);
-      ctx.fillText(fmtAxis(val), mg.left + gW + 5*dp, y + 3*dp);
+    ctx.fillStyle = T.xTick; ctx.textAlign = 'center';
+    for (let t = 0; t <= tMax + tSt * 1e-6; t += tSt) ctx.fillText(tekst(t, tSt), mg.left + t / tMax * gW, mg.top + gH + 15*dp);
+    ctx.fillStyle = T.yTick; ctx.textAlign = 'right';
+    for (let v = scC.lo; v <= scC.hi + scC.st * 1e-6; v += scC.st) ctx.fillText(tekst(v, scC.st), mg.left - 6*dp, mg.top + gH - (v - scC.lo) / (scC.hi - scC.lo) * gH + 4*dp);
+    if (plotQ){
+      ctx.fillStyle = tc(Q_COLOR); ctx.textAlign = 'left';
+      for (let v = scQ.lo; v <= scQ.hi + scQ.st * 1e-6; v += scQ.st) ctx.fillText(tekst(v, scQ.st), mg.left + gW + 6*dp, mg.top + gH - (v - scQ.lo) / (scQ.hi - scQ.lo) * gH + 4*dp);
     }
   }
-
-  // Axis lines
-  ctx.strokeStyle = CV().axis; ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(mg.left, mg.top); ctx.lineTo(mg.left, mg.top + gH);          // left
-  ctx.moveTo(mg.left, mg.top + gH); ctx.lineTo(mg.left + gW, mg.top + gH); // bottom
-  ctx.moveTo(mg.left + gW, mg.top); ctx.lineTo(mg.left + gW, mg.top + gH); // right
-  ctx.stroke();
+  ctx.strokeStyle = T.axis; ctx.lineWidth = 1.3 * dp;
+  ctx.strokeRect(mg.left, mg.top, gW, gH);
 
   // Axis titles
-  ctx.fillStyle = CV().axisTitle; ctx.font = `${10*dp}px Georgia`; ctx.textAlign = 'center';
+  ctx.fillStyle = CV().axisTitle; ctx.font = `${12*dp}px Georgia, serif`; ctx.textAlign = 'center';
   ctx.fillText('t (s)', mg.left + gW/2, mg.top + gH + 28*dp);
 
   ctx.save();
   ctx.translate(13*dp, mg.top + gH/2); ctx.rotate(-Math.PI/2);
   ctx.fillStyle = CV().yTick;
-  ctx.fillText(logScale ? 'log [X] (mol/L)' : 'concentratie (mol/L)', 0, 0);
+  ctx.fillText(logScale ? 'log [X]' : 'c (mol/L)', 0, 0);
   ctx.restore();
 
   ctx.save();
