@@ -74,6 +74,17 @@ input.nwsrv{font:inherit;font-size:16px;width:100%;padding:7px 10px;border:1px s
 .nws textarea{font:inherit;width:100%;min-height:60px;padding:7px 10px;border:1px solid var(--rand2);border-radius:6px;margin-top:6px}
 .nwsterug{padding:8px 11px;border-radius:6px;font-size:14px;display:none}
 .nwsterug.g{display:block;background:var(--goedbg)} .nwsterug.f{display:block;background:var(--foutbg)} .nwsterug.n{display:block;background:#efe7d6}
+.vuur{display:flex;align-items:center;gap:14px;background:#2b2520;color:#f3e6cf;border-radius:10px;padding:10px 16px;margin-bottom:14px}
+.vuur .vlammen{display:flex;gap:3px;align-items:flex-end}
+.vuur svg{width:22px;height:30px;display:block}
+.vuur svg.aan{animation:flak 1.6s ease-in-out infinite;transform-origin:50% 100%}
+.vuur svg.aan:nth-child(2n){animation-duration:1.9s;animation-delay:-.4s}
+.vuur svg.aan:nth-child(3n){animation-duration:1.3s;animation-delay:-.8s}
+.vuur svg.bonus{width:26px;height:35px}
+@keyframes flak{0%,100%{transform:scale(1,1)}30%{transform:scale(.94,1.07)}60%{transform:scale(1.05,.95)}}
+.vuur .vtekst{font-size:13.5px;line-height:1.35}
+.vuur .vtekst b{display:block;font-family:var(--serif);font-size:17px;color:#ffd38a;font-weight:600}
+@media (prefers-reduced-motion: reduce){.vuur svg.aan{animation:none}}
 /* ---------- werkplaats ---------- */
 .wp{display:grid;grid-template-columns:minmax(380px,1fr) minmax(540px,640px);min-height:100vh}
 .tekst{padding:34px 38px 60px;max-width:760px}
@@ -715,7 +726,7 @@ const NWS = (() => {
   ];
   const ZIN_UITLEG = 'Niet het gas wordt heet. Bij de verbranding van waterstof komt veel energie vrij, en daardoor wordt de vlam heet (tot wel 2000 °C). Waterstof zelf is gewoon een gas dat net zo warm is als de omgeving.';
   const schud = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const S = { volg:{}, keuze:{}, nagekeken:false, rv:'', rvT:null, zinVolg:null, zin:null, tl:'', zinT:null };
+  const S = { rvOk:false, zinOk:false, volg:{}, keuze:{}, nagekeken:false, rv:'', rvT:null, zinVolg:null, zin:null, tl:'', zinT:null };
   Object.keys(GATEN).forEach(g => S.volg[g] = schud(GATEN[g].o));
   S.zinVolg = schud(ZINNEN.map((z, i) => i));
 
@@ -751,6 +762,21 @@ const NWS = (() => {
     return s.split('\u0001').map(k => k.split('+').map(t => t.trim()).filter(Boolean).map(term).join(' + ')).join(' → ');
   }
 
+  const vlam = (aan, bonus) => aan
+    ? `<svg class="aan${bonus ? ' bonus' : ''}" viewBox="0 0 22 30"><path d="M11 1C13 7 19 10 19 18a8 8 0 0 1-16 0c0-4 2-6 4-8 0 3 1 5 3 5-1-5 0-10 1-14z" fill="${bonus ? '#ff9d2e' : '#f0742a'}"/><path d="M11 13c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 2 2 2-1-2-1-5 0-7z" fill="#ffd34d"/></svg>`
+    : `<svg class="${bonus ? 'bonus' : ''}" viewBox="0 0 22 30"><path d="M11 1C13 7 19 10 19 18a8 8 0 0 1-16 0c0-4 2-6 4-8 0 3 1 5 3 5-1-5 0-10 1-14z" fill="none" stroke="#6d6259" stroke-width="1.3" stroke-dasharray="2 2"/></svg>`;
+  function vuurmeter(){
+    const ids = Object.keys(GATEN).sort((a, b) => ARTIKEL.indexOf('{' + a + '}') - ARTIKEL.indexOf('{' + b + '}'));
+    const goedG = ids.map(g => S.nagekeken && S.keuze[g] === GATEN[g].o[0]);
+    const tot = goedG.filter(Boolean).length + (S.rvOk ? 1 : 0) + (S.zinOk ? 1 : 0), max = ids.length + 2;
+    const niveau = !S.nagekeken && !S.rvOk && !S.zinOk ? ['Nog koud', 'Vul de vakken in en kijk na: elk goed antwoord steekt een vlam aan. De twee grote vlammen verdien je bij Verder denken.']
+      : tot === max ? ['Volledige verbranding!', 'Alles goed: er komt geen roet aan te pas.']
+      : tot >= 8 ? ['Fel vuur', 'Bijna alles goed. Welke vlam brandt nog niet?']
+      : tot >= 5 ? ['Het brandt, maar het walmt nog', 'Lees de toelichting bij je fouten en probeer Verder denken.']
+      : ['Onvolledige verbranding', 'Nog veel roet. Lees de toelichting en kijk nog eens.'];
+    return `<div class="vuur"><div class="vlammen">${goedG.map(a => vlam(a)).join('')}${vlam(S.rvOk, true)}${vlam(S.zinOk, true)}</div>
+      <div class="vtekst"><b>${niveau[0]}${S.nagekeken || S.rvOk || S.zinOk ? ` · ${tot}/${max}` : ''}</b>${niveau[1]}</div></div>`;
+  }
   function html(){
     let n = 0;
     let art = ARTIKEL.replace(/\{(g\d+)\}/g, (_, g) => {
@@ -759,6 +785,7 @@ const NWS = (() => {
     });
     let h = `<div class="nws">
       <div class="nwsintro"><b>Vaktaal in het nieuws.</b> Kies bij elk vak het juiste scheikundige woord. Klik pas op <b>Nakijken</b> als alle vakken zijn ingevuld.</div>
+      <div id="nws-vuur">${vuurmeter()}</div>
       <div class="nwsart">${art}<div class="nwsbron">Bron: NOS. Bewerkt voor de les: vakken toegevoegd en een paar formuleringen scheikundig preciezer gemaakt.</div></div>
       <div class="nwsknop"><button class="btn" id="nws-nk">Nakijken</button><button class="btn g" id="nws-op">Opnieuw</button><span id="nws-sc">${S.nagekeken ? `${Object.keys(GATEN).filter(g => S.keuze[g] === GATEN[g].o[0]).length} van de ${Object.keys(GATEN).length} goed` : ''}</span></div>`;
     if (S.nagekeken){
@@ -794,13 +821,13 @@ const NWS = (() => {
     const rv = $('#nws-rv');
     rv.oninput = () => { S.rv = rv.value; $('#nws-vb').innerHTML = toon(rv.value); };
     rv.onkeydown = e => { if (e.key === 'Enter') $('#nws-rvk').click(); };
-    $('#nws-rvk').onclick = () => { S.rvT = controleer(S.rv); const t = $('#nws-rvt'); t.className = 'nwsterug ' + S.rvT.k; t.textContent = S.rvT.t; };
+    $('#nws-rvk').onclick = () => { S.rvT = controleer(S.rv); if (S.rvT.k === 'g' && /^Goed/.test(S.rvT.t)) S.rvOk = true; const t = $('#nws-rvt'); t.className = 'nwsterug ' + S.rvT.k; t.textContent = S.rvT.t; $('#nws-vuur').innerHTML = vuurmeter(); };
     $$('#tekst input[name="nws-zin"]').forEach(r => r.onchange = () => { S.zin = +r.value; });
     $('#nws-tl').oninput = e => { S.tl = e.target.value; };
     $('#nws-zk').onclick = () => {
       if (S.zin === null) S.zinT = { k:'n', t:'Kies eerst een zin.' };
       else if (S.tl.trim().length < 10) S.zinT = { k:'n', t:'Schrijf eerst kort op waarom je deze zin kiest.' };
-      else { const ok = ZINNEN[S.zin].goed; S.zinT = { k: ok ? 'g' : 'f', t: (ok ? '<b>Goed gekozen.</b> ' : '<b>Niet deze zin.</b> ') + 'Vergelijk je eigen uitleg met deze: ' + ZIN_UITLEG }; }
+      else { const ok = ZINNEN[S.zin].goed; if (ok) S.zinOk = true; S.zinT = { k: ok ? 'g' : 'f', t: (ok ? '<b>Goed gekozen.</b> ' : '<b>Niet deze zin.</b> ') + 'Vergelijk je eigen uitleg met deze: ' + ZIN_UITLEG }; }
       opnieuwTekenen();
     };
   }
