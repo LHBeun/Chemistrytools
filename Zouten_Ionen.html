@@ -369,16 +369,16 @@ function norm(s){
 }
 const naamNorm = s => s.toLowerCase().replace(/\s+/g, '').replace(/-/g, '').replace(/^(het|een)/, '');
 /* naam van een opgeloste stof herkennen ('calciumnitraat', 'calciumnitraat-oplossing'); geeft het paar [kat, an] of null */
-const vindOplossing = v => { const s = naamNorm(v).replace(/oplossing$/, ''); return OPL_G.find(q => naamNorm(zoutVan(q).naam) === s) || null; };
+const vindOplossing = v => { const s = naamNorm(v).replace(/oplossing$/, '').replace(/^verdunde?/, '').replace(/^natronloog$/, 'natriumhydroxide').replace(/^kaliloog$/, 'kaliumhydroxide'); return OPL_G.find(q => naamNorm(zoutVan(q).naam) === s) || null; };
 
 /* ---------- vergelijkingen lezen ---------- */
 /* hydraten (formule·nH2O) die in vergelijkingen mogen voorkomen */
-const HYDRATEN = [['Cu','SO4',5],['Na','CO3',10],['Mg','SO4',7],['Ca','SO4',2],['Ba','Cl',2],['Fe2','SO4',7],['Ca','Cl',6],['Zn','SO4',7],['Fe3','Cl',6]];
+const HYDRATEN = [['Cu','SO4',5],['Na','CO3',10],['Mg','SO4',7],['Ca','SO4',2],['Ba','Cl',2],['Fe2','SO4',7],['Ca','Cl',6],['Fe3','Cl',6],['Mg','Cl',6]];
 const TELWOORD = { 1:'mono', 2:'di', 3:'tri', 4:'tetra', 5:'penta', 6:'hexa', 7:'hepta', 8:'octa', 9:'nona', 10:'deca' };
 let SOORTEN = null;
 function soorten(){
   if (SOORTEN) return SOORTEN;
-  const set = new Set(['H2O']);
+  const set = new Set(['H2O', 'H+', 'H3O+', 'CO2']);
   for (const [k, a, n] of HYDRATEN) set.add(zout(ION[k], ION[a]).f + '·' + n + 'H2O');
   for (const i of ALLE_IONEN) set.add(ionTyp(i));
   for (const k of ALLE_KAT) for (const a of ALLE_AN) set.add(zout(k, a).f);
@@ -462,6 +462,7 @@ function vglHTML(v){
   return deel(v.L) + ' → ' + deel(v.R);
 }
 function spHTML(sp){
+  if (sp === 'H+' || sp === 'H3O+') return `<span class="f">${subHTML(sp.slice(0, -1))}<sup>+</sup></span>`;
   const ion = ALLE_IONEN.find(i => ionTyp(i) === sp);
   if (ion) return ionHTML(ion);
   return `<span class="f">${subHTML(sp)}</span>`;
@@ -1566,7 +1567,7 @@ WPS.push({
           { html:`de oplossing van ${z1.naam}`, fb:'Allebei 0,10 mol zout, maar levert elk zout evenveel ionen op?' },
           { html:'ze geleiden even goed', fb:'Het aantal mol zout is gelijk, maar het aantal mol ionen niet.' }], { vast:true, goedMsg:`Goed: ${z2.html} levert per formule-eenheid ${n2} ionen op en ${z1.html} maar ${n1}. Meer ionen geeft meer transport van geladen deeltjes. Ook de grotere lading van het ${ionNaam(z2.kat)} helpt.` })] }; };
     /* ★ 4.2b: kristalwater verdampen */
-    const sterKristalwater = () => { const [k, a, n] = kies([['Cu','SO4',5],['Mg','SO4',7],['Ba','Cl',2],['Na','CO3',10],['Zn','SO4',7]]); const zz = z(k, a); const m0 = kies([1, 2, 5]);
+    const sterKristalwater = () => { const [k, a, n] = kies([['Cu','SO4',5],['Mg','SO4',7],['Ba','Cl',2],['Na','CO3',10],['Ca','Cl',6]]); const zz = z(k, a); const m0 = kies([1, 2, 5]);
       const Mz = molmassa(zz.f), Mw = molmassa('H2O'), Mh = Mz + n * Mw, mol = m0 / Mh, rest = mol * Mz;
       const naam = zz.naam + '-' + TELWOORD[n] + 'hydraat';
       return { titel:'Kristalwater verdampen', ster:true, vraag:`Je verwarmt ${fmt(m0, 3)} g ${naam} (<span class="f">${subHTML(zz.f)}·${n}H<sub>2</sub>O</span>) tot al het kristalwater is verdampt. Er blijft ${zz.naam} over.`, stappen:[
@@ -2242,6 +2243,228 @@ WPS.push({
   }
 });
 
+/* =====================================================================
+   Werkplaats 5V — Zouten aantonen (voorbereiding op de PO kristalwater)
+   Bewust zonder zinksulfaat en zonder Zn²⁺ met OH⁻: dat is het zout van de PO.
+   ===================================================================== */
+const HYDR_5V = HYDRATEN.filter(([k, a]) => k !== 'Zn' && opl(k, a) === 'g');
+const NEER_5V = [['Mg','SO4'],['Mg','Cl'],['Mg','NO3'],['Ba','Cl'],['Ba','NO3'],['Cu','SO4'],['Cu','NO3'],['Fe3','Cl'],['Fe3','NO3']];
+const REAG_VOOR_5V = { Mg:['Na','OH'], Cu:['Na','OH'], Fe3:['Na','OH'], Ba:['Na','SO4'] };
+const NEUTRAAL_5V = [['Na','Cl'],['K','Cl'],['Na','NO3'],['K','NO3'],['Na','SO4'],['K','SO4'],['K','Br'],['Na','Br']];
+const AFLEIDER_5V = [['K','I'],['Na','I'],['K','NO3'],['Na','NO3'],['K','Br']];
+const VGL_CO3 = { L:[{ n:1, sp:'CO32-', st:'aq' }, { n:2, sp:'H+', st:'aq' }], R:[{ n:1, sp:'H2O', st:'l' }, { n:1, sp:'CO2', st:'g' }] };
+const VGL_CO3_H3O = { L:[{ n:1, sp:'CO32-', st:'aq' }, { n:2, sp:'H3O+', st:'aq' }], R:[{ n:3, sp:'H2O', st:'l' }, { n:1, sp:'CO2', st:'g' }] };
+const W_OPT = [{ v:'neerslag', t:'neerslag' }, { v:'gas', t:'gas (bruisen)' }, { v:'niets', t:'geen waarneembare verandering' }];
+const W_TXT = { neerslag:'neerslag', gas:'gas (bruisen)', niets:'geen waarneembare verandering' };
+const hydNaam = (zz, n) => zz.naam + '-' + TELWOORD[n] + 'hydraat';
+const reagNaam = r => r[0] === 'HCl' ? 'verdund zoutzuur' : (r[0] === 'Na' && r[1] === 'OH') ? 'natronloog' : zoutVan(r).naam + '-oplossing';
+const lijstNamen = arr => arr.length < 2 ? arr.join('') : arr.slice(0, -1).join(', ') + ' of ' + arr[arr.length - 1];
+const lijstEn = arr => arr.length < 2 ? arr.join('') : arr.slice(0, -1).join(', ') + ' en ' + arr[arr.length - 1];
+
+/* wat neem je waar als je reagens r toevoegt aan een oplossing van zout z? */
+function waarneming5(z, r){
+  if (r[0] === 'HCl') return z[1] === 'CO3' ? 'gas' : 'niets';
+  const u = testUitkomst(z, r);
+  return u.soort === 's' ? 'neerslag' : u.soort === 'g' ? 'niets' : 'x';
+}
+/* drie kandidaatzouten zoals in de PO: één carbonaat, één met een neerslag, één zonder waarneming.
+   Reagentia: zoutzuur, het neerslagreagens en een afleider (die bij geen enkel zout iets doet). */
+function kandidaatSet(kleurloos, extraAfleider){
+  for (let poging = 0; poging < 300; poging++){
+    const carb = [kies(['Na','K']), 'CO3'];
+    const nz = kies(NEER_5V.filter(p => !kleurloos || !ION[p[0]].opl));
+    const R = REAG_VOOR_5V[nz[0]];
+    const neutr = kies(NEUTRAAL_5V), D = kies(AFLEIDER_5V);
+    const D2 = extraAfleider ? kies(AFLEIDER_5V.filter(x => x.join() !== D.join())) : null;
+    const zouten = [carb, nz, neutr], reag = [['HCl'], R, D].concat(D2 ? [D2] : []);
+    const naam = new Set(zouten.concat(reag.slice(1)).map(p => p.join()));
+    if (naam.size !== zouten.length + reag.length - 1) continue;
+    if (neutr[0] === carb[0] && neutr[1] === carb[1]) continue;
+    const ok = zouten.every(z => reag.every(r => {
+      const w = waarneming5(z, r);
+      if (r[0] === 'HCl') return w === (z === carb ? 'gas' : 'niets');
+      if (r === R) return w === (z === nz ? 'neerslag' : 'niets');
+      return w === 'niets';
+    }));
+    if (!ok) continue;
+    return { carb, nz, neutr, R, D, D2, zouten: schud(zouten), reag: schud(reag) };
+  }
+  return null;
+}
+/* vergelijking van carbonaat met een zuur; H⁺ of H₃O⁺ allebei goed */
+function checkCO3(v){
+  const t = norm(v || '');
+  if (!t) return { ok:false, msg:'Typ eerst een vergelijking.' };
+  if (/HCl/.test(t)) return { ok:false, msg:'Zoutzuur is een oplossing van H<sup>+</sup>-ionen en Cl<sup>−</sup>-ionen. Alleen de H<sup>+</sup>-ionen reageren: schrijf <code>H+(aq)</code>.' };
+  if (/H2CO3/.test(t)) return { ok:false, msg:'H<sub>2</sub>CO<sub>3</sub> is niet stabiel: het valt meteen uiteen in water en koolstofdioxide. Schrijf die twee na de pijl.' };
+  const h3o = /H3O/.test(t), verw = h3o ? VGL_CO3_H3O : VGL_CO3;
+  const p = leesVgl(v);
+  if (!p.fout && !p.R.concat(p.L).some(x => x.sp === 'H2O')) return { ok:false, msg:'Bij deze reactie ontstaat ook water. Zet <code>H2O(l)</code> na de pijl.' };
+  if (!p.fout && !p.R.some(x => x.sp === 'CO2') && p.L.some(x => x.sp === 'CO32-')) return { ok:false, msg:'Welk gas ontstaat er? Dat gas staat na de pijl, met <code>(g)</code>.' };
+  return checkVgl(v, verw, { water:true, tribune:['Na+', 'K+', 'Cl-'] });
+}
+const co3Stap = (vr) => ({ type:'tekst', vr: vr || 'Geef de vergelijking van de reactie.', ph:'vergelijking met toestandsaanduidingen', check: checkCO3,
+  goed: () => vglTyp(VGL_CO3), antwoord: () => vglHTML(VGL_CO3) + ' <span style="color:var(--grijs)">(met H<sub>3</sub>O<sup>+</sup>: ' + vglHTML(VGL_CO3_H3O) + ')</span>',
+  hint:'Voor de pijl het carbonaation en de H<sup>+</sup>-ionen van het zuur. Na de pijl water en het gas dat ontstaat.' });
+/* neerslagvergelijking: kation van het zout + anion van het reagens */
+function neerStap(kat, an, trib, vr){
+  const verw = neerVgl(zout(ION[kat], ION[an]));
+  return { type:'tekst', vr: vr || 'Geef de vergelijking van de neerslagreactie.', ph:'vergelijking met toestandsaanduidingen',
+    check: v => checkVgl(v, verw, { tribune: trib.map(i => ionTyp(ION[i])) }), goed: () => vglTyp(verw), antwoord: () => vglHTML(verw),
+    hint:'Voor de pijl uitsluitend de ionen die samen het slecht oplosbare zout vormen, in de verhouding van de formule. Na de pijl het zout met (s).' };
+}
+/* oplosvergelijking van een hydraat */
+function hydOplStap(zz, n){
+  const hf = zz.f + '·' + n + 'H2O';
+  const verw = { L:[{ n:1, sp:hf, st:'s' }], R:[{ n:zz.nk, sp:ionTyp(zz.kat), st:'aq' }, { n:zz.na, sp:ionTyp(zz.an), st:'aq' }, { n, sp:'H2O', st:'l' }] };
+  return { type:'tekst', vr:'Oplosvergelijking:', ph:'vergelijking met toestandsaanduidingen', check: v => checkVgl(v, verw, { water:true }), goed: () => vglTyp(verw), antwoord: () => vglHTML(verw),
+    hint:'Begin met de formule van het hydraat met (s). Rechts de ionen met (aq) en het kristalwater als H2O(l).' };
+}
+function hydOplos5(){
+  const [k, a, n] = kies(HYDR_5V), zz = zout(ION[k], ION[a]);
+  return { titel:'Een hydraat oplossen', vraag:`Geef de vergelijking van het oplossen van <b>${hydNaam(zz, n)}</b> in water.`, stappen:[hydOplStap(zz, n)] };
+}
+function hydFormuleOplos5(){
+  const [k, a, n] = kies(HYDR_5V), zz = zout(ION[k], ION[a]), goed = hydNaam(zz, n);
+  return { titel:'Hydraat: naam en oplossen', vraag:`Een zout heeft de formule <span class="f">${subHTML(zz.f)}·${n}H<sub>2</sub>O</span>. Voer de volgende opdrachten uit.`, stappen:[
+    { type:'tekst', vr:'Geef de naam van dit hydraat.', ph:'naam van het hydraat', check: v => {
+        const t = naamNorm(v); if (!t) return { ok:false, msg:'Typ eerst een naam.' };
+        if (t === naamNorm(goed)) return { ok:true };
+        if (/water/.test(t)) return { ok:false, msg:'Het kristalwater geef je aan met <b>-hydraat</b> en een Grieks telwoord: di (2), penta (5), hexa (6), hepta (7), deca (10).' };
+        if (t.startsWith(naamNorm(zz.naam)) && /hydraat$/.test(t)) return { ok:false, msg:'Het telwoord klopt nog niet: di = 2, penta = 5, hexa = 6, hepta = 7, deca = 10.' };
+        return { ok:false, msg:'Zet achter de naam van het zout een streepje en dan het telwoord met -hydraat, bijvoorbeeld koper(II)sulfaat-pentahydraat.' }; },
+      goed: () => goed, antwoord: () => goed, hint:'Naam van het zout, streepje, Grieks telwoord voor het aantal watermoleculen, en dan -hydraat.' },
+    Object.assign(hydOplStap(zz, n), { vr:'Geef de vergelijking van het oplossen in water.' })] };
+}
+/* carbonaat aantonen met een zuur */
+function carbonaatOpdracht(){
+  const carb = [kies(['Na','K']), 'CO3'], zz = zoutVan(carb);
+  const o = { titel:'Carbonaat aantonen', onbekend: carb, vraag:`Je wilt aantonen dat een oplossing van <b>${zz.naam}</b> carbonaationen bevat, zonder neerslagreactie.`, stappen:[] };
+  o.stappen.push({ type:'tekst', vr:'Welke stof voeg je toe?', ph:'naam van de stof', check: v => {
+      const t = naamNorm(v); if (!t) return { ok:false, msg:'Typ eerst een naam.' };
+      if (/zoutzuur|waterstofchloride|^hcl$|zuur$/.test(t)) return { ok:true, msg:'Goed: een zuur, op school meestal verdund zoutzuur.' };
+      const q = vindOplossing(v);
+      if (q && opl(q[0], 'CO3') === 's') return { ok:false, msg:'Daarmee ontstaat wel een neerslag, maar de vraag is zonder neerslagreactie. Er is een stof waarmee je met een carbonaat een gas krijgt.' };
+      return { ok:false, msg:'Daarmee toon je geen carbonaationen aan. Met welk soort stof gaat een carbonaat bruisen?' }; },
+    goed: () => 'verdund zoutzuur', antwoord: () => 'verdund zoutzuur (een zuur)', hint:'Denk aan kalk en azijn: wat gebeurt er als een carbonaat met een zuur reageert?' });
+  o.stappen.push({ type:'tekst', vr:'Wat neem je waar? Test het in het reageerbuizenrek rechts.', ph:'waarneming', check: v => {
+      const t = (v || '').toLowerCase(); if (!t.trim()) return { ok:false, msg:'Typ eerst je waarneming.' };
+      return /bruis|gas|bel|schuim/.test(t) ? { ok:true, msg:'Goed: het mengsel bruist, er ontstaat een gas.' } : { ok:false, msg:'Druppel in het rek verdund zoutzuur bij de oplossing. Wat neem je waar?' }; },
+    goed: () => 'het mengsel bruist', antwoord: () => 'het mengsel bruist: er ontstaat een gas', hint:'Kies in het rek verdund zoutzuur en test de oplossing.' });
+  o.stappen.push({ type:'tekst', vr:'Hoe toon je aan dat het gas koolstofdioxide is?', ph:'test en waarneming', check: v => {
+      const t = (v || '').toLowerCase(); if (!t.trim()) return { ok:false, msg:'Typ eerst je antwoord.' };
+      if (/kalkwater/.test(t) && /troebel|wit/.test(t)) return { ok:true, msg:'Goed: kalkwater wordt troebel door koolstofdioxide.' };
+      if (/kalkwater/.test(t)) return { ok:false, msg:'Goede test. Wat neem je waar bij het kalkwater als het gas koolstofdioxide is?' };
+      return { ok:false, msg:'Er is een vaste test voor koolstofdioxide. Klik in het rek op <b>gas door kalkwater</b>.' }; },
+    goed: () => 'gas door kalkwater leiden: kalkwater wordt troebel', antwoord: () => 'leid het gas door kalkwater: het kalkwater wordt troebel', hint:'Klik in het rek bij de buis op <b>gas door kalkwater</b>.' });
+  o.stappen.push(co3Stap());
+  return o;
+}
+/* verwachtingstabel bij drie kandidaatzouten en drie reagentia */
+function verwachtingOpdracht(){
+  const S = kandidaatSet(false), namen = S.zouten.map(z => zoutVan(z).naam);
+  const o = { titel:'Verwachtingstabel', vraag:`Een onbekend zout is <b>${lijstNamen(namen)}</b>. Je hebt ${lijstEn(S.reag.map(reagNaam))}. Voer de volgende opdrachten uit.`, stappen:[] };
+  for (const r of S.reag){
+    const verw = S.zouten.map(z => waarneming5(z, r));
+    o.stappen.push({ type:'selects', vr:`Wat neem je waar als je <b>${reagNaam(r)}</b> toevoegt aan een oplossing van elk zout?`,
+      selects: S.zouten.map((z, j) => ({ lab: namen[j], opties: W_OPT })),
+      check: v => {
+        if (v.some(x => !x)) return { ok:false, msg:'Kies bij elk zout een waarneming.' };
+        const j = v.findIndex((x, i) => x !== verw[i]); if (j < 0) return { ok:true };
+        if (r[0] === 'HCl') return { ok:false, msg: verw[j] === 'gas' ? `Bij ${namen[j]} klopt het nog niet. Welk ion bruist met een zuur?` : `Bij ${namen[j]} klopt het nog niet. Alleen carbonaationen geven met een zuur een gas.` };
+        if (v[j] === 'gas') return { ok:false, msg:`Bij ${namen[j]} klopt het nog niet. Met een zoutoplossing ontstaat geen gas: zoek de nieuwe combinaties op in tabel 45A.` };
+        return { ok:false, msg:`Bij ${namen[j]} klopt het nog niet. Zoek de nieuwe combinaties van ionen op in tabel 45A.` };
+      },
+      goed: () => verw, antwoord: () => S.zouten.map((z, j) => namen[j] + ': ' + W_TXT[verw[j]]).join('; '),
+      hint:'Welke ionen komen nieuw bij elkaar? Is één van die combinaties slecht oplosbaar (s), dan ontstaat er een neerslag.', doel:4 });
+  }
+  o.stappen.push(Object.assign(kzStap('Welk reagens heb je niet nodig om de drie zouten te onderscheiden?', S.reag.map(r => ({ html: reagNaam(r), g: r === S.D,
+      fb:'Met dit reagens geeft één van de zouten een waarneming en de andere niet. Dat heb je dus wel nodig.' })), { vast:true, goedMsg:'Goed: dit reagens geeft bij geen enkel zout een waarneming.' }),
+    { hint:'Kijk in je verwachtingstabel: bij welk reagens staat bij alle drie de zouten hetzelfde?', doel:4 }));
+  return o;
+}
+/* het onbekende zout bepalen met tests in het reageerbuizenrek */
+function identificeerOpdracht(){
+  const S = kandidaatSet(true), namen = S.zouten.map(z => zoutVan(z).naam), X = kies(S.zouten);
+  const o = { titel:'Welk zout zit in de fles?', onbekend: X, vraag:`In de fles rechts zit een oplossing van <b>${lijstNamen(namen)}</b>. Test de oplossing in het reageerbuizenrek met ${lijstEn(S.reag.map(reagNaam))}. Bepaal welk zout het is.`, stappen:[] };
+  o.stappen.push(Object.assign(kzStap('Welk zout zit in de fles?', S.zouten.map((z, j) => ({ html: namen[j], g: z === X, fb:'Dat past niet bij je waarnemingen. Vergelijk ze met je verwachting per zout.' })), { vast:true, goedMsg:'Goed.' }),
+    { hint:'Maak eerst een verwachtingstabel. Test dan de oplossing met elk reagens en vergelijk.', doel:4 }));
+  if (X === S.carb) o.stappen.push(Object.assign(co3Stap('Geef de vergelijking van de reactie die je hebt waargenomen.'), { doel:3 }));
+  else if (X === S.nz) o.stappen.push(Object.assign(neerStap(S.nz[0], S.R[1], [S.R[0], S.nz[1]], 'Geef de vergelijking van de neerslagreactie die je hebt waargenomen.'), { doel:2 }));
+  else o.stappen.push(Object.assign(kzStap('Hoe weet je dat het dit zout is?', [
+      { html:'Met geen enkel reagens neem ik iets waar. De andere twee zouten geven wel een waarneming.', g:true },
+      { html:'Het zout lost goed op, dus het geeft altijd een neerslag.', fb:'Een zout dat goed oplost, geeft juist geen neerslag.' },
+      { html:'Natrium- en kaliumzouten geven altijd een gas met zoutzuur.', fb:'Alleen een carbonaat geeft een gas met zoutzuur.' }], { vast:true }), { hint:'Wat neem je waar bij dit zout, en wat zou je bij de andere twee waarnemen?', doel:4 }));
+  return o;
+}
+/* ★: kristalwater bepalen uit wegingen (verdieping) */
+function kristalwaterOpdracht(){
+  const [k, a, n] = kies([['Cu','SO4',5],['Mg','SO4',7],['Ba','Cl',2],['Na','CO3',10],['Ca','Cl',6]]), zz = zout(ION[k], ION[a]);
+  const Mz = molmassa(zz.f), Mw = molmassa('H2O');
+  const r2 = x => Math.round(x * 100) / 100;
+  const mK = r2(rnd(18, 26)), mH = r2(rnd(1.8, 3.2)), mZ = r2(mH * Mz / (Mz + n * Mw));
+  const mVoor = r2(mK + mH), mNa = r2(mK + mZ), mW = r2(mVoor - mNa), mZout = r2(mNa - mK);
+  const sfVan = m => String(m.toFixed(2)).replace('.', '').replace(/^0+/, '').length;
+  const sfW = sfVan(mW), sfZ = sfVan(mZout), nW = mW / Mw, nZ = mZout / Mz, x = nW / nZ;
+  const g = (v, d) => fmt(v, d).replace('.', ',');
+  const half = (v, d) => 0.5 * Math.pow(10, Math.floor(Math.log10(Math.abs(v))) - d + 1) + 1e-12;
+  return { titel:'Kristalwater bepalen', ster:true, vraag:`Een leerling verhit ${zz.naam}-hydraat (<span class="f">${subHTML(zz.f)}·<i>x</i>H<sub>2</sub>O</span>) tot constante massa. Lege kroes: ${fmtM(mK)} g. Kroes met hydraat: ${fmtM(mVoor)} g. Na verhitten: ${fmtM(mNa)} g. Bereken <i>x</i>.`, stappen:[
+    getalStap({ vr:'Hoeveel gram water is er verdampt?', waarde: mW, eenheid:'g', sf: sfW, hint:'Het massaverlies bij verhitten is het kristalwater.', antwoord: () => `${fmtM(mVoor)} g − ${fmtM(mNa)} g = ${fmtM(mW)} g` }),
+    getalStap({ vr:'Hoeveel mol water is dat?', waarde: nW, eenheid:'mol', sf: sfW, tol: half(nW, sfW), fouten:[[mW * Mw, 'Deel de massa door de molaire massa, niet vermenigvuldigen.']], hint:'Deel de massa water door de molaire massa van water (18,02 g mol⁻¹).', antwoord: () => `${br(fmtM(mW) + ' g', '18,02 g mol⁻¹')} = ${g(nW, sfW)} mol` }),
+    getalStap({ vr:`Hoeveel mol ${zz.naam} blijft er over?`, waarde: nZ, eenheid:'mol', sf: sfZ, tol: half(nZ, sfZ), fouten:[[mNa / Mz, 'Trek eerst de massa van de lege kroes af.'], [mZout / (Mz + n * Mw), 'Na verhitten is het kristalwater weg: gebruik de molaire massa van het zout zonder water.']], hint:'Massa zout = massa na verhitten − massa lege kroes. Deel door de molaire massa van het zout zonder kristalwater.', antwoord: () => `${br(fmtM(mZout) + ' g', fmtM(Mz) + ' g mol⁻¹')} = ${g(nZ, sfZ)} mol` }),
+    getalStap({ vr:'Bereken <i>x</i>.', waarde: x, eenheid:'', sf: Math.min(sfW, sfZ), tol: half(x, Math.min(sfW, sfZ)) + 0.02 * x, fouten:[[nZ / nW, 'Je hebt de breuk omgedraaid: x is het aantal mol water per mol zout.']], hint:'x = aantal mol water gedeeld door aantal mol zout.', antwoord: () => `x = ${br(g(nW, sfW) + ' mol', g(nZ, sfZ) + ' mol')} = ${g(x, Math.min(sfW, sfZ))}` })] };
+}
+const TYPTIP_5V = TYPTIP.replace('</ul>', '<li>Het zuur schrijf je als <code>H+</code> (of <code>H3O+</code>), koolstofdioxide als <code>CO2(g)</code> en water als <code>H2O(l)</code>.</li><li>Kristalwater met een punt: <code>CuSO4.5H2O(s)</code>.</li></ul>');
+
+WPS.push({
+  id:'aantonen-5v', titel:'Zouten aantonen', par:'5V · voorbereiding PO', sim: SIM4, typtip: TYPTIP_5V,
+  doelen:['Ik kan de oplosvergelijking van een zout geven, ook van een hydraat.', 'Ik kan met Binas 45A een oplossing kiezen waarmee ik een ion aantoon, en de vergelijking van de neerslagreactie geven.', 'Ik kan een carbonaat aantonen met een zuur en de vergelijking geven.', 'Ik kan uit waarnemingen afleiden welk zout ik heb, en beredeneren welk reagens niets oplevert.'],
+  uitleg: () => `
+    <p>Met aantoonreacties bepaal je welk zout je hebt. In deze werkplaats oefen je de stappen die je daarvoor nodig hebt.</p>
+    <h3>Een hydraat oplossen</h3>
+    <p>Bij het oplossen valt het ionrooster uit elkaar en komt het kristalwater vrij. Links het hydraat met (s), rechts de ionen met (aq) en het kristalwater als H<sub>2</sub>O(l).</p>
+    <h3>Een ion aantonen met een neerslag</h3>
+    <div class="kader binas">Zoek in <b>Binas tabel 45A</b> een ion dat met het gezochte ion een slecht oplosbaar zout (<b>s</b>) vormt.</div>
+    <p>Kies een oplossing met dat ion waarvan het andere ion nergens mee neerslaat: natrium-, kalium- en nitraationen slaan nooit neer. Neem je een neerslag waar, dan zit het gezochte ion in de oplossing. Eén druppel reagens is genoeg voor een waarneming.</p>
+    <h3>Een carbonaat aantonen met een zuur</h3>
+    <p>Voeg je verdund zoutzuur toe aan een oplossing met ${ionHTML(ION.CO3)}, dan <b>bruist</b> het mengsel: er ontstaat koolstofdioxide. Leid je het gas door kalkwater, dan wordt het kalkwater troebel. Dit is geen neerslagreactie, dus deze test staat niet in tabel 45A. In de vergelijking schrijf je van het zuur alleen de H<sup>+</sup>-ionen; de Cl<sup>−</sup>-ionen zijn toeschouwerionen.</p>
+    <h3>Welk zout is het?</h3>
+    <p>Heb je een paar mogelijke zouten, maak dan eerst een <b>verwachtingstabel</b>: wat neem je per zout waar bij elk reagens? Een reagens dat bij geen enkel zout iets oplevert, heb je niet nodig. Vergelijk daarna je waarnemingen met de tabel.</p>`,
+  voorbeeld: {
+    vraag: 'Je hebt koper(II)sulfaat-pentahydraat en een oplossing van natriumcarbonaat. Geef de oplosvergelijking van het hydraat, toon de koper(II)ionen aan en toon de carbonaationen aan.',
+    stappen: [
+      `Oplossen van het hydraat: <b>${vglHTML({ L:[{ n:1, sp:'CuSO4·5H2O', st:'s' }], R:[{ n:1, sp:ionTyp(ION.Cu), st:'aq' }, { n:1, sp:ionTyp(ION.SO4), st:'aq' }, { n:5, sp:'H2O', st:'l' }] })}</b>`,
+      `${ionHTML(ION.Cu)} aantonen: in tabel 45A is koper(II)hydroxide <b>s</b>. Voeg natronloog toe: ${ionHTML(ION.Na)} slaat nergens mee neer. Waarneming: een <b>blauwe neerslag</b>. Vergelijking: <b>${vglHTML(neerVgl(zout(ION.Cu, ION.OH)))}</b>`,
+      `${ionHTML(ION.CO3)} aantonen: voeg verdund zoutzuur toe. Waarneming: het mengsel <b>bruist</b>; het gas maakt kalkwater troebel, dus het is koolstofdioxide. Vergelijking: <b>${vglHTML(VGL_CO3)}</b>`
+    ],
+    bijStap(n){
+      if (n === 2){ SIM4.zetOnbekend(['Cu','SO4']); SIM4.test(['Na','OH']); }
+      if (n === 3){ SIM4.zetOnbekend(['Na','CO3']); SIM4.test(['HCl']); SIM4.buizen[SIM4.buizen.length - 1].kalk = true; SIM4.stat(); }
+    }
+  },
+  maakSerie(){
+    const D = (o, d) => Object.assign(o, { doel:d });
+    const B = o => Object.assign(o, { fase:'basis' }), V = o => Object.assign(o, { fase:'verdieping' });
+    const welk = Object.assign(welkZoutOpdracht(), { ster:false }); welk.stappen[0].doel = 2; welk.stappen[1].doel = 4;
+    let ster1 = null; const onb = WPS.find(w => w.id === 'onbekend');
+    for (let i = 0; i < 20 && !ster1; i++){ const c = onb.maakSerie().find(o => o.onbekend[0] !== 'Zn'); if (c) ster1 = c; }
+    return [
+      B(D(hydOplos5(), 1)), B(D(aantoonOpdracht(kies(['Mg','Ba','Cu','Fe3','Ag','SO4','Cl','I'])), 2)), B(D(carbonaatOpdracht(), 3)), B(D(verwachtingOpdracht(), 4)),
+      V(D(hydFormuleOplos5(), 1)), V(welk), V(identificeerOpdracht()),
+      ster1 ? D(Object.assign(ster1, { ster:true }), 4) : null, kristalwaterOpdracht()].filter(Boolean);
+  },
+  exitSerie(){
+    const [k, a, n] = kies(HYDR_5V.filter(([k]) => ['Fe3','Ca','Ba','Mg'].includes(k))), zz = zout(ION[k], ION[a]);
+    const e1 = { titel:'Een hydraat oplossen', doel:1, vraag:`Geef de vergelijking van het oplossen van <b>${hydNaam(zz, n)}</b> in water.`, stappen:[hydOplStap(zz, n)] };
+    const S = kandidaatSet(false, true), namen = S.zouten.map(z => zoutVan(z).naam);
+    const e2 = { titel:'Welk zout is het?', vraag:`Een onbekend zout is <b>${lijstNamen(namen)}</b>. Je hebt ${lijstEn(S.reag.map(reagNaam))}. Voer de volgende opdrachten uit.`, stappen:[
+      Object.assign(kzStap('Welke reagentia heb je nodig om de drie zouten te onderscheiden?', S.reag.map(r => ({ html: reagNaam(r), g: r[0] === 'HCl' || r === S.R })), { vast:true, meer:true }), { doel:4 }),
+      Object.assign(co3Stap(`Geef de vergelijking van de reactie van ${zoutVan(S.carb).naam} met het zuur.`), { doel:3 }),
+      Object.assign(neerStap(S.nz[0], S.R[1], [S.R[0], S.nz[1]], `Geef de vergelijking van de neerslagreactie van ${zoutVan(S.nz).naam} met ${reagNaam(S.R)}.`), { doel:2 })] };
+    return [e1, e2];
+  }
+});
+
 /* ---------- start ---------- */
 /* Enter buiten een invoervak: door naar de volgende opdracht, of de keuze controleren */
 document.addEventListener('keydown', e => {
@@ -2276,7 +2499,8 @@ const LABELS = {
   "rekenen": [["ondermaat", "welke stof is het eerst op?"], ["productberekening", "hoeveel product ontstaat er"]],
   "rekenen-b": [["maximale opbrengst", "hoeveel gram product kan er hooguit ontstaan"], ["rendement", "hoeveel procent je echt krijgt"]],
   "reacties": [["inventariseren", "welke ionen zitten in de oplossing?"], ["neerslag", "ontstaat er een vaste stof?"], ["neerslagvergelijking", "met de toeschouwerionen"], ["verwijderen", "welke oplossing voeg je toe?"]],
-  "reacties-b": [["scheiden", "een ion uit een oplossing halen"], ["bereiden", "een slecht oplosbaar zout maken"], ["aantonen", "zit dit ion erin?"]]
+  "reacties-b": [["scheiden", "een ion uit een oplossing halen"], ["bereiden", "een slecht oplosbaar zout maken"], ["aantonen", "zit dit ion erin?"]],
+  "aantonen-5v": [["oplosvergelijking", "zout of hydraat valt uiteen in ionen"], ["aantonen met een neerslag", "welke oplossing voeg je toe?"], ["carbonaat aantonen", "bruisen met een zuur"], ["identificeren", "welk zout is het?"]]
 };
 /* =====================================================================
    Niveaus per leerdoel (0–4) en het exit-ticket in toetspunten.
@@ -2747,13 +2971,13 @@ function leesGetal(v){
   return { x: +t.replace(',', '.'), t };
 }
 /* een rekenstap: getal typen, eenheid staat achter het vak */
-function getalStap({ vr, waarde, eenheid, fouten = [], hint, antwoord, sf = 3, ph }){
+function getalStap({ vr, waarde, eenheid, fouten = [], hint, antwoord, sf = 3, ph, tol = 0 }){
   return { type:'tekst', getal:true, eenheid, vr, hint, ph: ph || 'getal',
     check: v => {
       const g = leesGetal(v);
       if (!g) return { ok:false, msg:'Typ een getal, bijvoorbeeld <code>0,125</code>.' };
       const dicht = (a, b) => Math.abs(a - b) <= Math.abs(b) * 0.01 + 1e-12;
-      if (dicht(g.x, waarde)){
+      if (dicht(g.x, waarde) || Math.abs(g.x - waarde) <= tol){
         const n = sigCijfers(g.t);
         return { ok:true, msg: n === sf ? 'Goed!' : `Goed. Let op: geef je antwoord in ${sf} significante cijfers (${fmt(waarde, sf)}).` };
       }
