@@ -2336,27 +2336,82 @@ function hydFormuleOplos5(){
       goed: () => goed, antwoord: () => goed, hint:'Naam van het zout, streepje, Grieks telwoord voor het aantal watermoleculen, en dan -hydraat.' },
     Object.assign(hydOplStap(zz, n), { vr:'Geef de vergelijking van het oplossen in water.' })] };
 }
-/* carbonaat aantonen met een zuur */
+/* meerkeuze-varianten voor 5V: een oplossing kiezen en een waarneming kiezen (geen vrije tekst) */
+const oplNaam5 = q => (q[0] === 'Na' && q[1] === 'OH') ? 'natronloog' : zoutVan(q).naam + '-oplossing';
+const keuzeStap5 = (vr, opties, o, hint, goedMsg) => {
+  const st = kzStap(vr, opties, { goedMsg }); const basis = st.check;
+  st.check = v => { const r = basis(v); if (r.ok){ const q = (v || []).map(j => st.opties[j]).find(x => x.g); if (q && q.q) o.keuze = q.q; } return r; };
+  const ant = st.antwoord; st.antwoord = () => { const g = st.opties.find(x => x.g); if (g && g.q && !o.keuze) o.keuze = g.q; return ant(); };
+  st.hint = hint; return st;
+};
+const WAARNEMING_NEERSLAG = () => [{ html:'Er ontstaat een neerslag: de oplossing wordt troebel.', g:true },
+  { html:'Het mengsel bruist: er ontstaat een gas.', fb:'Er ontstaat geen gas: de ionen vormen samen een slecht oplosbaar zout.' },
+  { html:'Er verandert niets.', fb:'Er gebeurt wel iets: de ionen vormen samen een slecht oplosbaar zout.' }];
+function aantoonMK(ionId){
+  const ion = ION[ionId], pos = ion.q > 0;
+  const o = { titel:'Een ion aantonen', keuze:null, vraag:`Je wilt aantonen dat er ${ionNaam(ion).replace(/ion$/, 'ionen')} (${ionHTML(ion)}) in een oplossing zitten.`, stappen:[] };
+  const werkt = q => (pos ? opl(ionId, q[1]) : opl(q[0], ionId)) === 's';
+  const plausibel = q => q[0] !== 'Zn' && (pos ? ['Na','K'].includes(q[0]) : q[1] === 'NO3');
+  const goed = kies(OPL_G.filter(q => werkt(q) && plausibel(q)));
+  const zelf = OPL_G.find(q => (pos ? q[0] === ionId && q[1] === 'NO3' : q[1] === ionId && ['Na','K'].includes(q[0])));
+  const fout = schud(OPL_G.filter(q => (pos ? opl(ionId, q[1]) : opl(q[0], ionId)) === 'g' && plausibel(q) && q !== zelf && q[0] !== ionId && q[1] !== ionId)).slice(0, zelf ? 2 : 3);
+  const opties = [{ html: oplNaam5(goed), g:true, q: goed }]
+    .concat(zelf ? [{ html: oplNaam5(zelf), fb:`Deze oplossing bevat zelf al ${ionHTML(ion)}. Dan toon je niets aan.` }] : [])
+    .concat(fout.map(q => ({ html: oplNaam5(q), fb:`Met deze oplossing vormt ${ionHTML(ion)} geen slecht oplosbaar zout. Kijk in tabel 45A.` })));
+  o.stappen.push(keuzeStap5('Welke oplossing voeg je toe?', opties, o, `Zoek in tabel 45A een ion dat met ${ionHTML(ion)} een slecht oplosbaar zout (s) vormt.`, 'Goed.'));
+  o.stappen.push(kzStap('Wat neem je waar als dit ion in de oplossing zit?', WAARNEMING_NEERSLAG(), { vast:true }));
+  const verw = () => { const q = o.keuze || goed; return neerVgl(pos ? zout(ion, ION[q[1]]) : zout(ION[q[0]], ion)); };
+  o.stappen.push({ type:'tekst', vr:'Geef de vergelijking van de neerslagreactie.', ph:'vergelijking met toestandsaanduidingen',
+    check: v => { const q = o.keuze || goed; return checkVgl(v, verw(), { tribune:[ionTyp(ION[pos ? q[0] : q[1]])] }); }, goed: () => vglTyp(verw()), antwoord: () => vglHTML(verw()),
+    hint:'Voor de pijl uitsluitend de ionen die samen het slecht oplosbare zout vormen.' });
+  return o;
+}
+function welkZoutMK(){
+  const paren = [[['Na','Cl'],['Na','NO3']], [['Na','SO4'],['Na','Cl']], [['Na','CO3'],['Na','NO3']], [['K','I'],['K','NO3']], [['K','SO4'],['K','NO3']], [['Na','SO4'],['Na','NO3']]];
+  const [A, B] = schud(kies(paren).slice()), X = Math.random() < 0.5 ? A : B, zA = zoutVan(A), zB = zoutVan(B);
+  const neerMet = q => [A, B].filter(z => opl(q[0], z[1]) === 's');
+  const werkt = q => { const s = neerMet(q); const ander = s.length === 1 ? (s[0] === A ? B : A) : null; return s.length === 1 && opl(q[0], ander[1]) === 'g' && opl(A[0], q[1]) === 'g'; };
+  const kandidaten = OPL_G.filter(q => q[1] === 'NO3' && !['Na','K','NH4','Zn'].includes(q[0]));
+  const goed = kies(kandidaten.filter(werkt).length ? kandidaten.filter(werkt) : OPL_G.filter(werkt));
+  const twee = schud(kandidaten.filter(q => neerMet(q).length === 2)).slice(0, 1);
+  const nul = schud(kandidaten.filter(q => [A, B].every(z => opl(q[0], z[1]) === 'g'))).slice(0, 3 - twee.length);
+  const o = { titel:'Welk zout is het?', keuze:null,
+    vraag:`In een fles zit een oplossing van <b>${zA.naam}</b> of van <b>${zB.naam}</b>. Je mag één andere oplossing toevoegen om erachter te komen welk zout erin zit.`, stappen:[] };
+  const opties = [{ html: oplNaam5(goed), g:true, q: goed }]
+    .concat(twee.map(q => ({ html: oplNaam5(q), fb:'Met deze oplossing ontstaat bij allebei de zouten een neerslag. Dan neem je geen verschil waar.' })))
+    .concat(nul.map(q => ({ html: oplNaam5(q), fb:'Met deze oplossing ontstaat bij geen van beide zouten een neerslag. Dan neem je geen verschil waar.' })));
+  o.stappen.push(Object.assign(keuzeStap5('Welke oplossing voeg je toe?', opties, o, 'Zoek in tabel 45A een positief ion dat met het ene negatieve ion wel en met het andere niet slecht oplosbaar is.', 'Goed: maar bij één van de twee zouten ontstaat een neerslag.'), { doel:2 }));
+  const neer = () => neerMet(o.keuze || goed)[0] === X;
+  const st2 = kzStap('Welk zout zit in de fles?', [A, B].map(z => ({ html: zoutVan(z).naam, g: z === X, fb: 'Kijk naar de waarneming: bij welk van de twee zouten hoort die?' })), { vast:true, goedMsg:'Goed.' });
+  Object.defineProperty(st2, 'vr', { enumerable:true, get: () => !o.keuze ? 'Je voegt jouw oplossing toe. Welk zout zit in de fles?' : `Je voegt ${oplNaam5(o.keuze)} toe. Waarneming: <b>${neer() ? 'er ontstaat een neerslag' : 'er ontstaat geen neerslag'}</b>. Welk zout zit in de fles?` });
+  st2.doel = 4; o.stappen.push(st2);
+  const verw = () => { const q = o.keuze || goed, z = neerMet(q)[0]; return neerVgl(zout(ION[q[0]], ION[z[1]])); };
+  o.stappen.push({ type:'tekst', vr:'Geef de vergelijking van de neerslagreactie waarmee je het verschil waarneemt.', ph:'vergelijking met toestandsaanduidingen', doel:2,
+    check: v => { const q = o.keuze || goed; return checkVgl(v, verw(), { tribune:[ionTyp(ION[q[1]]), ionTyp(ION[A[0]])] }); }, goed: () => vglTyp(verw()), antwoord: () => vglHTML(verw()),
+    hint:'Voor de pijl uitsluitend de ionen die neerslaan, in de verhouding van de formule van het neerslag.' });
+  return o;
+}
+/* carbonaat aantonen met een zuur (meerkeuze) */
 function carbonaatOpdracht(){
   const carb = [kies(['Na','K']), 'CO3'], zz = zoutVan(carb);
   const o = { titel:'Carbonaat aantonen', onbekend: carb, vraag:`Je wilt aantonen dat een oplossing van <b>${zz.naam}</b> carbonaationen bevat, zonder neerslagreactie.`, stappen:[] };
-  o.stappen.push({ type:'tekst', vr:'Welke stof voeg je toe?', ph:'naam van de stof', check: v => {
-      const t = naamNorm(v); if (!t) return { ok:false, msg:'Typ eerst een naam.' };
-      if (/zoutzuur|waterstofchloride|^hcl$|zuur$/.test(t)) return { ok:true, msg:'Goed: een zuur, op school meestal verdund zoutzuur.' };
-      const q = vindOplossing(v);
-      if (q && opl(q[0], 'CO3') === 's') return { ok:false, msg:'Daarmee ontstaat wel een neerslag, maar de vraag is zonder neerslagreactie. Er is een stof waarmee je met een carbonaat een gas krijgt.' };
-      return { ok:false, msg:'Daarmee toon je geen carbonaationen aan. Met welk soort stof gaat een carbonaat bruisen?' }; },
-    goed: () => 'verdund zoutzuur', antwoord: () => 'verdund zoutzuur (een zuur)', hint:'Denk aan kalk en azijn: wat gebeurt er als een carbonaat met een zuur reageert?' });
-  o.stappen.push({ type:'tekst', vr:'Wat neem je waar? Test het in het reageerbuizenrek rechts.', ph:'waarneming', check: v => {
-      const t = (v || '').toLowerCase(); if (!t.trim()) return { ok:false, msg:'Typ eerst je waarneming.' };
-      return /bruis|gas|bel|schuim/.test(t) ? { ok:true, msg:'Goed: het mengsel bruist, er ontstaat een gas.' } : { ok:false, msg:'Druppel in het rek verdund zoutzuur bij de oplossing. Wat neem je waar?' }; },
-    goed: () => 'het mengsel bruist', antwoord: () => 'het mengsel bruist: er ontstaat een gas', hint:'Kies in het rek verdund zoutzuur en test de oplossing.' });
-  o.stappen.push({ type:'tekst', vr:'Hoe toon je aan dat het gas koolstofdioxide is?', ph:'test en waarneming', check: v => {
-      const t = (v || '').toLowerCase(); if (!t.trim()) return { ok:false, msg:'Typ eerst je antwoord.' };
-      if (/kalkwater/.test(t) && /troebel|wit/.test(t)) return { ok:true, msg:'Goed: kalkwater wordt troebel door koolstofdioxide.' };
-      if (/kalkwater/.test(t)) return { ok:false, msg:'Goede test. Wat neem je waar bij het kalkwater als het gas koolstofdioxide is?' };
-      return { ok:false, msg:'Er is een vaste test voor koolstofdioxide. Klik in het rek op <b>gas door kalkwater</b>.' }; },
-    goed: () => 'gas door kalkwater leiden: kalkwater wordt troebel', antwoord: () => 'leid het gas door kalkwater: het kalkwater wordt troebel', hint:'Klik in het rek bij de buis op <b>gas door kalkwater</b>.' });
+  o.stappen.push(Object.assign(kzStap('Welke stof voeg je toe?', [
+      { html:'verdund zoutzuur', g:true },
+      { html:'bariumnitraat-oplossing', fb:'Daarmee ontstaat een neerslag, maar de vraag is zonder neerslagreactie.' },
+      { html:'natronloog', fb:'Natronloog reageert niet met carbonaationen.' },
+      { html:'kaliumjodide-oplossing', fb:'Kaliumjodide reageert niet met carbonaationen.' }], { goedMsg:'Goed: een zuur.' }),
+    { hint:'Denk aan kalk en azijn: wat gebeurt er als een carbonaat met een zuur reageert?' }));
+  o.stappen.push(Object.assign(kzStap('Wat neem je waar? Test het in het reageerbuizenrek rechts.', [
+      { html:'Het mengsel bruist: er ontstaat een gas.', g:true },
+      { html:'Er ontstaat een wit neerslag.', fb:'Druppel in het rek verdund zoutzuur bij de oplossing en neem waar wat er gebeurt.' },
+      { html:'Er verandert niets.', fb:'Druppel in het rek verdund zoutzuur bij de oplossing en neem waar wat er gebeurt.' }], { vast:true, goedMsg:'Goed.' }),
+    { hint:'Kies in het rek verdund zoutzuur en test de oplossing.' }));
+  o.stappen.push(Object.assign(kzStap('Hoe toon je aan dat het gas koolstofdioxide is?', [
+      { html:'Leid het gas door kalkwater: het kalkwater wordt troebel.', g:true },
+      { html:'Houd een gloeiende houtspaander in het gas: die gaat feller branden.', fb:'Dat is de test voor zuurstof.' },
+      { html:'Houd een brandende lucifer bij het gas: je hoort een plofje.', fb:'Dat is de test voor waterstof.' },
+      { html:'Ruik voorzichtig aan het gas.', fb:'Koolstofdioxide is reukloos, en ruiken is geen veilige test.' }], { goedMsg:'Goed.' }),
+    { hint:'Klik in het rek bij de buis op <b>gas door kalkwater</b>.' }));
   o.stappen.push(co3Stap());
   return o;
 }
@@ -2445,11 +2500,11 @@ WPS.push({
   maakSerie(){
     const D = (o, d) => Object.assign(o, { doel:d });
     const B = o => Object.assign(o, { fase:'basis' }), V = o => Object.assign(o, { fase:'verdieping' });
-    const welk = Object.assign(welkZoutOpdracht(), { ster:false }); welk.stappen[0].doel = 2; welk.stappen[1].doel = 4;
+    const welk = welkZoutMK();
     let ster1 = null; const onb = WPS.find(w => w.id === 'onbekend');
     for (let i = 0; i < 20 && !ster1; i++){ const c = onb.maakSerie().find(o => o.onbekend[0] !== 'Zn'); if (c) ster1 = c; }
     return [
-      B(D(hydOplos5(), 1)), B(D(aantoonOpdracht(kies(['Mg','Ba','Cu','Fe3','Ag','SO4','Cl','I'])), 2)), B(D(carbonaatOpdracht(), 3)), B(D(verwachtingOpdracht(), 4)),
+      B(D(hydOplos5(), 1)), B(D(aantoonMK(kies(['Mg','Ba','Cu','Fe3','Ag','SO4','Cl','I'])), 2)), B(D(carbonaatOpdracht(), 3)), B(D(verwachtingOpdracht(), 4)),
       V(D(hydFormuleOplos5(), 1)), V(welk), V(identificeerOpdracht()),
       ster1 ? D(Object.assign(ster1, { ster:true }), 4) : null, kristalwaterOpdracht()].filter(Boolean);
   },
