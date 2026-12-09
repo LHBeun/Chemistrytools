@@ -3245,35 +3245,51 @@ const SIM5 = {
       lab(subUni(r.A), y + 10); balk(X0, y, d.mA * sg, 20, kA); tekst(c, fmt(d.mA) + ' g', X0 + d.mA * sg + 8, y + 10, { al:'left', px:12.5 }); y += 30;
       lab(subUni(r.B), y + 10); balk(X0, y, d.mB * sg, 20, kB); tekst(c, fmt(d.mB) + ' g', X0 + d.mB * sg + 8, y + 10, { al:'left', px:12.5 }); y += 40;
     }
-    kop('IN MOL  ·  balk = aanwezig, streep = nodig', y); y += 22;
-    const nodigA = d.nB * r.a / r.b, nodigB = d.nodigB;
-    const sm = W / Math.max(d.nA, d.nB, nodigA, nodigB) * 0.75;
-    const rij = (f, n, nodig, kl) => {
-      lab(subUni(f), y + 11); balk(X0, y, n * sm, 22, kl);
-      const x = X0 + nodig * sm;
-      if (nodig < n){ c.save(); c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(x, y, (n - nodig) * sm, 22); c.restore(); tekst(c, 'over', x + (n - nodig) * sm / 2, y + 11, { px:11, vet:true, kleur:'#3e3b35' }); }
-      c.save(); c.strokeStyle = '#2b2a27'; c.setLineDash([4, 3]); c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x, y + 27); c.stroke(); c.restore();
-      tekst(c, `${fmt(n)} mol  ·  nodig ${fmt(nodig)}`, X0, y + 36, { al:'left', px:11.5, kleur:'#7a756b' });
-      const onder = nodig > n;
-      tekst(c, onder ? 'raakt op: ondermaat' : 'overmaat', 592, y + 11, { al:'right', px:12, vet:true, kleur: onder ? '#b5473a' : '#3f8f63' });
+    kop('IN MOL  ·  alles op dezelfde schaal', y); y += 22;
+    const onderIsA = d.onderA, fO = onderIsA ? r.A : r.B, fX = onderIsA ? r.B : r.A;
+    const nO = onderIsA ? d.nA : d.nB, nX = onderIsA ? d.nB : d.nA, kO = onderIsA ? r.a : r.b, kX = onderIsA ? r.b : r.a;
+    const nodigO = nX * kO / kX, reageertX = nO * kX / kO, overX = nX - reageertX;
+    const kleurO = onderIsA ? kA : kB, kleurX = onderIsA ? kB : kA;
+    const toonGetallen = !d.verbergProduct;
+    const sm = 290 / Math.max(d.nA, d.nB, nodigO, d.verbergProduct ? 0 : d.nP);
+    const rijen = onderIsA ? ['O', 'X'] : ['X', 'O'];
+    for (const wie of rijen){
+      if (wie === 'O'){
+        /* ondermaat: de hele balk reageert; het gat tot 'nodig' is het tekort */
+        lab(subUni(fO), y + 11); balk(X0, y, nO * sm, 22, kleurO);
+        if (nO * sm > 60) tekst(c, nO * sm > 115 ? 'reageert helemaal' : 'reageert', X0 + nO * sm / 2, y + 11, { px:11, vet:true, kleur:'#fff' });
+        const x0 = X0 + nO * sm, w = (nodigO - nO) * sm;
+        c.save(); c.strokeStyle = '#b5473a'; c.lineWidth = 1.4; c.setLineDash([4, 3]); c.strokeRect(x0, y, w, 22);
+        c.beginPath(); c.rect(x0, y, w, 22); c.clip(); c.setLineDash([]); c.globalAlpha = 0.35;
+        for (let xx = x0 - 22; xx < x0 + w; xx += 7){ c.beginPath(); c.moveTo(xx, y + 22); c.lineTo(xx + 22, y); c.stroke(); }
+        c.restore();
+        if (w > 40) tekst(c, 'tekort', x0 + w / 2, y + 11, { px:11, vet:true, kleur:'#b5473a' });
+        tekst(c, `${fmt(nO)} mol aanwezig  ·  nodig voor alle ${subUni(fX)}: ${fmt(nodigO)} mol`, X0, y + 36, { al:'left', px:11.5, kleur:'#7a756b' });
+        tekst(c, 'raakt op: ondermaat', 592, y + 11, { al:'right', px:12, vet:true, kleur:'#b5473a' });
+      } else {
+        /* overmaat: een deel reageert, de rest blijft over */
+        lab(subUni(fX), y + 11); balk(X0, y, reageertX * sm, 22, kleurX); balk(X0 + reageertX * sm, y, overX * sm, 22, kleurX, 0.3);
+        if (reageertX * sm > 60) tekst(c, 'reageert', X0 + reageertX * sm / 2, y + 11, { px:11, vet:true, kleur:'#fff' });
+        if (overX * sm > 70) tekst(c, 'blijft over', X0 + reageertX * sm + overX * sm / 2, y + 11, { px:11, vet:true, kleur:'#3e3b35' });
+        tekst(c, toonGetallen ? `${fmt(nX)} mol aanwezig  ·  reageert ${fmt(reageertX)}  ·  blijft over ${fmt(overX)} mol` : `${fmt(nX)} mol aanwezig`, X0, y + 36, { al:'left', px:11.5, kleur:'#7a756b' });
+        tekst(c, 'overmaat', 592, y + 11, { al:'right', px:12, vet:true, kleur:'#3f8f63' });
+      }
       y += 58;
-    };
-    rij(r.A, d.nA, nodigA, kA); rij(r.B, d.nB, nodigB, kB);
+    }
     const metG = d.mA != null;
     if (d.verbergProduct){ tekst(c, 'Het product verschijnt als de opdracht af is.', X0, y + 6, { al:'left', i:true, kleur:'#a8a294', px:12.5 }); }
     else {
     kop('PRODUCT  ·  maximale opbrengst', y); y += 20;
-    lab(subUni(d.Pf), y + 11); balk(X0, y, W * 0.75, 22, kP);
-    tekst(c, metG ? `${fmt(d.nP)} mol  =  ${fmt(d.mP)} g` : `${fmt(d.nP)} mol`, X0 + W * 0.75 + 8, y + 11, { al:'left', px:12.5 });
+    lab(subUni(d.Pf), y + 11); balk(X0, y, d.nP * sm, 22, kP);
+    tekst(c, metG ? `${fmt(d.nP)} mol  =  ${fmt(d.mP)} g` : `${fmt(d.nP)} mol`, X0 + d.nP * sm + 8, y + 11, { al:'left', px:12.5 });
     y += 34;
     if (metG && d.werk){
       const R = d.werk / d.mP;
-      lab('werkelijk', y + 11); balk(X0, y, W * 0.75, 22, kP, 0.25); balk(X0, y, W * 0.75 * Math.min(1, R), 22, kP);
-      tekst(c, `${fmt(d.werk)} g  =  ${fmt(R * 100)}%`, X0 + W * 0.75 + 8, y + 11, { al:'left', px:12.5, vet:true });
+      lab('werkelijk', y + 11); balk(X0, y, d.nP * sm, 22, kP, 0.25); balk(X0, y, d.nP * sm * Math.min(1, R), 22, kP);
+      tekst(c, `${fmt(d.werk)} g  =  ${fmt(R * 100)}%`, X0 + d.nP * sm + 8, y + 11, { al:'left', px:12.5, vet:true });
     }
     }
-    const O = d.onderA ? r.A : r.B, Xf = d.onderA ? r.B : r.A;
-    let h = `De streep is hoeveel er nodig is om de andere stof helemaal te laten reageren. ${fH(O)} heeft minder dan nodig: die raakt op en bepaalt hoeveel product er ontstaat. Van ${fH(Xf)} blijft wat over.`;
+    let h = `Voor alle ${fH(fX)} is ${fmt(nodigO)} mol ${fH(fO)} nodig, maar er is maar ${fmt(nO)} mol: ${fH(fO)} raakt op (ondermaat) en bepaalt hoeveel product er ontstaat. Van ${fH(fX)} reageert maar een deel; de rest blijft over (overmaat).`;
     if (metG) h += ` Let op: in gram is ${d.mA > d.mB ? fH(r.A) : fH(r.B)} het meest, maar je vergelijkt in mol.`;
     if (metG && d.werk) h += ` Rendement: de werkelijke opbrengst als deel van de maximale opbrengst.`;
     t.innerHTML = h;
@@ -3298,7 +3314,7 @@ LES['43a'] = {
     <ul><li><b>1.</b> Bereken met de molverhouding hoeveel mol van de ene stof nodig is voor alle mol van de andere stof.</li>
     <li><b>2.</b> Vergelijk met wat er aanwezig is. Is er meer dan nodig, dan is die stof in overmaat; de andere stof is in ondermaat.</li>
     <li><b>3.</b> Reken verder met de stof in <b>ondermaat</b>: die bepaalt hoeveel product er ontstaat.</li></ul>
-    <p>Rechts staat een balkenmodel. Vul zelf hoeveelheden in: de balk is wat er aanwezig is, de streep is wat er nodig is. Steekt de streep voorbij de balk, dan raakt die stof op. Tijdens de opdrachten verschijnt het model van de opdracht zodra je de stof in ondermaat hebt gevonden.</p>`,
+    <p>Rechts staat een balkenmodel. Vul zelf hoeveelheden in. Elke balk is wat er aanwezig is, alles in mol op dezelfde schaal. Bij de stof in ondermaat reageert de hele balk en zie je het tekort tot wat nodig is. Bij de stof in overmaat reageert een deel en blijft de rest over. Tijdens de opdrachten verschijnt het model van de opdracht zodra je de stof in ondermaat hebt gevonden.</p>`,
   voorbeeld: {
     vraag: `${vglRek(REK_SIM[0])}. Er is 0,300 mol ${fH('Na')} en 0,200 mol ${fH('Cl2')}. Welke stof is in ondermaat? Hoeveel mol ${fH('NaCl')} ontstaat er?`,
     stappen: [
