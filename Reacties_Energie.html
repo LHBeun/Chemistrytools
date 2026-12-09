@@ -497,7 +497,7 @@ function afstand(a, b){
   return d[a.length][b.length];
 }
 /* lijkt een getypt woord op een van de woorden in de lijst (spelfout)? geeft het bedoelde woord terug */
-const bijnaWoord = (x, lijst) => lijst.find(g => g.length >= 5 && !g.includes(' ') && afstand(x, g) <= (g.length >= 9 ? 2 : 1));
+const bijnaWoord = (x, lijst) => lijst.find(g => g.length >= 5 && afstand(x, g) <= (g.length >= 9 ? 2 : 1));
 function woordStap(vr, o){
   const n = o.hoofd ? (x => String(x || '').trim()) : woordNorm;
   const goed = o.goed.map(n), zelfde = (x, lijst) => lijst.map(n).includes(x);
@@ -520,7 +520,8 @@ function woordStap(vr, o){
         const g1 = zoek(goed), f1 = fl.map(([l, m]) => [zoek(l), m]).find(([x]) => x);
         if (g1 && !f1){
           const spel = g1[0] !== g1[1], zin = woorden.length > 1 && t !== g1[1];
-          return { ok:true, msg:'Goed!' + (spel ? ` Let op de spelling: <b>${g1[1]}</b>.` : '') + (zin ? ` Je mag ook alleen het woord typen.` : '') };
+          const echt = o.goed.find(x => n(x) === g1[1]) || g1[1];
+          return { ok:true, msg:'Goed!' + (spel ? ` Let op de spelling: <b>${echt}</b>.` : '') + (zin ? ` Je mag ook alleen het woord typen.` : '') };
         }
         if (f1 && !g1) return { ok:false, msg: f1[1] };
         if (f1 && g1) return { ok:false, msg:'Je noemt meer dan één antwoord. Welke is het?' };
@@ -1714,14 +1715,12 @@ WPS.push({
     const UIT = 'Dit voorbeeld hebben we in de les gedaan. Kijk in je schrift.';
     const D = (o, d) => Object.assign(o, { doel:d });
     const B = o => Object.assign(o, { fase:'basis' }), V = o => Object.assign(o, { fase:'verdieping' });
-    const TYPEWOORD = { v:['verbranding'], t:['thermolyse', 'ontleding thermolyse', 'thermolyse ontleding'], e:['elektrolyse', 'electrolyse', 'ontleding elektrolyse'], f:['fotolyse', 'ontleding fotolyse'], g:['geen van beide', 'geen', 'geen reactie', 'geen ontleding', 'faseovergang'] };
-    const TYPENAAM = { v:'verbranding', t:'ontleding: thermolyse', e:'ontleding: elektrolyse', f:'ontleding: fotolyse', g:'geen van beide' };
-    const typeStap = (vr, g, hint) => woordStap(vr, { ph:'verbranding, thermolyse, elektrolyse, fotolyse of geen van beide', hint: hint || 'Reageert de stof met zuurstof? Of valt één stof uiteen in nieuwe stoffen, en zo ja: door welke energievorm?',
-      goed: TYPEWOORD[g], fouten: Object.entries(TYPEWOORD).filter(([k]) => k !== g).map(([k, w]) => [w, g === 'g' ? 'Er ontstaat hier geen nieuwe stof.' : k === 'g' ? 'Er ontstaan hier wel nieuwe stoffen.' : (g !== 'v' && k !== 'v') ? 'Het is wel een ontleding. Welke energievorm zorgt hier voor de reactie?' : 'Nog niet goed. Reageert de stof met zuurstof, of valt één stof uiteen?']),
-      extra:[[['ontleding'], 'Het is een ontleding, maar welke soort? Typ thermolyse, elektrolyse of fotolyse.']],
-      onbekend:'Typ: verbranding, thermolyse, elektrolyse, fotolyse of geen van beide.', antw: TYPENAAM[g] });
+    const TYPENAAM = { v:'verbranding', t:'thermolyse', e:'elektrolyse', f:'fotolyse', g:'geen van alle' };
+    const typeFb = (g, k) => g === 'g' ? 'Er ontstaat hier geen nieuwe stof.' : k === 'g' ? 'Er ontstaan hier wel nieuwe stoffen.' : (g !== 'v' && k !== 'v') ? 'Het is wel een ontleding. Welke energievorm zorgt hier voor de reactie?' : 'Nog niet goed. Reageert de stof met zuurstof, of valt één stof uiteen?';
+    const typeStap = (vr, g, hint) => keuzeStap(vr, Object.entries(TYPENAAM).map(([k, w]) => k === g ? { html:w, g:true } : { html:w, fb: typeFb(g, k) }),
+      { vast:true, hint: hint || 'Reageert de stof met zuurstof? Of valt één stof uiteen in nieuwe stoffen, en zo ja: door welke energievorm?' });
     /* ---- les 4.2a ---- */
-    const uitType = () => ({ titel:'Uit de les: type reactie', geenExit:true, vraag:'Welk type reactie is dit? Typ verbranding, thermolyse, elektrolyse, fotolyse of geen van beide.', stappen:[
+    const uitType = () => ({ titel:'Uit de les: type reactie', geenExit:true, vraag:'Welk type reactie is dit?', stappen:[
       Object.assign(typeStap('a   Suiker wordt verhit. Er ontstaan koolstof en water.', 't', UIT), { doel:1 }),
       Object.assign(typeStap('b   Magnesium brandt in lucht.', 'v', UIT), { doel:3 }),
       Object.assign(typeStap('c   Zilverbromide op fotopapier ontleedt door licht in zilver en broom.', 'f', UIT), { doel:1 })] });
@@ -2127,7 +2126,7 @@ const NIVKEY = 'reacties-energie-niveau-v1';
 const LABELS = {
   "verbranding": [["branddriehoek", "drie voorwaarden voor verbranding"], ["blussen", "een voorwaarde weghalen"], ["verbrandingsproducten", "welke stoffen ontstaan er"], ["aantonen", "koolstofdioxide en water"]],
   "verbranding-b": [["volledige verbranding", "de vergelijking kloppend maken"], ["koolstofmono-oxide", "waarom het gevaarlijk is"], ["onvolledige verbranding", "de vergelijking met CO of roet"]],
-  "ontleding": [["ontleding", "één stof wordt meer stoffen"], ["thermo-/foto-/elektrolyse", "ontleden met warmte, licht of elektrische energie"], ["reactietype", "verbranding, ontleding of geen van beide"], ["element en verbinding", "één of meer atoomsoorten"]],
+  "ontleding": [["ontleding", "één stof wordt meer stoffen"], ["thermo-/foto-/elektrolyse", "ontleden met warmte, licht of elektrische energie"], ["reactietype", "verbranding, ontleding of geen van alle"], ["element en verbinding", "één of meer atoomsoorten"]],
   "ontleding-b": [["ontledingsvergelijking", "kloppend maken"], ["samenstelling", "uit welke atoomsoorten opgebouwd"]],
   "energie": [["broeikaseffect", "meer CO₂ door fossiele brandstoffen"], ["koolstofkringloop", "wat CO₂-neutraal betekent"], ["zure regen", "hoe die ontstaat"], ["waterstof", "voor- en nadelen als brandstof"]]
 };
@@ -2494,7 +2493,7 @@ const LES = {
     <p>Bij een <b>ontledingsreactie</b> ontstaan uit één beginstof twee of meer reactieproducten. Een ontleding kost altijd energie: ontledingsreacties zijn endotherm.</p>
     <h3>Drie soorten ontleding</h3>
     <ul><li><b>thermolyse</b>: ontleden met warmte;</li><li><b>elektrolyse</b>: ontleden met elektrische energie;</li><li><b>fotolyse</b>: ontleden met licht.</li></ul>
-    <h3>Verbranding, ontleding of geen van beide?</h3>
+    <h3>Verbranding, ontleding of geen van alle?</h3>
     <p>Bij een <b>verbranding</b> reageert een stof met zuurstof. Bij een <b>ontleding</b> valt één stof uiteen in nieuwe stoffen.</p>
     <div class="kader">Smelten, verdampen of sublimeren is géén ontleding. Bij een faseovergang blijft het dezelfde stof; bij een ontleding ontstaan nieuwe stoffen.</div>
     <h3>Elementen en verbindingen</h3>
@@ -2529,7 +2528,7 @@ splitsWerkplaats('verbranding', [
 ]);
 splitsWerkplaats('ontleding', [
   { id:'ontleding', titel:'Ontleding', par:'§ 4.2a', modus:'a', exitModus:'exitA', uitleg: LES['42a'].uitleg, voorbeeld: LES['42a'].voorbeeld,
-    doelen:['Ik kan een ontledingsreactie herkennen.', 'Ik kan bij een ontleding zeggen welke energievorm nodig is.', 'Ik kan een reactie indelen als verbranding, ontleding of geen van beide.', 'Ik kan uitleggen wat het verschil is tussen een element en een verbinding.'] },
+    doelen:['Ik kan een ontledingsreactie herkennen.', 'Ik kan bij een ontleding zeggen welke energievorm nodig is.', 'Ik kan een reactie indelen als verbranding, ontleding of geen van alle.', 'Ik kan uitleggen wat het verschil is tussen een element en een verbinding.'] },
   { id:'ontleding-b', titel:'Ontledings\u00advergelijkingen', par:'§ 4.2b', modus:'b', exitModus:'exitB', uitleg: LES['42b'].uitleg,
     doelen:['Ik kan een ontledingsvergelijking kloppend maken.', 'Ik kan uit de reactieproducten afleiden uit welke atoomsoorten de beginstof is opgebouwd.'] }
 ]);
