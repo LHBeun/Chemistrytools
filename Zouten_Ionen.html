@@ -369,7 +369,7 @@ function norm(s){
 }
 const naamNorm = s => s.toLowerCase().replace(/\s+/g, '').replace(/-/g, '').replace(/^(het|een)/, '');
 /* naam van een opgeloste stof herkennen ('calciumnitraat', 'calciumnitraat-oplossing'); geeft het paar [kat, an] of null */
-const vindOplossing = v => { const s = naamNorm(v).replace(/oplossing$/, '').replace(/^verdunde?/, '').replace(/^natronloog$/, 'natriumhydroxide').replace(/^kaliloog$/, 'kaliumhydroxide'); return OPL_G.find(q => naamNorm(zoutVan(q).naam) === s) || null; };
+const vindOplossing = v => { const s = naamNorm(v).replace(/oplossing$/, '').replace(/^verdunde?/, '').replace(/^natronloog$/, 'natriumhydroxide').replace(/^kaliloog$/, 'kaliumhydroxide'); return OPL_G.find(q => naamNorm(zoutVan(q).naam) === s) || (() => { const c = OPL_G.filter(q => bijnaNaam(s, naamNorm(zoutVan(q).naam))); return c.length === 1 ? c[0] : null; })(); };
 
 /* ---------- vergelijkingen lezen ---------- */
 /* hydraten (formule·nH2O) die in vergelijkingen mogen voorkomen */
@@ -502,18 +502,48 @@ function checkZoutFormule(invoer, z){
   if (omgekeerd) return { ok:false, msg:'Schrijf in de formule van een zout eerst het positieve ion.' };
   return { ok:false, msg:'Nog niet goed. Klopt de verhouding? De totale lading van een zout is nul.' };
 }
+/* spelfout in een verder goede naam: goed rekenen met een opmerking over de spelling.
+   Alleen als de invoer niet even dichtbij (of dichterbij) een andere geldige naam ligt:
+   sulfaat/sulfiet, nitraat/nitriet, (II)/(III), di/tri-hydraat enz. blijven fout. */
+function afstand(a, b){
+  const m = a.length, n = b.length; if (Math.abs(m - n) > 3) return 9;
+  let v = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++){ const w = [i]; for (let j = 1; j <= n; j++) w[j] = Math.min(v[j] + 1, w[j - 1] + 1, v[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); v = w; }
+  return v[n];
+}
+let NAAMDELEN = null;
+function bijnaNaam(s, d){
+  if (!s || !d || s === d) return false;
+  const max = d.length >= 10 ? 2 : d.length >= 6 ? 1 : 0, af = afstand(s, d);
+  if (!max || af > max) return false;
+  if (!NAAMDELEN){
+    const set = new Set(ALLE_IONEN.map(i => naamNorm(i.naam).replace(/\(.*\)/, '')).filter(x => x.length > 2));
+    ['ide', 'aat', 'iet', 'chloraat', 'chloriet', 'sulfiet', 'nitriet', 'fosfiet', 'carbonaat', 'waterstofcarbonaat'].forEach(x => set.add(x));
+    Object.values(TELWOORD).forEach(t => set.add(t + 'hydraat'));
+    NAAMDELEN = [...set].sort((a, b) => b.length - a.length);
+  }
+  /* andere geldige namen die op d lijken: één naamdeel of één Romeins cijfer vervangen */
+  const alt = new Set();
+  for (const deel of NAAMDELEN) if (d.includes(deel)) for (const ander of NAAMDELEN) if (ander !== deel) alt.add(d.replace(deel, ander));
+  for (const r of ['(i)', '(ii)', '(iii)', '(iv)', '(v)']) if (d.includes(r)) for (const r2 of ['(i)', '(ii)', '(iii)', '(iv)', '(v)', '']) if (r2 !== r) alt.add(d.replace(r, r2));
+  alt.delete(d);
+  for (const a of alt) if (afstand(s, a) <= af) return false;
+  return true;
+}
+const SPELMELD = d => `Goed! Let op de spelling: <b>${d}</b>.`;
 function checkNaam(invoer, doel, opties = {}){
   const s = naamNorm(invoer);
   if (!s) return { ok:false, msg:'Typ eerst een naam.' };
   const d = naamNorm(doel);
   const varianten = [d]; if (opties.ion) varianten.push(d + 'ion', d.replace(/ion$/, ''));
   if (varianten.includes(s)) return { ok:true };
+  if (varianten.some(v => bijnaNaam(s, v))) return { ok:true, msg: SPELMELD(doel) };
   if (/\([il]*l[il]*\)/.test(s) && varianten.includes(s.replace(/\(([il]+)\)/g, (m, x) => '(' + x.replace(/l/g, 'i') + ')'))) return { ok:false, msg:'Schrijf het Romeinse cijfer met hoofdletters I (de letter i), niet met de letter l.' };
   if (/\((i|ii|iii|iv|v)\)$/.test(s) && varianten.includes(s.replace(/\((i|ii|iii|iv|v)\)$/, ''))) return { ok:false, msg:'Het Romeinse cijfer staat alleen bij het metaal (het positieve ion), niet bij het negatieve ion.' };
   if (s.replace(/\(|\)/g, '') === d.replace(/\(|\)/g, '')) return { ok:false, msg:'Zet de lading in Romeinse cijfers tussen haakjes, zonder spatie.' };
   if (/\(\d\)/.test(s)) return { ok:false, msg:'Schrijf de lading in Romeinse cijfers, bijvoorbeeld (II) of (III).' };
   if (/\((i|ii|iii|iv)\)/.test(d) && !/\(/.test(s)) return { ok:false, msg:'Dit metaal kan ionen met verschillende ladingen vormen. Zet de lading in Romeinse cijfers in de naam.' };
-  if (/\((i|ii|iii|iv|v)\)/.test(s) && /\(/.test(d)) return { ok:false, msg:'De Romeinse cijfers kloppen nog niet. Leid de lading af uit de lading van het negatieve ion.' };
+  if (/\((i|ii|iii|iv|v)\)/.test(s) && /\(/.test(d) && (s.match(/\([iv]+\)/) || [''])[0] !== (d.match(/\([iv]+\)/) || [''])[0]) return { ok:false, msg:'De Romeinse cijfers kloppen nog niet. Leid de lading af uit de lading van het negatieve ion.' };
   return { ok:false, msg:'Nog niet goed. Let ook op de spelling.' };
 }
 
@@ -1517,8 +1547,9 @@ WPS.push({
       const goed = zz.naam + '-' + TELW[n] + 'hydraat';
       return { titel:'Naam van een hydraat', ster:!regulier, vraag:`Geef de naam van <span class="f">${subHTML(zz.f)}·${n}H<sub>2</sub>O</span>.`,
         stappen:[Object.assign(tekst('Naam:', v => {
-          const t = naamNorm(v); if (!t) return { ok:false, msg:'Typ eerst een naam.' };
+          const t = naamNorm(v).replace(/\(([il]+)\)/g, (m, x) => '(' + x.replace(/l/g, 'i') + ')'); if (!t) return { ok:false, msg:'Typ eerst een naam.' };
           if (t === naamNorm(goed)) return { ok:true };
+          if (bijnaNaam(t, naamNorm(goed))) return { ok:true, msg: SPELMELD(goed) };
           if (/water/.test(t)) return { ok:false, msg:'Het kristalwater geef je aan met <b>-hydraat</b> en een Grieks telwoord: di (2), penta (5), hexa (6), hepta (7), deca (10).' };
           if (t.startsWith(naamNorm(zz.naam)) && /hydraat$/.test(t)) return { ok:false, msg:'Het telwoord klopt nog niet: di = 2, penta = 5, hexa = 6, hepta = 7, deca = 10.' };
           if (!t.startsWith(naamNorm(zz.naam))) return { ok:false, msg:'Begin met de naam van het zout zelf.' + (VARIABEL.has(k) ? ' Let op het Romeinse cijfer.' : '') };
@@ -1946,10 +1977,7 @@ function aantoonOpdracht(ionId){
       if (!werkt(q)) return { ok:false, msg:'Met deze oplossing ontstaat met ' + ionHTML(ion) + ' geen neerslag. Welk ion vormt met ' + ionHTML(ion) + ' een slecht oplosbaar zout?' };
       o.keuze = q; return { ok:true, msg:'Goed.' }; },
     goed: () => zoutVan(o.keuze || vb).naam, antwoord: () => 'bijvoorbeeld ' + zoutVan(vb).naam + '-oplossing', hint:'Zoek in tabel 45A een ion dat met ' + ionHTML(ion) + ' slecht oplosbaar is.' });
-  o.stappen.push({ type:'tekst', vr:'Wat neem je waar als dit ion in de oplossing zit?', ph:'waarneming', check: v => {
-      const t = v.toLowerCase(); if (!t.trim()) return { ok:false, msg:'Typ eerst je waarneming.' };
-      return /neerslag|troebel|vaste stof/.test(t) ? { ok:true, msg:'Goed: er ontstaat een neerslag (de oplossing wordt troebel).' } : { ok:false, msg:'Wat ontstaat er als de ionen een slecht oplosbaar zout vormen? Beschrijf wat je waarneemt.' }; },
-    goed: () => 'er ontstaat een neerslag', antwoord: () => 'er ontstaat een neerslag: de oplossing wordt troebel', hint:'Wat ontstaat er bij een slecht oplosbaar zout?' });
+  o.stappen.push(kzStap('Wat neem je waar als dit ion in de oplossing zit?', WAARNEMING_NEERSLAG(), { vast:true }));
   const verw = () => { const q = o.keuze || vb; return neerVgl(pos ? zout(ion, ION[q[1]]) : zout(ION[q[0]], ion)); };
   o.stappen.push({ type:'tekst', vr:'Geef de vergelijking van de neerslagreactie.', ph:'vergelijking met toestandsaanduidingen',
     check: v => { const q = o.keuze || vb; return checkVgl(v, verw(), { tribune:[ionTyp(ION[pos ? q[0] : q[1]])] }); }, goed: () => vglTyp(verw()), antwoord: () => vglHTML(verw()), hint:'' });
@@ -1976,11 +2004,7 @@ function welkZoutOpdracht(){
     goed: () => zoutVan(o.keuze || vb).naam, antwoord: () => { if (!o.keuze) o.keuze = vb; return 'bijvoorbeeld ' + zoutVan(vb).naam + '-oplossing'; },
     hint:'Zoek in tabel 45A een positief ion dat met het ene negatieve ion wel en met het andere niet slecht oplosbaar is.' });
   const neer = () => neerMet(o.keuze || vb)[0] === X;
-  const st2 = { type:'tekst', ph:'naam van het zout', check: v => {
-      const q = vindOplossing(v); if (!norm(v)) return { ok:false, msg:'Typ eerst een naam.' };
-      if (!q || (q.join() !== A.join() && q.join() !== B.join())) return { ok:false, msg:'Kies een van de twee zouten uit de vraag.' };
-      return q.join() === X.join() ? { ok:true, msg:'Goed.' } : { ok:false, msg: neer() ? 'Er ontstaat een neerslag. Met welk van de twee negatieve ionen vormt het toegevoegde positieve ion een slecht oplosbaar zout?' : 'Er ontstaat geen neerslag. Welk negatief ion zou wel een neerslag geven? Dat zit er dus niet in.' }; },
-    goed: () => zoutVan(X).naam, antwoord: () => zoutVan(X).naam, hint:'Bij welk van de twee zouten hoort deze waarneming?' };
+  const st2 = kzStap('Welk zout zit in de fles?', [A, B].map(z => Object.defineProperty({ html: zoutVan(z).naam, g: z === X }, 'fb', { enumerable:true, get: () => neer() ? 'Er ontstaat een neerslag. Met welk van de twee negatieve ionen vormt het toegevoegde positieve ion een slecht oplosbaar zout?' : 'Er ontstaat geen neerslag. Welk negatief ion zou wel een neerslag geven? Dat zit er dus niet in.' })), { vast:true, hint:'Bij welk van de twee zouten hoort deze waarneming?' });
   Object.defineProperty(st2, 'vr', { enumerable:true, get: () => !o.keuze ? 'Je voegt jouw oplossing toe. Welk zout zit in de fles?' : `Je voegt ${zoutVan(o.keuze).naam}-oplossing toe. Waarneming: <b>${neer() ? 'er ontstaat een neerslag' : 'er ontstaat geen neerslag'}</b>. Welk zout zit in de fles?` });
   o.stappen.push(st2);
   const verw = () => { const q = o.keuze || vb, z = neerMet(q)[0]; return neerVgl(zout(ION[q[0]], ION[z[1]])); };
@@ -2311,8 +2335,9 @@ function hydFormuleOplos5(){
   const [k, a, n] = kies(HYDR_5V), zz = zout(ION[k], ION[a]), goed = hydNaam(zz, n);
   return { titel:'Hydraat: naam en oplossen', vraag:`Een zout heeft de formule <span class="f">${subHTML(zz.f)}·${n}H<sub>2</sub>O</span>. Voer de volgende opdrachten uit.`, stappen:[
     { type:'tekst', vr:'Geef de naam van dit hydraat.', ph:'naam van het hydraat', check: v => {
-        const t = naamNorm(v); if (!t) return { ok:false, msg:'Typ eerst een naam.' };
+        const t = naamNorm(v).replace(/\(([il]+)\)/g, (m, x) => '(' + x.replace(/l/g, 'i') + ')'); if (!t) return { ok:false, msg:'Typ eerst een naam.' };
         if (t === naamNorm(goed)) return { ok:true };
+        if (bijnaNaam(t, naamNorm(goed))) return { ok:true, msg: SPELMELD(goed) };
         if (/water/.test(t)) return { ok:false, msg:'Het kristalwater geef je aan met <b>-hydraat</b> en een Grieks telwoord: di (2), penta (5), hexa (6), hepta (7), deca (10).' };
         if (t.startsWith(naamNorm(zz.naam)) && /hydraat$/.test(t)) return { ok:false, msg:'Het telwoord klopt nog niet: di = 2, penta = 5, hexa = 6, hepta = 7, deca = 10.' };
         return { ok:false, msg:'Zet achter de naam van het zout een streepje en dan het telwoord met -hydraat, bijvoorbeeld koper(II)sulfaat-pentahydraat.' }; },
