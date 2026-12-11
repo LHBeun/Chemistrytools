@@ -1684,8 +1684,15 @@ const SIM3 = {
     for (let i = 0; i < nfu; i++){
       for (let j = 0; j < z.nk; j++) uit.push(z.kat); for (let j = 0; j < z.na; j++) uit.push(z.an);
     }
+    const geplaatst = [];
     return uit.map(ion => { const r = ionStraal(ion) * 0.62, gr = { x0: bx + 4 + r, x1: bx + 136 - r, y0: by + 38 + r, y1: by + 137 - r };
-      return { ion, r, gr, x: rnd(gr.x0, gr.x1), y: rnd(gr.y0, gr.y1), vx:0, vy:0, bron: by, vast:false }; });
+      /* niet op elkaar: kies de plek met de meeste ruimte uit een paar willekeurige plekken */
+      let best = null, bestD = -1;
+      for (let k = 0; k < 25; k++){ const x = rnd(gr.x0, gr.x1), y = rnd(gr.y0, gr.y1);
+        const d = geplaatst.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.y - y)), Infinity);
+        if (d > bestD){ bestD = d; best = { x, y }; } if (d > 3 * r) break; }
+      geplaatst.push(best);
+      return { ion, r, gr, x: best.x, y: best.y, vx:0, vy:0, bron: by, vast:false }; });
   },
   zet(){
     $('#s3a').value = this.A.join('|'); $('#s3b').value = this.B.join('|');
@@ -1841,7 +1848,8 @@ const SIM3 = {
       for (const i of vast){ c.beginPath(); c.arc(i.x, i.y, i.r + 5, 0, Math.PI * 2); c.fill(); }
       c.restore();
     }
-    for (const i of this.ionen) tekenIon(c, i.ion, i.x, i.y, i.r);
+    /* in de kleine bekers iets kleiner tekenen, zodat te zien is dat de ionen los van elkaar zitten */
+    for (const i of this.ionen) tekenIon(c, i.ion, i.x, i.y, i.x < 200 ? i.r * 0.78 : i.r);
     tekenBeker(c, 260, 120, 300, 250);
     tekst(c, apart ? 'nog niet gemengd' : 'mengsel', 410, 390, { i:true, px:12 });
     if (apart){ c.save(); c.strokeStyle = '#a8a294'; c.lineWidth = 2; c.setLineDash([5, 5]); c.beginPath(); c.moveTo(185, 200); c.lineTo(240, 230); c.stroke(); c.restore(); }
