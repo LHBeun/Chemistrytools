@@ -2256,7 +2256,8 @@ async function comprimeer(t){
   return soort + btoa(s);
 }
 async function maakCode(wpId){
-  const ev = LOG.ev.filter(e => !wpId || e[1] === wpId);
+  if (!wpId) return { delen: [], aantal: 0 };
+  const ev = LOG.ev.filter(e => e[1] === wpId);
   const keys = [], ctx = [];
   const kev = ev.map(e => { const key = e[1] + '|' + e[2]; let i = keys.indexOf(key); if (i < 0){ i = keys.length; keys.push(key); ctx.push(LOG.ctx[key] || null); } const ok = echt(e); return [e[0], i, e[3], e[4], e[5], e[6], ok ? e[7] : 0, ok ? e[8] : '⚠ logboek aangepast: niet door de tool gecontroleerd']; });
   const pakket = { v:2, vd: ev.filter(e => !echt(e)).length, tool:'SC', tn:'Solve et Coagula (scheidingsmethoden)', wpn: Object.fromEntries(WP.map(w => [w.id, kaal(w.naam)])), kc: KLASCODE || '', t0: LOG.t0, keys, ctx, ev: kev };
@@ -2269,10 +2270,10 @@ async function maakCode(wpId){
 const FORMS_URL = (() => { try { const u = new URLSearchParams(location.search).get('inleveren'); if (u && /^https:\/\/(forms\.office\.com|forms\.microsoft\.com|forms\.cloud\.microsoft)\//.test(u)) return u; } catch (e){} return 'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=mbKMZqcyIUOtT1VfdcSH54dq5xQYCQlMvhqYcBFycOdUQkdSWUkxQ082NVlOUlFLTElaV0lZSVdUQy4u'; })();
 function renderInlever(){
   const el = document.getElementById('inlever');
-  const opties = WP.filter(w => w.maakSerie).map(w => { const n = LOG.ev.filter(e => e[1] === w.id && e[5] === 'c').length; return `<option value="${w.id}">${kaal(w.naam)} (${n} antwoorden)</option>`; }).join('');
+  const opties = WP.filter(w => w.maakSerie).map(w => { const n = LOG.ev.filter(e => e[1] === w.id && e[5] === 'c').length; return `<option value="${w.id}" ${actief && actief.id === w.id ? 'selected' : ''}>${kaal(w.naam)} (${n} antwoorden)</option>`; }).join('');
   el.innerHTML = `<button class="knop sluit" id="ildicht" style="float:right">Sluiten ✕</button><h2>📜 Inleveren</h2>
     <p>De code bevat je antwoorden in deze tool, maar geen naam. Kopieer de code en plak hem in het inleverformulier.</p>
-    <p><label>Welke werkplaats? <select id="ilwp" class="knop"><option value="">alle werkplaatsen</option>${opties}</select></label> <button class="knop hoofd" id="ilmaak">Maak code</button></p>
+    <p><label>Welke werkplaats? <select id="ilwp" class="knop">${opties}</select></label> <button class="knop hoofd" id="ilmaak">Maak code</button></p>
     <div id="ilcode"></div>
     <h3 style="color:var(--bloed);margin-top:22px">Klascode</h3>
     <p style="font-size:.93rem">Geeft je docent een klascode op, dan krijgt iedereen met dezelfde code dezelfde opdrachten.</p>
