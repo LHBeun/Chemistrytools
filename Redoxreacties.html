@@ -97,6 +97,12 @@ select.sel{border:1px solid var(--rand2);border-radius:8px;padding:7px 9px;font-
 .fb{margin-top:8px;padding:8px 11px;border-radius:8px;font-size:14px;display:none}
 .fb.toon{display:block}
 .fb.goed{background:var(--goedbg);color:#255c3d}
+.mijnfout{margin:6px 0 4px;padding:7px 10px;border-left:3px solid #b4532a;background:#f8e6e2;border-radius:4px;font-size:14px;color:#3a2a26}
+.mijnfout .mfin{text-decoration:line-through;text-decoration-color:#b4532a;margin-right:8px}
+.mijnfout .mfmsg{display:block;color:#7c2c22;font-size:13px;margin-top:3px}
+.mflab{display:inline-block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#7c2c22;margin-right:8px;font-weight:600}
+.mflab.goedlab{color:#2a6b45}
+.leegcode{margin:10px 0;padding:10px 12px;border-left:4px solid #b4532a;background:#f8e6e2;color:#7c2c22;border-radius:4px}
 .fb.fout{background:var(--foutbg);color:#7c2c22}
 .fb.hint{background:var(--hint);color:#6b4d12}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
@@ -648,7 +654,7 @@ function renderOpdracht(w, p){
   o.stappen.forEach((st, k) => {
     const dicht = k > s.stap, goed = k < s.stap || s.klaar;
     h += `<div class="stap ${dicht ? 'dicht' : ''} ${goed ? 'goed' : ''}" data-k="${k}">${o.stappen.length > 1 ? `<span class="n">${goed ? '✓' : k + 1}</span>` : ''}<div class="inh">
-      <div class="vr">${st.vr}</div>${goed ? `<div class="antw">${st.antwoord()}</div>` : `<div class="inv">${invoerHTML(st, k)}</div>`}
+      <div class="vr">${st.vr}</div>${goed ? `${antwHTML(s, st, k)}` : `<div class="inv">${invoerHTML(st, k)}</div>`}
       <div class="fb" id="fb${k}"></div></div></div>`;
   });
   if (s.klaar){
@@ -706,7 +712,7 @@ function koppelOpdracht(w, p){
     $(`[data-ctl="${k}"]`).onclick = () => controleer(w, p, k);
     $(`[data-hint="${k}"]`).onclick = () => { const fb = $('#fb' + k); fb.className = 'fb toon hint'; fb.innerHTML = st.hint; };
     $(`[data-toon="${k}"]`).onclick = () => {
-      s.getoond = true; const fb = $('#fb' + k); fb.className = 'fb toon hint'; fb.innerHTML = 'Antwoord: ' + st.antwoord();
+      s.getoond = true; (s.toon = s.toon || {})[k] = 1; const fb = $('#fb' + k); fb.className = 'fb toon hint'; fb.innerHTML = 'Antwoord: ' + st.antwoord();
       setTimeout(() => stapGoed(w, p, k), 1600);
     };
     if ((s.pogingen[k] || 0) >= 2) $(`[data-toon="${k}"]`).style.display = '';
@@ -721,13 +727,28 @@ function waardeVan(st, k){
   if (st.type === 'kies') return VC.meet.map((r, i) => i).filter(i => { const c = $(`#kz${k}_${i}`); return c && c.checked; });
   if (st.type === 'volgorde') return $$(`#vp${k} li`).map(li => +li.dataset.j);
 }
+/* afgeronde stap: bij een getoond antwoord (of fout in het exit-ticket) blijft je eigen antwoord zichtbaar */
+function mijnTekst(st, v){
+  try { if (typeof invoerTekst === 'function') return String(invoerTekst(st, v)); } catch (e){}
+  if (typeof v === 'string' || typeof v === 'number') return String(v);
+  if (Array.isArray(v) && st.opties) return v.map(j => st.opties[j] ? String(st.opties[j].html).replace(/<[^>]+>/g, '') : j).join(' | ');
+  return '';
+}
+function antwHTML(s, st, k){
+  const m = s.mijn && s.mijn[k], fout = m && m.t && ((s.toon && s.toon[k]) || (s.fout && s.fout[k]));
+  if (!fout) return `<div class="antw">${st.antwoord()}</div>`;
+  const e = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const jouw = m.f && typeof mooi === 'function' && /[A-Z][a-z]?\d|->|\((aq|s|l|g)\)/.test(m.t) ? mooi(m.t) : e(m.t);
+  return `<div class="mijnfout"><span class="mflab">Jouw antwoord</span><span class="mfin">${jouw}</span>${m.msg ? `<span class="mfmsg">${m.msg}</span>` : ''}</div>
+    <div class="antw"><span class="mflab goedlab">Goed antwoord</span>${st.antwoord()}</div>`;
+}
 function controleer(w, p, k){
   const o = p.serie[p.idx], s = p.st[p.idx], st = o.stappen[k];
-  const r = st.check(waardeVan(st, k));
+  const waarde = waardeVan(st, k), r = st.check(waarde);
   const fb = $('#fb' + k);
   if (r.ok){ st.bijGoed && st.bijGoed(waardeVan(st, k)); fb.className = 'fb toon goed'; fb.innerHTML = r.msg || 'Goed!'; setTimeout(() => stapGoed(w, p, k), 700); }
   else {
-    s.pogingen[k] = (s.pogingen[k] || 0) + 1;
+    (s.mijn = s.mijn || {})[k] = { t: mijnTekst(st, waarde), f: st.type === 'tekst' && !st.getal, msg: r.msg || '' }; s.pogingen[k] = (s.pogingen[k] || 0) + 1;
     fb.className = 'fb toon fout'; fb.innerHTML = r.msg;
     if (s.pogingen[k] >= 2) $(`[data-toon="${k}"]`).style.display = '';
   }
