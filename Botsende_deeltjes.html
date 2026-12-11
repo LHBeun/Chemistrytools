@@ -2783,7 +2783,8 @@ async function comprimeer(t){
   return soort + btoa(s);
 }
 async function maakCode(wpId){
-  const ev = LOG.ev.filter(e => !wpId || e[1] === wpId);
+  if (!wpId) return { delen: [], aantal: 0 };
+  const ev = LOG.ev.filter(e => e[1] === wpId);
   const keys = [], ctx = [];
   const kev = ev.map(e => { const key = e[1] + '|' + e[2]; let i = keys.indexOf(key); if (i < 0){ i = keys.length; keys.push(key); ctx.push(LOG.ctx[key] || null); } const ok = echt(e); return [e[0], i, e[3], e[4], e[5], e[6], ok ? e[7] : 0, ok ? e[8] : '⚠ logboek aangepast: niet door de tool gecontroleerd']; });
   const pakket = { v:2, vd: ev.filter(e => !echt(e)).length, tool:'BD', tn:'Botsende deeltjes', wpn: Object.fromEntries(WPS.map(w => [w.id, w.titel])), kc: STAAT.klascode || '', t0: LOG.t0, keys, ctx, ev: kev };
@@ -2802,10 +2803,9 @@ function toonInleveren(){
   const opties = WPS.filter(zichtbaar).map(w => { const n = LOG.ev.filter(e => e[1] === w.id && e[5] === 'c').length; return `<option value="${w.id}" ${WPS[STAAT.wp].id === w.id ? 'selected' : ''}>${w.titel} (${n} antwoorden)</option>`; }).join('');
   $('#main').innerHTML = `<div class="wp"><section class="tekst inleverpaneel"><div class="kicker">Inleveren</div><h2>Je code voor de docent</h2>
     <p>De code bevat je antwoorden in deze tool, maar geen naam. Kopieer de code en plak hem in het inleverformulier${heeftForms() ? '' : ' van je docent'}.</p>
-    <div class="rij"><label>Welke werkplaats? <select class="sel" id="ilwp"><option value="">alle werkplaatsen</option>${opties}</select></label><button class="btn" id="ilmaak">Maak code</button></div>
+    <div class="rij"><label>Welke werkplaats? <select class="sel" id="ilwp">${opties}</select></label><button class="btn" id="ilmaak">Maak code</button></div>
     <div id="ilcode"></div>
     <p class="klein" style="margin-top:24px;color:var(--grijs);font-size:13px">Je antwoorden worden alleen op deze laptop bewaard. <button class="btn g klein" id="ilwis">Logboek wissen</button></p></section><section class="simkol"></section></div>`;
-  $('#ilwp').value = '';
   $('#ilmaak').onclick = async () => {
     const r = await maakCode($('#ilwp').value);
     $('#ilcode').innerHTML = (r.delen.length > 1 ? `<p><b>Je code bestaat uit ${r.delen.length} delen.</b> Plak elk deel in een eigen vak in Forms.</p>` : '') +
