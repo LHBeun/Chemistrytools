@@ -923,7 +923,7 @@ function controleer(w, p, k){
   const fb = $('#fb' + k);
   const leeg = st.type === 'tekst' ? !norm(String(waarde || '')) : st.type === 'ionen' ? !waarde.pos.concat(waarde.neg).some(x => String(x || '').trim())
     : (st.type === 'chips' || st.type === 'keuze') ? !waarde.length : st.type === 'selects' ? waarde.every(x => !x) : false;
-  if (!r.ok && leeg){ fb.className = 'fb toon typ'; fb.innerHTML = r.msg || 'Vul eerst iets in.'; return; }
+  if (!r.ok && (leeg || r.wacht)){ fb.className = 'fb toon typ'; fb.innerHTML = r.msg || 'Vul eerst iets in.'; return; }
   if (!r.ok){
     /* typfout (vorm, niet inhoud): melding, telt niet als poging — ook niet in het exit-ticket */
     const vf = vormFout(st, waarde);
@@ -2565,6 +2565,7 @@ const LABELS = {
   "rekenen-b": [["maximale opbrengst", "hoeveel gram product kan er hooguit ontstaan"], ["rendement", "hoeveel procent je echt krijgt"]],
   "reacties": [["inventariseren", "welke ionen zitten in de oplossing?"], ["neerslag", "ontstaat er een vaste stof?"], ["neerslagvergelijking", "met de toeschouwerionen"], ["verwijderen", "welke oplossing voeg je toe?"]],
   "reacties-b": [["scheiden", "een ion uit een oplossing halen"], ["bereiden", "een slecht oplosbaar zout maken"], ["aantonen", "zit dit ion erin?"]],
+  "indampen-5v": [["constante massa", "verhitten, afkoelen en wegen tot de massa gelijk blijft"], ["molariteit", "van massa via mol naar mol per liter"], ["kristalwater", "x uit gemeten massa's"], ["meetfout", "wordt je uitkomst te hoog of te laag?"]],
   "aantonen-5v": [["oplosvergelijking", "zout of hydraat valt uiteen in ionen"], ["aantonen met een neerslag", "welke oplossing voeg je toe?"], ["carbonaat aantonen", "bruisen met een zuur"], ["identificeren", "welk zout is het?"]]
 };
 /* =====================================================================
@@ -3237,6 +3238,431 @@ WPS.push({
   }
 });
 
+/* =====================================================================
+   5V · indampen en kristalwater: virtuele labtafel (voorbereiding PO)
+   Geen PO-zouten (natriumcarbonaat, zinksulfaat, natriumsulfaat).
+   ===================================================================== */
+const LAB_OPL = [['Na','Cl'],['K','Cl'],['K','Br']];
+/* [kat, an, x, kleur hydraat, kleur watervrij] */
+const LAB_HYD = [['Cu','SO4',5,'#3f82c6','#e9e7df'], ['Mg','SO4',7,'#f6f5f0','#f1efe8'], ['Fe2','SO4',7,'#a8d6b0','#ece4c8'], ['Ba','Cl',2,'#f6f5f0','#f1efe8'], ['Ca','SO4',2,'#f6f5f0','#f1efe8']];
+const MH2O = 18.02;
+const LAB_V = 10.0; /* mL, automatische pipet (±0,05 mL) */
+const komma = x => String(x).replace('.', ',');
+const mmTxt = f => molmassa(f).toFixed(2).replace('.', ',') + ' g mol⁻¹';
+const sfMassa = m => String(Math.abs(m).toFixed(2)).replace('.', '').replace(/^0+/, '').length || 1;
+const halfSf = (v, d) => 0.5 * Math.pow(10, Math.floor(Math.log10(Math.abs(v))) - d + 1) + 1e-12;
+const r2 = x => Math.round(x * 100) / 100;
+
+/* meting van de lopende opdracht (staat in de voortgang, dus blijft bewaard) */
+function LABM(){ const w = WPS[STAAT.wp], p = w && curP(w); return p && p.st[p.idx] ? p.st[p.idx].meting : null; }
+const LAB_WACHT = { ok:false, wacht:true, msg:'Rond eerst je meting af: klik in de simulatie op <b>Klaar met meten</b>.' };
+
+/* getalstap met waarden uit de eigen meting */
+function labGetal(vr, eenheid, hint, def){
+  const maak = () => { const m = LABM(); return m && m.klaar ? getalStap(Object.assign({ vr, eenheid, hint }, def(m))) : null; };
+  return { type:'tekst', getal:true, eenheid, vr, hint, ph:'getal',
+    check: v => { const s = maak(); return s ? s.check(v) : LAB_WACHT; },
+    goed: () => { const s = maak(); return s ? s.goed() : ''; },
+    antwoord: () => { const s = maak(); return s ? s.antwoord() : ''; } };
+}
+/* uitkomst van de eigen proef: 0 te hoog, 1 te laag, 2 ongeveer goed */
+function labUitkomst(m){
+  const rel = m.proef === 'A' ? (m.cMeet - m.cEcht) / m.cEcht : (m.xMeet - m.xEcht) / m.xEcht;
+  return rel > 0.025 ? 0 : rel < -0.025 ? 1 : 2;
+}
+function labOorzaken(m){
+  const A = m.proef === 'A', o = [];
+  if (m.rest > 0.004) o.push(`er zat nog ${fmtM(m.rest)} g water in bij je laatste weging (${m.constant ? 'je laatste twee wegingen waren toevallig gelijk' : 'je laatste twee wegingen waren niet gelijk'}): ${A ? 'je weegt te veel zout, dus de molariteit wordt te hoog' : 'je meet te weinig water en te veel zout, dus x wordt te laag'}`);
+  if (m.spat > 0.004) o.push(`er is ${fmtM(m.spat)} g uit ${A ? 'het schaaltje' : 'het kroesje'} gespat (hard vuur): ${A ? 'je weegt te weinig zout, dus de molariteit wordt te laag' : 'je meet te veel massaverlies en te weinig zout, dus x wordt te hoog'}`);
+  if (m.warm > 0.004) o.push(`je woog voor het laatst terwijl het nog warm was, dus de balans gaf ${fmtM(m.warm)} g te weinig: ${A ? 'de molariteit wordt te laag' : 'je meet te veel massaverlies en te weinig zout, dus x wordt te hoog'}`);
+  return o;
+}
+function labOordeelStap(){
+  const A = () => { const m = LABM(); return m && m.proef === 'A'; };
+  const opties = [{ html:'te hoog' }, { html:'te laag' }, { html:'ongeveer goed' }];
+  const uitleg = m => { const o = labOorzaken(m); if (!o.length) return 'Je hebt netjes gewerkt: tot constante massa verhit, koud gewogen en niets gespat.'; return 'Bij jouw proef: ' + o.join('; ') + '.' + (labUitkomst(m) === 2 ? ' Het effect is wel zo klein dat je uitkomst ongeveer goed blijft.' : ''); };
+  return { type:'keuze', meer:false, opties, vr:'Denk terug aan je proef. Is jouw uitkomst te hoog, te laag of ongeveer goed?',
+    hint:'Kijk in je logboek. Waren je laatste twee wegingen gelijk? Spatte er iets? Woog je terwijl het nog warm was? Bedenk welke massa daardoor te groot of te klein is.',
+    check: v => {
+      const m = LABM(); if (!m || !m.klaar) return LAB_WACHT;
+      if (!v || !v.length) return { ok:false, msg:'Kies een antwoord.' };
+      return v[0] === labUitkomst(m) ? { ok:true, msg:'Goed! ' + uitleg(m) } : { ok:false, msg:'Nog niet goed. Kijk in je logboek: waren je laatste twee wegingen gelijk? Spatte er iets? Woog je terwijl het nog warm was?' };
+    },
+    antwoord: () => { const m = LABM(); return m && m.klaar ? opties[labUitkomst(m)].html + '. ' + uitleg(m) : ''; },
+    goed: () => { const m = LABM(); return m && m.klaar ? [labUitkomst(m)] : []; } };
+}
+
+const SIM6 = {
+  SNEL: 20,
+  init(host){
+    host.innerHTML = `<div class="simkop"><b>Labtafel</b><span id="s6sub">wegen · verhitten · afkoelen</span></div>
+      <div class="ctrl" id="s6vrij"><label>Proef <select class="sel" id="s6proef"><option value="A">indampen van een oplossing</option><option value="B">kristalwater uit een hydraat</option></select></label></div>
+      <div class="ctrl"><button class="btn" id="s6vul"></button><button class="btn" id="s6weeg">Weeg</button><button class="btn g" id="s6drie">Op de driepoot</button><button class="btn g" id="s6tafel">Op de tafel</button>
+        <label>Brander <select class="sel" id="s6vuur"><option value="uit">uit</option><option value="zacht">zacht</option><option value="hard">hard</option></select></label></div>
+      <div class="doek" id="s6doek"></div>
+      <div class="waarneming" id="s6w"></div>
+      <div id="s6log"></div>
+      <div class="ctrl" style="margin-top:8px"><button class="btn" id="s6klaar">Klaar met meten</button><button class="btn g" id="s6opn">Opnieuw beginnen</button></div>`;
+    this.c = maakCanvas($('#s6doek'), 600, 215);
+    $('#s6vul').onclick = () => this.vul();
+    $('#s6weeg').onclick = () => this.weeg();
+    $('#s6drie').onclick = () => this.zet('brander');
+    $('#s6tafel').onclick = () => this.zet('tafel');
+    $('#s6vuur').onchange = e => { this.vuur = e.target.value; this.stat(); };
+    $('#s6klaar').onclick = () => this.klaar();
+    $('#s6opn').onclick = () => { if (this.st && this.st.meting && this.st.meting.klaar) return; this.start(this.par); };
+    $('#s6proef').onchange = e => this.vrij(e.target.value);
+    this.o = null; this.st = null;
+    this.vrij('B');
+  },
+  /* vrij oefenen (uitlegtab): geen opslag */
+  vrij(proef, hyd){
+    this.o = null; this.st = null; $('#s6vrij').style.display = ''; $('#s6proef').value = proef;
+    const par = proef === 'A' ? { proef:'A', k:'Na', a:'Cl', c:1.50, mC:31.27, vocht:0.08 } : { proef:'B', k:(hyd || LAB_HYD[0])[0], a:(hyd || LAB_HYD[0])[1], n:(hyd || LAB_HYD[0])[2], mH:2.40, mC:19.86 };
+    this.start(par);
+  },
+  opdracht(o, st){
+    if (!$('#s6doek')) return;
+    if (!o || !o.lab){ if (this.o) this.vrij('B'); return; }
+    if (this.o === o) return;
+    this.o = o; this.st = st; $('#s6vrij').style.display = 'none';
+    this.start(o.lab);
+    if (st && st.meting && st.meting.klaar){ this.log = st.meting.log.slice(); this.vergrendeld = true; this.stat(); }
+  },
+  start(par){
+    this.par = par; this.vergrendeld = false;
+    this.zz = zout(ION[par.k], ION[par.a]);
+    this.Mz = molmassa(this.zz.f);
+    this.hyd = LAB_HYD.find(h => h[0] === par.k && h[1] === par.a);
+    this.mC = par.mC; this.inhoud = false; this.mZ = 0; this.mW = 0; this.vocht = 0; this.mW0 = 0;
+    this.T = 20; this.plek = 'tafel'; this.vuur = 'uit'; $('#s6vuur').value = 'uit';
+    this.log = []; this.nNa = 0; this.sindsWeging = false; this.spat = 0; this.tijd = 0; this.verhit = false; this.deeltjes = []; this.melding = ''; this.schaal = par.proef === 'A';
+    $('#s6vul').textContent = par.proef === 'A' ? 'Pipetteer 10,0 mL oplossing' : 'Doe hydraat in het kroesje';
+    $('#s6sub').textContent = par.proef === 'A' ? `indampen · ${this.zz.naam}-oplossing` : `kristalwater · ${this.zz.naam}-hydraat`;
+    this.stat();
+  },
+  massa(){ return this.mC + this.mZ + this.mW + this.vocht; },
+  warmTekort(){ return this.T > 40 ? (this.T - 30) * 0.00028 : 0; },
+  aflezing(){ return this.massa() - this.warmTekort(); },
+  vul(){
+    if (this.vergrendeld) return;
+    if (this.inhoud){ this.melding = this.par.proef === 'A' ? 'Er zit al oplossing in het schaaltje.' : 'Er zit al hydraat in het kroesje.'; return this.stat(); }
+    const p = this.par; this.inhoud = true;
+    if (p.proef === 'A'){ this.mZ = p.c * LAB_V / 1000 * this.Mz; this.mW = LAB_V * 1.0 - 0.3 * this.mZ; this.vocht = p.vocht; this.melding = 'Je pipetteert 10,0 mL oplossing in het schaaltje.'; }
+    else { this.mZ = p.mH * this.Mz / (this.Mz + p.n * MH2O); this.mW = p.mH - this.mZ; this.melding = `Je schept ongeveer ${komma(p.mH.toFixed(1))} g hydraat in het kroesje.`; }
+    this.mW0 = this.mW; this.stat();
+  },
+  zet(plek){ if (this.vergrendeld) return; this.plek = plek; this.melding = ''; this.stat(); },
+  weeg(){
+    if (this.vergrendeld) return;
+    this.plek = 'balans';
+    const w = r2(this.aflezing() + (this.T > 40 ? (Math.random() - 0.5) * 0.02 : 0));
+    let wat;
+    if (!this.inhoud) wat = this.schaal ? 'leeg schaaltje' : 'leeg kroesje';
+    else if (!this.verhit) wat = this.schaal ? 'schaaltje met oplossing' : 'kroesje met hydraat';
+    else { if (this.sindsWeging) this.nNa++; wat = (this.schaal ? 'na indampen ' : 'na verhitten ') + this.nNa + (this.sindsWeging ? '' : ' (opnieuw gewogen)'); }
+    this.log.push({ wat, m: w, na: this.verhit && this.inhoud, leeg: !this.inhoud, voor: this.inhoud && !this.verhit, warm: this.warmTekort(), rest: this.mW + this.vocht, spat: this.spat });
+    this.sindsWeging = false;
+    this.melding = this.T > 40 ? `De balans geeft ${fmtM(w)} g, maar de waarde loopt nog op: het ${this.schaal ? 'schaaltje' : 'kroesje'} is nog warm.` : `De balans geeft ${fmtM(w)} g.`;
+    this.stat();
+  },
+  klaar(){
+    if (this.vergrendeld) return;
+    if (!this.st){ this.melding = 'Dit is vrij oefenen. In de opdrachten reken je met je eigen meting.'; return this.stat(); }
+    const L = this.log, leeg = L.find(x => x.leeg), voor = [...L].reverse().find(x => x.voor), na = L.filter(x => x.na), A = this.par.proef === 'A';
+    const terug = t => { this.melding = t + ' Klik op <b>Opnieuw beginnen</b>.'; this.stat(); };
+    if (!leeg) return terug(`Je hebt ${A ? 'het lege schaaltje' : 'het lege kroesje'} niet gewogen.`);
+    if (!A && !voor) return terug('Je hebt het kroesje met hydraat niet gewogen vóór het verhitten.');
+    if (!na.length){ this.melding = 'Je hebt nog niet gewogen na het verhitten.'; return this.stat(); }
+    const laatst = L[L.length - 1], nb = na.slice(-2);
+    const m = { klaar:true, proef: this.par.proef, naam: this.zz.naam, f: this.zz.f, log: L.slice(),
+      mLeeg: leeg.m, mVoor: voor ? voor.m : null, mNa: laatst.m, rest: laatst.rest, spat: laatst.spat, warm: laatst.warm,
+      constant: nb.length === 2 && Math.abs(nb[0].m - nb[1].m) < 0.011 && nb[1] === laatst };
+    const mZout = r2(m.mNa - m.mLeeg);
+    if (A){ m.cEcht = this.par.c; m.cMeet = mZout / this.Mz / (LAB_V / 1000); }
+    else { m.xEcht = this.par.n; const mW = r2(m.mVoor - m.mNa); m.xMeet = (mW / MH2O) / (mZout / this.Mz); }
+    if (mZout <= 0 || (!A && m.mVoor - m.mNa <= 0)) return terug('Met deze wegingen kun je niet rekenen.');
+    this.st.meting = m; this.vergrendeld = true; this.vuur = 'uit'; $('#s6vuur').value = 'uit';
+    this.melding = 'Meting afgerond. Reken nu links met je eigen meetwaarden.';
+    bewaarSeries(); this.stat();
+  },
+  update(dt){
+    if (!this.par) return;
+    const s = dt * this.SNEL; this.tijd += s;
+    const opVuur = this.plek === 'brander' && this.vuur !== 'uit' && !this.vergrendeld;
+    const doel = opVuur ? (this.vuur === 'hard' ? 600 : 300) : 20;
+    let T = this.T + (doel - this.T) * (1 - Math.exp(-s / (opVuur ? 30 : 70)));
+    const A = this.par.proef === 'A';
+    if (opVuur && this.inhoud){
+      this.verhit = true; this.sindsWeging = true;
+      if (A){
+        if (this.mW > 0){ T = Math.min(T, 102); if (T > 99) this.mW = Math.max(0, this.mW - s * (this.vuur === 'hard' ? 0.09 : 0.035)); }
+        else if (this.vocht > 0 && T > 110) this.vocht *= Math.exp(-s / 45);
+        const bijnaDroog = this.mW < 1.5 && (this.mW > 0 || this.vocht > 0.01);
+        if (this.vuur === 'hard' && bijnaDroog && Math.random() < s * 0.05) this.spatten(rnd(0.01, 0.035));
+      } else if (this.mW > 0 && T > 110){
+        if (this.vuur === 'hard' && this.mW > 0.3 * this.mW0 && Math.random() < s * 0.04) this.spatten(rnd(0.01, 0.03));
+        this.mW *= Math.exp(-s * (T - 110) / 6000);
+        if (this.mW < 1e-4) this.mW = 0;
+      }
+    }
+    this.T = T;
+    if (this.vocht < 0.0005) this.vocht = 0;
+    for (const d of this.deeltjes){ d.t += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += (d.stoom ? -10 : 260) * dt; }
+    this.deeltjes = this.deeltjes.filter(d => d.t < (d.stoom ? 2.2 : 1));
+    if (opVuur && this.inhoud && ((A && this.mW > 0 && this.T > 99) || (!A && this.mW > 0.02 && this.T > 110)) && Math.random() < dt * 8)
+      this.deeltjes.push({ stoom:true, x: 110 + rnd(-12, 12), y: 120, vx: rnd(-6, 6), vy: -25, t:0 });
+    this.tik = (this.tik || 0) + dt; if (this.tik > 0.25){ this.tik = 0; this.statLive(); }
+  },
+  spatten(dm){
+    const A = this.par.proef === 'A';
+    if (A){ dm = Math.min(dm, this.mZ * 0.2); this.mZ -= dm; }
+    else { const tot = this.mZ + this.mW, f = Math.min(0.2, dm / tot); this.mZ *= 1 - f; this.mW *= 1 - f; dm = f * tot; }
+    this.spat += dm;
+    for (let i = 0; i < 7; i++) this.deeltjes.push({ x: 110 + rnd(-10, 10), y: 122, vx: rnd(-90, 90), vy: rnd(-170, -90), t:0 });
+    this.melding = `Er spat iets uit het ${A ? 'schaaltje' : 'kroesje'}!`;
+    this.stat();
+  },
+  statLive(){
+    const el = $('#s6t'); if (!el) return;
+    const min = Math.floor(this.tijd / 60), sec = Math.floor(this.tijd % 60);
+    el.textContent = `tijd ${min} min ${String(sec).padStart(2, '0')} s`;
+  },
+  stat(){
+    if (!$('#s6w')) return;
+    const knop = (id, aan) => { const b = $('#' + id); if (b) b.disabled = !aan; };
+    knop('s6vul', !this.vergrendeld && !this.inhoud); knop('s6weeg', !this.vergrendeld); knop('s6drie', !this.vergrendeld); knop('s6tafel', !this.vergrendeld);
+    knop('s6klaar', !this.vergrendeld); knop('s6opn', !this.vergrendeld); $('#s6vuur').disabled = !!this.vergrendeld;
+    $('#s6w').innerHTML = `<span id="s6t"></span>${this.melding ? ' · ' + this.melding : ''}`;
+    this.statLive();
+    $('#s6log').innerHTML = this.log.length ? `<table class="iontab" style="margin-top:6px"><tr><th>logboek</th><th>massa (g)</th></tr>${this.log.map(x => `<tr><td>${x.wat}</td><td>${fmtM(x.m)}</td></tr>`).join('')}</table>` : '<div class="waarneming"><i>Je wegingen komen hier in je logboek. Noteer ze ook in je schrift.</i></div>';
+  },
+  draw(){
+    const c = this.c; if (!c || !this.par) return; c.clearRect(0, 0, c.W, c.H);
+    const A = this.par.proef === 'A';
+    c.save(); c.translate(0, -78);
+    /* tafel */
+    c.fillStyle = '#c9b48f'; c.fillRect(0, 262, 600, 10);
+    /* brander */
+    c.fillStyle = '#6f7780'; c.fillRect(88, 246, 44, 16); c.fillRect(103, 178, 14, 70);
+    if (this.vuur !== 'uit'){
+      const h = this.vuur === 'hard' ? 44 : 22, fl = 1 + Math.sin(performance.now() / 70) * 0.06;
+      c.save(); c.globalAlpha = 0.85; c.fillStyle = this.vuur === 'hard' ? '#5d8fe0' : '#7aa5e8';
+      c.beginPath(); c.moveTo(102, 178); c.quadraticCurveTo(110, 178 - h * 1.25 * fl, 118, 178); c.closePath(); c.fill();
+      if (this.vuur === 'hard'){ c.fillStyle = '#2f5fc0'; c.beginPath(); c.moveTo(105, 178); c.quadraticCurveTo(110, 178 - h * 0.6, 115, 178); c.closePath(); c.fill(); }
+      c.restore();
+    }
+    /* driepoot */
+    c.strokeStyle = '#4b5158'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(70, 262); c.lineTo(80, 136); c.moveTo(150, 262); c.lineTo(140, 136); c.moveTo(66, 136); c.lineTo(154, 136); c.stroke();
+    if (A){ c.strokeStyle = '#9aa1a8'; c.lineWidth = 2; c.beginPath(); c.moveTo(72, 133); c.lineTo(148, 133); c.stroke(); }
+    else { c.strokeStyle = '#d9cbb3'; c.lineWidth = 3; c.beginPath(); c.moveTo(84, 133); c.lineTo(136, 133); c.stroke(); }
+    tekst(c, A ? 'brander · driepoot met gaas' : 'brander · pijpaarden driehoek', 110, 280, { px:12 });
+    /* balans */
+    c.fillStyle = '#e8e5dc'; c.strokeStyle = '#9b958a'; c.lineWidth = 1.5;
+    c.beginPath(); c.roundRect(400, 214, 150, 48, 6); c.fill(); c.stroke();
+    c.fillStyle = '#d8d4c8'; c.fillRect(430, 204, 90, 8);
+    c.fillStyle = '#1f2a24'; c.beginPath(); c.roundRect(440, 226, 70, 24, 4); c.fill();
+    const opBal = this.plek === 'balans';
+    const lees = opBal ? this.aflezing() + (this.T > 40 ? (Math.random() - 0.5) * 0.02 : 0) : 0;
+    tekst(c, (opBal ? fmtM(Math.max(0, lees)) : '0,00') + ' g', 475, 239, { px:14, kleur:'#9ef0b8', vet:true });
+    tekst(c, 'balans (0,01 g)', 475, 280, { px:12 });
+    tekst(c, 'tafel: afkoelen', 300, 280, { px:12 });
+    /* bakje */
+    const pos = { brander:[110, 132], tafel:[300, 262], balans:[475, 204] }[this.plek];
+    this.bakje(c, pos[0], pos[1]);
+    if (this.T > 35) tekst(c, `≈ ${Math.round(this.T / 10) * 10} °C`, pos[0] + (this.plek === 'balans' ? -62 : 52), pos[1] - 18, { px:12, al:'left', kleur: this.T > 80 ? '#b4532a' : '#7a756b', vet: this.T > 80 });
+    /* deeltjes (stoom en spatten) */
+    for (const d of this.deeltjes){
+      if (d.stoom){ c.fillStyle = `rgba(200,205,212,${0.5 * (1 - d.t / 2.2)})`; c.beginPath(); c.arc(d.x, d.y, 5 + d.t * 6, 0, Math.PI * 2); c.fill(); }
+      else { c.fillStyle = '#efece4'; c.strokeStyle = '#8f887a'; c.lineWidth = 0.8; c.beginPath(); c.arc(d.x, d.y, 2.4, 0, Math.PI * 2); c.fill(); c.stroke(); }
+    }
+    c.restore();
+  },
+  bakje(c, x, y){
+    const A = this.par.proef === 'A', gloed = Math.max(0, Math.min(1, (this.T - 250) / 350));
+    c.save();
+    if (A){
+      /* indampschaaltje */
+      c.fillStyle = '#f7f5ef'; c.strokeStyle = gloed > 0 ? `rgb(${150 + 100 * gloed},${120 - 40 * gloed},${100 - 50 * gloed})` : '#9b958a'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(x - 46, y - 24); c.quadraticCurveTo(x, y + 14, x + 46, y - 24); c.closePath(); c.fill(); c.stroke();
+      if (this.inhoud){
+        const f = Math.min(1, this.mW / 9.5);
+        if (f > 0){ const h = 4 + 14 * f; c.fillStyle = 'rgba(140,185,225,.55)'; c.beginPath(); c.moveTo(x - 30 * Math.sqrt(f) - 6, y - 4 - h + 4); c.quadraticCurveTo(x, y + 8, x + 30 * Math.sqrt(f) + 6, y - 4 - h + 4); c.closePath(); c.fill(); }
+        const korst = Math.min(1, this.mZ / 1.5) * (1 - f);
+        if (korst > 0.02){ c.fillStyle = `rgba(255,255,255,${0.6 + 0.4 * korst})`; c.strokeStyle = '#b9b2a2'; c.lineWidth = 1; c.beginPath(); c.ellipse(x, y - 7, 28, 4 + 3 * korst, 0, 0, Math.PI * 2); c.fill(); c.stroke(); }
+      }
+    } else {
+      /* kroesje */
+      c.fillStyle = '#f7f5ef'; c.strokeStyle = gloed > 0 ? `rgb(${150 + 100 * gloed},${120 - 40 * gloed},${100 - 50 * gloed})` : '#9b958a'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(x - 22, y - 38); c.lineTo(x + 22, y - 38); c.lineTo(x + 15, y); c.lineTo(x - 15, y); c.closePath(); c.fill(); c.stroke();
+      if (this.inhoud){
+        const f = this.mW0 > 0 ? this.mW / this.mW0 : 0, h = this.hyd || ['', '', 0, '#f6f5f0', '#f1efe8'];
+        const kl = mengHex(h[4], h[3], f);
+        const hoog = 8 + 10 * (this.mZ + this.mW) / 3;
+        for (let i = 0; i < 26; i++){
+          const px = x - 13 + ((i * 7) % 26), py = y - 3 - ((i * 5) % Math.max(4, hoog));
+          c.fillStyle = kl; c.strokeStyle = 'rgba(80,70,60,.35)'; c.lineWidth = 0.7;
+          c.fillRect(px, py - 3, 5, 4); c.strokeRect(px, py - 3, 5, 4);
+        }
+      }
+    }
+    c.restore();
+  }
+};
+function mengHex(a, b, f){
+  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b);
+  return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * f)).join(',')})`;
+}
+
+/* ---------- opdrachten ---------- */
+function proefA(){
+  const [k, a] = kies(LAB_OPL), zz = zout(ION[k], ION[a]), Mz = molmassa(zz.f);
+  const c = Math.round(rnd(0.9, 2.0) / (Mz * LAB_V / 1000) * 100) / 100;
+  const lab = { proef:'A', k, a, c, mC: r2(rnd(28, 40)), vocht: rnd(0.06, 0.12) };
+  return { titel:'Proef: indampen', lab, doel:[1, 2],
+    vraag:`Bepaal in de simulatie de molariteit van de <b>${zz.naam}-oplossing</b>. Werk zoals in de PO: weeg het lege schaaltje, pipetteer 10,0 mL, damp in, laat afkoelen, weeg, en herhaal tot de massa constant is. Klik dan op <b>Klaar met meten</b> en reken met je eigen meetwaarden.`,
+    stappen:[
+      labGetal(`Hoeveel gram ${zz.naam} heb je gemeten?`, 'g', 'Massa zout = laatste weging − leeg schaaltje.', m => { const mz = r2(m.mNa - m.mLeeg); return { waarde: mz, sf: sfMassa(mz), antwoord: () => `${fmtM(m.mNa)} g − ${fmtM(m.mLeeg)} g = ${fmtM(mz)} g` }; }),
+      labGetal(`Hoeveel mol ${zz.naam} is dat?`, 'mol', `Deel de massa door de molaire massa van ${zz.naam} (${mmTxt(zz.f)}).`, m => { const mz = r2(m.mNa - m.mLeeg), sf = sfMassa(mz), n = mz / Mz; return { waarde: n, sf, tol: halfSf(n, sf), fouten:[[mz * Mz, 'Deel door de molaire massa, niet vermenigvuldigen.']], antwoord: () => `${br(fmtM(mz) + ' g', mmTxt(zz.f))} = ${fmt(n, sf)} mol` }; }),
+      labGetal('Bereken de molariteit van de oplossing.', 'mol L⁻¹', 'Molariteit = aantal mol gedeeld door het volume in liter (10,0 mL = 0,0100 L).', m => { const mz = r2(m.mNa - m.mLeeg), sf = Math.min(3, sfMassa(mz)), n = mz / Mz, cc = n / 0.0100; return { waarde: cc, sf, tol: halfSf(cc, sf) + 0.01 * cc, fouten:[[n / 10, 'Reken het volume om naar liter: 10,0 mL = 0,0100 L.'], [n * 0.0100, 'Deel het aantal mol door het volume, niet vermenigvuldigen.']], antwoord: () => `${br(fmt(n, sf) + ' mol', '0,0100 L')} = ${fmt(cc, sf)} mol L⁻¹` }; }),
+      labOordeelStap()],
+    naKlaar: () => { const m = LABM(); return m ? `De echte molariteit was ${fmt(m.cEcht, 3)} mol L⁻¹.` : ''; } };
+}
+function proefB(){
+  const [k, a, n] = kies(LAB_HYD), zz = zout(ION[k], ION[a]), Mz = molmassa(zz.f);
+  const lab = { proef:'B', k, a, n, mH: rnd(2.0, 3.0), mC: r2(rnd(17, 24)) };
+  return { titel:'Proef: kristalwater', lab, doel:[1, 3],
+    vraag:`Bepaal in de simulatie <i>x</i> in <span class="f">${subHTML(zz.f)}·<i>x</i>H<sub>2</sub>O</span>. Werk zoals in de PO: weeg het lege kroesje, doe er hydraat in, weeg, verhit, laat afkoelen, weeg, en herhaal tot de massa constant is. Klik dan op <b>Klaar met meten</b> en reken met je eigen meetwaarden.`,
+    stappen:[
+      labGetal('Hoeveel gram kristalwater is er verdampt?', 'g', 'Massa water = kroesje met hydraat − laatste weging.', m => { const mw = r2(m.mVoor - m.mNa); return { waarde: mw, sf: sfMassa(mw), antwoord: () => `${fmtM(m.mVoor)} g − ${fmtM(m.mNa)} g = ${fmtM(mw)} g` }; }),
+      labGetal('Hoeveel mol water is dat?', 'mol', 'Deel de massa water door de molaire massa van water (18,02 g mol⁻¹).', m => { const mw = r2(m.mVoor - m.mNa), sf = sfMassa(mw), nw = mw / MH2O; return { waarde: nw, sf, tol: halfSf(nw, sf), fouten:[[mw * MH2O, 'Deel de massa door de molaire massa, niet vermenigvuldigen.']], antwoord: () => `${br(fmtM(mw) + ' g', '18,02 g mol⁻¹')} = ${fmt(nw, sf)} mol` }; }),
+      labGetal(`Hoeveel mol ${zz.naam} blijft er over?`, 'mol', `Massa zout = laatste weging − leeg kroesje. Deel door de molaire massa van ${zz.naam} zonder water (${mmTxt(zz.f)}).`, m => { const mz = r2(m.mNa - m.mLeeg), sf = sfMassa(mz), nz = mz / Mz; return { waarde: nz, sf, tol: halfSf(nz, sf), fouten:[[m.mNa / Mz, 'Trek eerst de massa van het lege kroesje af.'], [mz / (Mz + n * MH2O), 'Na verhitten is het kristalwater weg: gebruik de molaire massa van het zout zonder water.']], antwoord: () => `${br(fmtM(mz) + ' g', mmTxt(zz.f))} = ${fmt(nz, sf)} mol` }; }),
+      labGetal('Bereken <i>x</i>.', '', 'x = aantal mol water gedeeld door aantal mol zout.', m => { const mw = r2(m.mVoor - m.mNa), mz = r2(m.mNa - m.mLeeg), sw = sfMassa(mw), sz = sfMassa(mz), sf = Math.min(sw, sz), nw = mw / MH2O, nz = mz / Mz, x = nw / nz; return { waarde: x, sf, tol: halfSf(x, sf) + 0.02 * x, fouten:[[nz / nw, 'Je hebt de breuk omgedraaid: x is het aantal mol water per mol zout.']], antwoord: () => `x = ${br(fmt(nw, sw) + ' mol', fmt(nz, sz) + ' mol')} = ${fmt(x, sf)}` }; }),
+      labOordeelStap()],
+    naKlaar: () => { const m = LABM(); return m ? `Het hydraat was ${hydNaam(zz, n)}: x = ${n}.` : ''; } };
+}
+/* constante massa: wat doe je nu? */
+function constantMK(){
+  const [k, a, n] = kies(LAB_HYD), zz = zout(ION[k], ION[a]), Mz = molmassa(zz.f);
+  const mK = r2(rnd(17, 24)), mH = rnd(2.0, 3.0), mZ = mH * Mz / (Mz + n * MH2O);
+  const eind = r2(mK + mZ), w1 = r2(eind + rnd(0.12, 0.3)), constant = Math.random() < 0.5;
+  const w2 = constant ? eind : r2(eind + rnd(0.06, 0.1)), w3 = constant ? eind : r2(w2 - rnd(0.02, 0.04));
+  const rij = [w1, w2, w3];
+  return { titel:'Constante massa', doel:1,
+    vraag:`Een leerling verhit ${zz.naam}-hydraat. Na elke keer verhitten laat ze het kroesje afkoelen en weegt ze:<br>na verhitten 1: ${fmtM(rij[0])} g · na verhitten 2: ${fmtM(rij[1])} g · na verhitten 3: ${fmtM(rij[2])} g`,
+    stappen:[kzStap('Wat doet ze nu?', [
+      { html:`Klaar: ze rekent met ${fmtM(rij[2])} g`, g: constant, fb:'De laatste twee wegingen zijn niet gelijk: er verdampt nog water.' },
+      { html:'Nog een keer verhitten, laten afkoelen en wegen', g: !constant, fb:'De laatste twee wegingen zijn al gelijk: de massa is constant.' },
+      { html:`Klaar: ze rekent met het gemiddelde van de laatste twee wegingen`, g:false, fb:'Een gemiddelde helpt niet: zolang de massa nog daalt, zit er nog water in.' },
+      { html:`Klaar: ze rekent met ${fmtM(rij[0])} g`, g:false, fb:'Na de eerste keer verhitten zit er vaak nog water in. Kijk naar de laatste twee wegingen.' }], { vast:true })] };
+}
+/* meetfouten */
+const MF_BASIS = [
+  ['A', 'Bij het indampen spat er wat zout uit het schaaltje.', 1, 'Je weegt minder zout dan er in de oplossing zat, dus minder mol: de molariteit wordt te laag.'],
+  ['A', 'Je weegt het schaaltje met zout terwijl het nog warm is. De balans geeft dan een te lage waarde.', 1, 'De massa zout lijkt kleiner, dus minder mol: de molariteit wordt te laag.'],
+  ['A', 'Je stopt met indampen voordat de massa constant is.', 0, 'Er zit nog water bij het zout, dus de massa zout lijkt groter: de molariteit wordt te hoog.'],
+  ['B', 'Je stopt met verhitten voordat de massa constant is.', 1, 'Er zit nog water in: je meet te weinig water en te veel zout. Minder mol water per mol zout, dus x wordt te laag.'],
+  ['B', 'Tijdens het verhitten spat er wat uit het kroesje.', 0, 'Het massaverlies lijkt groter, dus je meet te veel water en te weinig zout: x wordt te hoog.']];
+const MF_VERDIEP = [
+  ['A', 'Het schaaltje was nog nat toen je het leeg woog. Bij het indampen verdampt dat water ook.', 1, 'Het lege schaaltje lijkt te zwaar, dus de massa zout lijkt te klein: de molariteit wordt te laag.'],
+  ['A', 'De automatische pipet geeft 9,8 mL in plaats van 10,0 mL, maar je rekent met 10,0 mL.', 1, 'Er zit minder zout in het schaaltje dan bij 10,0 mL, maar je deelt door 10,0 mL: de molariteit wordt te laag.'],
+  ['A', 'Je laat het schaaltje afkoelen op een natte labtafel. Bij het wegen hangt er nog water aan de onderkant.', 0, 'De laatste weging is te zwaar, dus de massa zout lijkt te groot: de molariteit wordt te hoog.'],
+  ['B', 'Het kroesje was nog nat toen je het leeg woog. Bij het verhitten verdampt dat water ook.', 0, 'Het lege kroesje lijkt te zwaar, dus je meet te weinig zout. Het extra water telt mee als kristalwater. Allebei maken x te hoog.'],
+  ['B', 'In het hydraat zat ook wat zand. Zand verandert niet bij verhitten.', 1, 'Het zand telt mee als zout: je meet te veel zout. Minder mol water per mol zout, dus x wordt te laag.'],
+  ['B', 'Je woog het lege kroesje terwijl het nog warm was. De balans gaf een te lage waarde.', 1, 'Het lege kroesje lijkt te licht, dus de massa zout lijkt te groot. Het massaverlies klopt wel. Dus x wordt te laag.']];
+function meetfout(pool){
+  const [p, sit, juist, uitleg] = kies(pool), A = p === 'A';
+  return { titel:'Meetfout', doel:4, vraag:`${A ? 'Je bepaalt de molariteit van een zoutoplossing door 10,0 mL in te dampen.' : 'Je bepaalt <i>x</i> in een hydraat door het te verhitten.'} ${sit}`,
+    stappen:[kzStap(`Wordt ${A ? 'de berekende molariteit' : 'de berekende <i>x</i>'} te hoog, te laag, of heeft het geen invloed?`, ['te hoog', 'te laag', 'geen invloed'].map((h, j) => ({ html:h, g: j === juist, fb: j === 2 ? 'Bedenk welke massa door deze fout te groot of te klein wordt.' : 'Nog niet goed. Bedenk welke massa te groot of te klein wordt, en werk dat door in je berekening.' })), { vast:true, goedMsg:'Goed! ' + uitleg })] };
+}
+/* x uit het massapercentage water */
+function xUitPercentage(){
+  const [k, a, n] = kies(LAB_HYD), zz = zout(ION[k], ION[a]), Mz = molmassa(zz.f);
+  const pct = Math.round(n * MH2O / (Mz + n * MH2O) * 1000) / 10, pz = r2(100 - pct);
+  const nw = pct / MH2O, nz = pz / Mz, x = nw / nz;
+  return { titel:'x uit het massapercentage', doel:3,
+    vraag:`Het massapercentage water in <span class="f">${subHTML(zz.f)}·<i>x</i>H<sub>2</sub>O</span> is ${komma(pct.toFixed(1))}%. Bereken <i>x</i>.`,
+    stappen:[
+      getalStap({ vr:'Hoeveel mol water zit er in 100 g hydraat?', waarde: nw, eenheid:'mol', sf:3, tol: halfSf(nw, 3), hint:'In 100 g hydraat zit ' + komma(pct.toFixed(1)) + ' g water. Deel door 18,02 g mol⁻¹.', antwoord: () => `${br(komma(pct.toFixed(1)) + ' g', '18,02 g mol⁻¹')} = ${fmt(nw, 3)} mol` }),
+      getalStap({ vr:`Hoeveel mol ${zz.naam} zit er in 100 g hydraat?`, waarde: nz, eenheid:'mol', sf:3, tol: halfSf(nz, 3), hint:`De rest is zout: 100 g − ${komma(pct.toFixed(1))} g. Deel door ${mmTxt(zz.f)}.`, fouten:[[pct / Mz, 'Gebruik de massa zout, niet de massa water.']], antwoord: () => `${br(komma(pz.toFixed(1)) + ' g', mmTxt(zz.f))} = ${fmt(nz, 3)} mol` }),
+      getalStap({ vr:'Bereken <i>x</i>.', waarde: x, eenheid:'', sf:3, tol: halfSf(x, 3) + 0.02 * x, fouten:[[nz / nw, 'Je hebt de breuk omgedraaid: x is het aantal mol water per mol zout.']], hint:'x = mol water gedeeld door mol zout.', antwoord: () => `x = ${br(fmt(nw, 3) + ' mol', fmt(nz, 3) + ' mol')} = ${fmt(x, 3)}` })] };
+}
+/* molariteit uit wegingen (met keuze van de juiste weging) */
+function molariteitWegingen(exit){
+  const [k, a] = kies(LAB_OPL), zz = zout(ION[k], ION[a]), Mz = molmassa(zz.f);
+  const V = kies([20.0, 25.0]), mK = r2(rnd(28, 40)), mz = r2(rnd(1.2, 2.4)), eind = r2(mK + mz);
+  const w1 = r2(eind + rnd(0.06, 0.14)), w2 = eind, w3 = eind;
+  const sf = Math.min(3, sfMassa(mz)), n = mz / Mz, c = n / (V / 1000);
+  return { titel:'Molariteit uit wegingen', doel:[1, 2],
+    vraag:`Een leerling dampt ${komma(V.toFixed(1))} mL ${zz.naam}-oplossing in tot constante massa.<br>leeg schaaltje: ${fmtM(mK)} g · na indampen 1: ${fmtM(w1)} g · na indampen 2: ${fmtM(w2)} g · na indampen 3: ${fmtM(w3)} g<br>Bereken de molariteit van de oplossing.`,
+    stappen:[
+      getalStap({ vr:`Hoeveel gram ${zz.naam} zat er in de oplossing?`, waarde: mz, eenheid:'g', sf: sfMassa(mz), fouten:[[w1 - mK, 'Na de eerste keer indampen zat er nog water bij. Gebruik een weging bij constante massa.']], hint:'Gebruik de massa bij constante massa en trek het lege schaaltje eraf.', antwoord: () => `${fmtM(eind)} g − ${fmtM(mK)} g = ${fmtM(mz)} g` }),
+      getalStap({ vr:'Bereken de molariteit.', waarde: c, eenheid:'mol L⁻¹', sf, tol: halfSf(c, sf) + 0.01 * c, fouten:[[n / V, 'Reken het volume om naar liter.'], [(w1 - mK) / Mz / (V / 1000), 'Na de eerste keer indampen zat er nog water bij.']], hint:'Eerst het aantal mol (massa gedeeld door molaire massa), dan delen door het volume in liter.', antwoord: () => `n = ${br(fmtM(mz) + ' g', mmTxt(zz.f))} = ${fmt(n, sf)} mol; molariteit = ${br(fmt(n, sf) + ' mol', komma((V / 1000).toFixed(4)) + ' L')} = ${fmt(c, sf)} mol L⁻¹` })] };
+}
+/* ★ welk metaal? */
+function welkMetaal(){
+  const [k, a, n] = kies([['Mg','SO4',7],['Fe2','SO4',7],['Cu','SO4',5],['Ca','Cl',2]]), zz = zout(ION[k], ION[a]);
+  const Mh = molmassa(zz.f) + n * MH2O, pct = Math.round(n * MH2O / Mh * 1000) / 10;
+  const anF = a === 'Cl' ? 'Cl2' : 'SO4', anM = molmassa(anF), Mhb = n * MH2O / (pct / 100), MX = Mhb - anM - n * MH2O;
+  const metalen = [['Mg','magnesium'],['Ca','calcium'],['Fe2','ijzer'],['Cu','koper'],['Ba','barium']];
+  const disp = a === 'Cl' ? 'XCl<sub>2</sub>' : 'XSO<sub>4</sub>';
+  return { titel:'Welk metaal?', ster:true, doel:3,
+    vraag:`Een hydraat <span class="f">${disp}·${n}H<sub>2</sub>O</span> bevat ${komma(pct.toFixed(1))} massaprocent water. X is een metaal; het ion heeft een lading van 2+. Welk metaal is X?`,
+    stappen:[
+      getalStap({ vr:'Bereken de molaire massa van het hydraat.', waarde: Mhb, eenheid:'g mol⁻¹', sf:3, tol: 0.01 * Mhb, hint:`${n} mol water (${komma((n * MH2O).toFixed(2))} g) is ${komma(pct.toFixed(1))}% van de molaire massa van het hydraat.`, antwoord: () => `${br(komma((n * MH2O).toFixed(2)) + ' g mol⁻¹', komma((pct / 100).toFixed(3)))} = ${fmt(Mhb, 3)} g mol⁻¹` }),
+      getalStap({ vr:'Bereken de atoommassa van X.', waarde: MX, eenheid:'u', sf:3, tol: 0.03 * MX + 1.5, hint:`Trek ${a === 'Cl' ? 'twee chlooratomen' : 'het sulfaation'} en het water af van de molaire massa van het hydraat.`, antwoord: () => `${fmt(Mhb, 3)} − ${komma(anM.toFixed(2))} − ${komma((n * MH2O).toFixed(2))} = ${fmt(MX, 3)} u` }),
+      kzStap('Welk metaal is X?', metalen.map(([id, nm]) => ({ html:nm, g: id === k, fb:'Vergelijk je atoommassa met de atoommassa’s in Binas tabel 99.' })), { vast:true })] };
+}
+/* exit: x uit wegingen, de juiste weging zelf kiezen */
+function exitX(){
+  const [k, a, n] = kies(LAB_HYD), zz = zout(ION[k], ION[a]), Mz = molmassa(zz.f);
+  const mK = r2(rnd(17, 24)), mH = rnd(2.2, 3.0), mZ = mH * Mz / (Mz + n * MH2O), voor = r2(mK + mH), eind = r2(mK + mZ);
+  const w1 = r2(eind + rnd(0.10, 0.25)), mw = r2(voor - eind), mz = r2(eind - mK), sw = sfMassa(mw), sz = sfMassa(mz), sf = Math.min(sw, sz);
+  const nw = mw / MH2O, nz = mz / Mz, x = nw / nz;
+  return { titel:'Kristalwater bepalen', doel:[1, 3],
+    vraag:`Een leerling verhit <span class="f">${subHTML(zz.f)}·<i>x</i>H<sub>2</sub>O</span>.<br>leeg kroesje: ${fmtM(mK)} g · kroesje met hydraat: ${fmtM(voor)} g · na verhitten 1: ${fmtM(w1)} g · na verhitten 2: ${fmtM(eind)} g · na verhitten 3: ${fmtM(eind)} g<br>Bereken <i>x</i>. Voer de volgende opdrachten uit.`,
+    stappen:[
+      getalStap({ vr:'Bereken de massa kristalwater.', waarde: mw, eenheid:'g', sf: sw, fouten:[[voor - w1, 'Na de eerste keer verhitten zat er nog water in.']], antwoord: () => `${fmtM(voor)} g − ${fmtM(eind)} g = ${fmtM(mw)} g` }),
+      getalStap({ vr:`Bereken het aantal mol ${zz.naam}.`, waarde: nz, eenheid:'mol', sf: sz, tol: halfSf(nz, sz), fouten:[[mz / (Mz + n * MH2O), 'Na verhitten is het kristalwater weg: gebruik de molaire massa van het zout zonder water.'], [eind / Mz, 'Trek eerst de massa van het lege kroesje af.']], antwoord: () => `${br(fmtM(mz) + ' g', mmTxt(zz.f))} = ${fmt(nz, sz)} mol` }),
+      getalStap({ vr:'Bereken <i>x</i>.', waarde: x, eenheid:'', sf, tol: halfSf(x, sf) + 0.02 * x, fouten:[[nz / nw, 'Je hebt de breuk omgedraaid.']], antwoord: () => `x = ${br(fmt(nw, sw) + ' mol', fmt(nz, sz) + ' mol')} = ${fmt(x, sf)}` })] };
+}
+
+const TYPTIP_LAB = `<ul><li>Een getal typ je met een komma of een punt: <code>0,0125</code>. De eenheid staat al achter het vak.</li><li>Geef je antwoord in het juiste aantal significante cijfers.</li><li>Je wegingen staan in het logboek onder de simulatie.</li></ul><span>Een typfout telt niet als poging, ook niet in het exit-ticket.</span>`;
+WPS.push({
+  id:'indampen-5v', titel:'Indampen en kristalwater', par:'5V · voorbereiding PO', sim: SIM6, typtip: TYPTIP_LAB,
+  doelen:['Ik kan een oplossing indampen en een hydraat verhitten tot constante massa.', 'Ik kan uit de massa van het zout het aantal mol en de molariteit berekenen.', 'Ik kan uit gemeten massa’s de x in een hydraat berekenen.', 'Ik kan beredeneren hoe een meetfout doorwerkt in de molariteit of in x.'],
+  uitleg: () => `
+    <p>In de PO bepaal je massa’s door te wegen. In de simulatie rechts oefen je twee bepalingen: een oplossing indampen en een hydraat verhitten. Je logboek houdt je wegingen bij; noteer ze ook in je schrift.</p>
+    <h3>Verhitten tot constante massa</h3>
+    <ul><li>Weeg eerst het lege schaaltje of kroesje.</li>
+    <li>Verhit, laat afkoelen op de tafel en weeg. Weeg niet warm: de balans geeft dan een te lage waarde.</li>
+    <li>Herhaal tot twee wegingen na elkaar gelijk zijn. Pas dan is al het water weg.</li>
+    <li>Verwarm zacht als het bijna droog is, anders spat er zout weg.</li></ul>
+    <h3>Indampen: de molariteit</h3>
+    <p>Massa zout = laatste weging − leeg schaaltje. Deel door de molaire massa: dat is het aantal mol. Deel het aantal mol door het volume in liter: dat is de molariteit.</p>
+    <h3>Kristalwater: <i>x</i></h3>
+    <p>Massa water = kroesje met hydraat − laatste weging. Massa zout = laatste weging − leeg kroesje. Reken beide om naar mol. <i>x</i> is het aantal mol water gedeeld door het aantal mol zout.</p>
+    <h3>Meetfouten</h3>
+    <p>Bedenk welke gemeten massa door de fout te groot of te klein wordt, en werk dat door in je berekening.</p>`,
+  voorbeeld: {
+    vraag: 'Een leerling verhit magnesiumsulfaat-hydraat (MgSO<sub>4</sub>·<i>x</i>H<sub>2</sub>O). Leeg kroesje: 20,14 g. Kroesje met hydraat: 22,60 g. Na verhitten 1: 21,46 g; na verhitten 2: 21,34 g; na verhitten 3: 21,34 g. Bereken <i>x</i>.',
+    stappen: [
+      'Constante massa: de laatste twee wegingen zijn gelijk, dus je rekent met <b>21,34 g</b>.',
+      'Massa water = 22,60 g − 21,34 g = 1,26 g. Massa magnesiumsulfaat = 21,34 g − 20,14 g = 1,20 g.',
+      `n(H<sub>2</sub>O) = ${br('1,26 g', '18,02 g mol⁻¹')} = 0,0699 mol &nbsp; n(MgSO<sub>4</sub>) = ${br('1,20 g', '120,37 g mol⁻¹')} = 0,00997 mol`,
+      `x = ${br('0,0699 mol', '0,00997 mol')} = 7,01, dus MgSO<sub>4</sub>·7H<sub>2</sub>O`
+    ],
+    bijStap(n){ if (n === 1) SIM6.vrij('B', LAB_HYD[1]); }
+  },
+  maakSerie(){
+    const B = o => Object.assign(o, { fase:'basis' }), V = o => Object.assign(o, { fase:'verdieping' });
+    return [B(proefA()), B(proefB()), B(constantMK()), B(meetfout(MF_BASIS)),
+      V(xUitPercentage()), V(meetfout(MF_VERDIEP)), V(molariteitWegingen()), welkMetaal()];
+  },
+  exitSerie(){ return [exitX(), molariteitWegingen(true), meetfout(MF_VERDIEP)]; }
+});
+
 /* ---------- simulatie: balkenmodel (aanwezig tegenover nodig, gram naast mol, rendement) ---------- */
 const SIM5 = {
   init(host){
@@ -3437,7 +3863,7 @@ splitsWerkplaats('reacties', [
 ]);
 open(0);
 requestAnimationFrame(lus);
-if (new URLSearchParams(location.search).has('testmodus')) window.__zi = { WPS, PER_WP, STAAT, LOG: () => LOG, maakCode, exitP, curP };
+if (new URLSearchParams(location.search).has('testmodus')) window.__zi = { WPS, PER_WP, STAAT, LOG: () => LOG, maakCode, exitP, curP, SIM6 };
 })();
 </script>
 </body>
