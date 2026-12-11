@@ -148,6 +148,12 @@ a.btn{display:inline-block;text-decoration:none}
 .fb{margin-top:8px;padding:8px 11px;border-radius:8px;font-size:14px;display:none}
 .fb.toon{display:block}
 .fb.goed{background:var(--goedbg);color:#255c3d}
+.mijnfout{margin:6px 0 4px;padding:7px 10px;border-left:3px solid #b4532a;background:var(--foutbg);border-radius:4px;font-size:14px}
+.mijnfout .mfin{text-decoration:line-through;text-decoration-color:#b4532a;margin-right:8px}
+.mijnfout .mfmsg{display:block;color:#7c2c22;font-size:13px;margin-top:3px}
+.mflab{display:inline-block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#7c2c22;margin-right:8px;font-weight:600}
+.mflab.goedlab{color:#2a6b45}
+.leegcode{margin:10px 0;padding:10px 12px;border-left:4px solid #b4532a;background:var(--foutbg);color:#7c2c22;border-radius:4px}
 .fb.fout{background:var(--foutbg);color:#7c2c22}
 .fb.hint{background:var(--hint);color:#6b4d12}
 .fb.typ{background:#e8eef6;color:#2b4a6b;border:1px dashed #8aa3c0}
@@ -898,7 +904,7 @@ function renderOpdracht(w, p){
   o.stappen.forEach((st, k) => {
     const dicht = k > s.stap, goed = k < s.stap || s.klaar;
     h += `<div class="stap ${dicht ? 'dicht' : ''} ${goed ? 'goed' : ''}" data-k="${k}">${o.stappen.length > 1 ? `<span class="n">${goed ? '✓' : k + 1}</span>` : ''}<div class="inh">
-      <div class="vr">${st.vr}</div>${goed ? `<div class="antw">${st.antwoord()}</div>` : `<div class="inv">${invoerHTML(st, k)}</div>`}
+      <div class="vr">${st.vr}</div>${goed ? antwHTML(s, st, k) : `<div class="inv">${invoerHTML(st, k)}</div>`}
       <div class="fb" id="fb${k}"></div></div></div>`;
   });
   if (s.klaar){
@@ -949,12 +955,19 @@ function koppelOpdracht(w, p){
     if (p.exit) return;
     $(`[data-hint="${k}"]`).onclick = () => { const fb = $('#fb' + k); fb.className = 'fb toon hint'; fb.innerHTML = st.hint; logEv(w, p, k, 'h', '', 0, ''); };
     $(`[data-toon="${k}"]`).onclick = () => {
-      s.getoond = true; const fb = $('#fb' + k); fb.className = 'fb toon hint'; fb.innerHTML = 'Antwoord: ' + st.antwoord();
+      s.getoond = true; (s.toon = s.toon || {})[k] = 1; const fb = $('#fb' + k); fb.className = 'fb toon hint'; fb.innerHTML = 'Antwoord: ' + st.antwoord();
       logEv(w, p, k, 'a', '', 0, '');
       setTimeout(() => stapGoed(w, p, k), 1400);
     };
     if ((s.pogingen[k] || 0) >= 2) $(`[data-toon="${k}"]`).style.display = '';
   });
+}
+/* afgeronde stap: bij een getoond antwoord (of fout in het exit-ticket) blijft je eigen antwoord zichtbaar */
+function antwHTML(s, st, k){
+  const m = s.mijn && s.mijn[k], fout = m && ((s.toon && s.toon[k]) || (s.fout && s.fout[k]));
+  if (!fout) return `<div class="antw">${st.antwoord()}</div>`;
+  return `<div class="mijnfout"><span class="mflab">Jouw antwoord</span><span class="mfin">${m.f && /[A-Z][a-z]?\d|->|\((aq|s|l|g)\)/.test(m.t) ? mooi(m.t) : esc(m.t)}</span>${m.msg ? `<span class="mfmsg">${m.msg}</span>` : ''}</div>
+    <div class="antw"><span class="mflab goedlab">Goed antwoord</span>${st.antwoord()}</div>`;
 }
 function invoerTekst(st, v){
   if (st.type === 'tekst' || st.type === 'getal') return v;
@@ -984,6 +997,7 @@ function controleer(w, p, k){
     if (vf){ logEv(w, p, k, 'v', invoerTekst(st, waarde), false, vf); fb.className = 'fb toon typ'; fb.innerHTML = '<b>Typfout:</b> ' + vf + ' Pas het aan en klik opnieuw op Controleer.'; return; }
   }
   logEv(w, p, k, 'c', invoerTekst(st, waarde), r.ok, r.ok ? '' : r.msg);
+  if (!r.ok) (s.mijn = s.mijn || {})[k] = { t: invoerTekst(st, waarde), f: (st.type === 'tekst' && !st.getal), msg: r.msg || '' };
   if (p.exit){
     if (r.ok){ fb.className = 'fb toon goed'; fb.innerHTML = 'Goed.'; setTimeout(() => stapGoed(w, p, k), 650); }
     else { s.fout[k] = 1; fb.className = 'fb toon fout'; fb.innerHTML = 'Niet goed. Het juiste antwoord: ' + st.antwoord(); $(`[data-ctl="${k}"]`).disabled = true; setTimeout(() => stapGoed(w, p, k), 2600); }
@@ -2431,7 +2445,7 @@ async function maakCode(wpId){
   const ev = LOG.ev.filter(e => e[1] === wpId);
   const keys = [], ctx = [];
   const kev = ev.map(e => { const key = e[1] + '|' + e[2]; let i = keys.indexOf(key); if (i < 0){ i = keys.length; keys.push(key); ctx.push(LOG.ctx[key] || null); } const ok = echt(e); return [e[0], i, e[3], e[4], e[5], e[6], ok ? e[7] : 0, ok ? e[8] : '⚠ logboek aangepast: niet door de tool gecontroleerd']; });
-  const pakket = { v:2, vd: ev.filter(e => !echt(e)).length, tool:'RE', tn:'Reacties en energie', wpn: Object.fromEntries(WPS.map(w => [w.id, w.titel])), les: Object.fromEntries(WPS.map(w => [w.id, lesNaam(w)])), dl: Object.fromEntries(WPS.filter(w => w.doelen && w.doelen.length).map(w => [w.id, labelsVan(w).map(l => l[0])])), nb: NIV.basis, kc: STAAT.klascode || '', t0: LOG.t0, keys, ctx, ev: kev };
+  const pakket = { v:2, vd: ev.filter(e => !echt(e)).length, tool:'RE', tn:'Reacties en energie', wpn: Object.fromEntries(WPS.map(w => [w.id, w.titel])), les: Object.fromEntries(WPS.map(w => [w.id, lesNaam(w)])), dl: Object.fromEntries(WPS.filter(w => w.doelen && w.doelen.length).map(w => [w.id, labelsVan(w).map(l => l[0])])), nb: NIV.basis, kc: STAAT.klascode || '', t0: LOG.t0, tm: Date.now(), keys, ctx, ev: kev };
   const body = await comprimeer(JSON.stringify(pakket));
   const chk = (hashStr(body) % 46656).toString(36).toUpperCase().padStart(3, '0');
   const MAX = 3900, n = Math.max(1, Math.ceil(body.length / MAX)), delen = [];
@@ -2452,7 +2466,7 @@ function toonInleveren(){
     <p class="klein" style="margin-top:24px;color:var(--grijs);font-size:13px">Je antwoorden worden alleen op deze laptop bewaard. <button class="btn g klein" id="ilwis">Logboek wissen</button></p></section><section class="simkol"></section></div>`;
   $('#ilmaak').onclick = async () => {
     const r = await maakCode($('#ilwp').value);
-    $('#ilcode').innerHTML = (r.delen.length > 1 ? `<p><b>Je code bestaat uit ${r.delen.length} delen.</b> Plak elk deel in een eigen vak in Forms.</p>` : '') +
+    $('#ilcode').innerHTML = (r.aantal === 0 ? `<div class="leegcode"><b>Let op: je code is leeg.</b> Er staan op deze laptop in deze browser geen antwoorden bij deze werkplaats. Heb je in een ander venster gewerkt, in een andere browser of via de link in Teams of SOMtoday? Open de tool dan op precies dezelfde manier als waarin je werkte en maak daar je code. Of kies hierboven de werkplaats waarin je hebt gewerkt.</div>` : '') + (r.delen.length > 1 ? `<p><b>Je code bestaat uit ${r.delen.length} delen.</b> Plak elk deel in een eigen vak in Forms.</p>` : '') +
       r.delen.map((d, i) => `<div class="deel"><b>${r.delen.length > 1 ? 'Deel ' + (i + 1) : 'Code'} (${r.aantal} antwoorden)</b><textarea readonly id="ilt${i}">${d}</textarea><button class="btn klein" data-kop="${i}">Kopieer</button></div>`).join('') +
       (heeftForms() ? `<p style="margin-top:14px"><a class="btn" href="${FORMS_URL}" target="_blank" rel="noopener">Open het inleverformulier ↗</a></p>` : '');
     const sv = samenvattingHTML(samenvatting($('#ilwp').value));
