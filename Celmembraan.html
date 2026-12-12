@@ -477,6 +477,7 @@ function bewaar(o){ try { localStorage.setItem(OPSLAG, JSON.stringify(o)); } cat
 
 /* ---------- logboek (voor de docent: antwoorden en foutenanalyse) ---------- */
 const LOGKEY = 'celmembraan-log-v1', KCKEY = 'celmembraan-klascode';
+/* klas-auto */ const KLAS_AUTO = (() => { try { const m = document.cookie.match(/(?:^|;\s*)ct_klas=([^;]+)/); return m ? decodeURIComponent(m[1]).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 12) : ''; } catch (e){ return ''; } })();
 function nieuwLog(){ return { t0: Date.now(), ev: [], ctx: {}, zv: 1 }; }
 let LOG = (() => { try { const l = JSON.parse(localStorage.getItem(LOGKEY)); return l && l.ev ? l : nieuwLog(); } catch (e){ return nieuwLog(); } })();
 /* elke gebeurtenis krijgt een zegel: wie het logboek in de browser aanpast, valt op bij het inleveren */
@@ -544,7 +545,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
    Algemene opbouw: zijbalk, werkplaats, voorbeeld, opdrachten in stappen
    ===================================================================== */
 const WPS = [];
-const STAAT = { wp:0, tab:'uitleg', voortgang: laad(), klascode: (() => { try { return localStorage.getItem(KCKEY) || ''; } catch (e){ return ''; } })() };
+const STAAT = { wp:0, tab:'uitleg', voortgang: laad(), klascode: KLAS_AUTO || (() => { try { return localStorage.getItem(KCKEY) || ''; } catch (e){ return ''; } })() };
 const PER_WP = {};             /* per werkplaats: { serie, idx, st:[{stap, goed:[], getoond, pogingen}] } */
 let SIM = null;
 
@@ -1400,7 +1401,7 @@ document.addEventListener('keydown', e => {
   if (knop){ e.preventDefault(); knop.click(); }
 });
 $('#beamerknop').onclick = () => document.body.classList.toggle('beamer');
-function toonKc(){ $('#kcinfo').textContent = STAAT.klascode ? 'Klascode: ' + STAAT.klascode + ' (iedereen dezelfde opdrachten)' : ''; $('#kcin').value = STAAT.klascode; }
+function toonKc(){ $('#kcinfo').textContent = STAAT.klascode ? (KLAS_AUTO ? 'Klas ' + STAAT.klascode + ' (via je inlog)' : 'Klascode: ' + STAAT.klascode + ' (iedereen dezelfde opdrachten)') : ''; $('#kcin').value = STAAT.klascode; const kc = $('#kcin') && $('#kcin').parentElement; if (KLAS_AUTO && kc) kc.style.display = 'none'; }
 $('#kcknop').onclick = () => {
   const c = $('#kcin').value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 12);
   if (c === STAAT.klascode) return;

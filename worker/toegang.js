@@ -180,7 +180,11 @@ async function verwerk(request, env, next) {
     return pagina('Niet ingesteld', `<h1>Nog niet ingesteld</h1><p>${fouten.join('<br>')}</p><p class="klein">Gevonden instellingen: ${namen}</p>`, 503);
   }
 
-  if (pad === UITLOG) return doorsturen(INLOG, wisCookie());
+  if (pad === UITLOG) {
+    const r = doorsturen(INLOG, wisCookie());
+    r.headers.append('Set-Cookie', 'ct_klas=; Path=/; Max-Age=0; Secure; SameSite=Lax');
+    return r;
+  }
 
   // Inloggen via een link met ?k=CODE
   if (url.searchParams.has('k')) {
@@ -220,6 +224,14 @@ async function verwerk(request, env, next) {
   const res = new Response(antwoord.body, antwoord);
   res.headers.set('X-Robots-Tag', 'noindex, nofollow');
   res.headers.set('Cache-Control', 'private, no-cache');
+  // De tools lezen de klas uit dit (leesbare) cookie en gebruiken die als klascode.
+  const klas = wie.rol === 'leerling' ? wie.naam : '';
+  const nu = ((request.headers.get('Cookie') || '').match(/(?:^|;\s*)ct_klas=([^;]*)/) || [])[1] || '';
+  if (nu !== encodeURIComponent(klas)) {
+    res.headers.append('Set-Cookie', klas
+      ? `ct_klas=${encodeURIComponent(klas)}; Path=/; Max-Age=${DAGEN.leerling * 86400}; Secure; SameSite=Lax`
+      : 'ct_klas=; Path=/; Max-Age=0; Secure; SameSite=Lax');
+  }
   return res;
 }
 
