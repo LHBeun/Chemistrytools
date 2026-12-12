@@ -246,7 +246,7 @@ aside .voet button.voortgang{border-color:#6fae84;color:#cfe9d6}
 .lwel,.lwtool{background:#fff;border:1px solid var(--rand2);border-radius:7px;padding:5px 10px;font-size:14px;cursor:pointer;font-weight:600;color:var(--inkt2)}
 .lwel{min-width:38px;font-size:16px;font-weight:700}
 .lwel.on,.lwtool.on{background:var(--nacht);border-color:var(--nacht);color:#fff!important}
-.lwvel{background:#fff;border:1px solid var(--rand2);border-radius:12px;overflow:hidden;background-image:radial-gradient(circle,#e6e0d2 1px,transparent 1.2px);background-size:31px 31px;background-position:5px 14px}
+.lwvel{background:#fff;border:1px solid var(--rand2);border-radius:12px;overflow:hidden;}
 #lwsvg{display:block;width:100%;height:auto;touch-action:none;user-select:none;cursor:crosshair}
 #lwsvg.alleen{cursor:default}
 #lwsvg .lwhalo{fill:transparent}
@@ -681,7 +681,9 @@ const GROEP = { H:1, B:3, C:4, N:5, O:6, F:7, Si:4, P:5, S:6, Cl:7, Br:7 };
 const COVALENTIE = { H:1, B:3, C:4, Si:4, N:3, P:3, O:2, S:2, F:1, Cl:1, Br:1 };
 const PERIODE2 = new Set(['B','C','N','O','F']);
 const ELKLEUR = { H:'#4f4b43', C:'#2b2a27', N:'#2f5fa8', O:'#c0392b', F:'#2f8a5c', Cl:'#2f8a5c', Br:'#8a3b2a', S:'#a87800', P:'#c26a1b', B:'#7b5aa6', Si:'#6b6b6b' };
-const SCHAAL = 62, CX = 260, CY = 200;
+const SCHAAL = 62, STAP = SCHAAL / 2, CX = 8 * STAP, CY = 6 * STAP;
+const snap = v => Math.round(v / STAP) * STAP;
+const RASTER = (() => { let h = '<g class="raster">'; for (let x = STAP; x < 520; x += STAP) for (let y = STAP; y < 400; y += STAP) h += `<circle cx="${x}" cy="${y}" r="1.4" fill="#d9d1bf"/>`; return h + '</g>'; })();
 
 /* een deeltje: atomen [symbool, vrije paren, x, y] (eenheden), bindingen [i, j, orde] */
 function M(naam, fh, lading, atomen, bindingen){
@@ -936,7 +938,7 @@ const LEWIS = {
       if (!neer || !neer.at) return;
       const p = punt(e), dx = p.x - neer.p.x, dy = p.y - neer.p.y;
       if (!neer.sleep && Math.hypot(dx, dy) > 5){ neer.sleep = true; this.bewaarTerug(); }
-      if (neer.sleep){ const x = atoomVan(this.t, neer.at); x.x = Math.max(20, Math.min(500, neer.start.x + dx)); x.y = Math.max(20, Math.min(380, neer.start.y + dy)); this.teken(); }
+      if (neer.sleep){ const x = atoomVan(this.t, neer.at); x.x = Math.max(STAP, Math.min(16 * STAP, snap(neer.start.x + dx))); x.y = Math.max(STAP, Math.min(12 * STAP, snap(neer.start.y + dy))); this.teken(); }
     };
     svg.onpointerup = e => {
       if (!neer) return; const n = neer; neer = null;
@@ -955,8 +957,9 @@ const LEWIS = {
     if (tool === 'el'){
       if (n.at){
         const A = atoomVan(t, n.at), bez = richtingen(t, A);
-        const kand = [0, Math.PI / 2, Math.PI, -Math.PI / 2, Math.PI / 4, 3 * Math.PI / 4, -Math.PI / 4, -3 * Math.PI / 4].map(a => ({ a, x: A.x + Math.cos(a) * SCHAAL, y: A.y + Math.sin(a) * SCHAAL }))
-          .filter(c => c.x > 18 && c.x < 502 && c.y > 18 && c.y < 382);
+        const sx = snap(A.x), sy = snap(A.y);
+        const kand = [[2,0],[0,2],[-2,0],[0,-2],[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[-1,2],[1,-2],[-1,-2]].map(([p, q]) => ({ a: Math.atan2(q, p), x: sx + p * STAP, y: sy + q * STAP }))
+          .filter(c => c.x >= STAP && c.x <= 16 * STAP && c.y >= STAP && c.y <= 12 * STAP);
         let best = null, bs = -1;
         for (const c of kand){ const ruimte = Math.min(bez.length ? Math.min(...bez.map(b => hoekAfst(b, c.a))) * 40 : 200, ...t.a.filter(y => y.id !== A.id).map(y => Math.hypot(y.x - c.x, y.y - c.y))); if (ruimte > bs){ bs = ruimte; best = c; } }
         if (!best) return;
@@ -964,8 +967,7 @@ const LEWIS = {
         const id = this.nieuwId(); t.a.push({ id, s:this.el, x:best.x, y:best.y, lp:0, fc:0 }); t.b.push([A.id, id, 1]);
       } else if (!n.bd){
         this.bewaarTerug();
-        const sn = v => Math.round(v / (SCHAAL / 2)) * (SCHAAL / 2);
-        t.a.push({ id:this.nieuwId(), s:this.el, x: Math.max(20, Math.min(500, sn(n.p.x))), y: Math.max(20, Math.min(380, sn(n.p.y))), lp:0, fc:0 });
+        t.a.push({ id:this.nieuwId(), s:this.el, x: Math.max(STAP, Math.min(16 * STAP, snap(n.p.x))), y: Math.max(STAP, Math.min(12 * STAP, snap(n.p.y))), lp:0, fc:0 });
       }
     } else if (tool === 'bind'){
       if (n.at){
@@ -1012,7 +1014,7 @@ const LEWIS = {
       'lp+':'Klik op een atoom voor een extra vrij elektronenpaar.', 'lp-':'Klik op een atoom om een vrij elektronenpaar weg te halen.', plus:'Klik op een atoom om de formele lading 1 hoger te maken.', min:'Klik op een atoom om de formele lading 1 lager te maken.', gum:'Klik op een atoom om het weg te halen, of op een binding om die 1 lager te maken.' };
     $('#lwtip').textContent = this.alleen ? '' : (this.cfg && this.cfg.vast ? 'De structuur staat vast. Zet bij de atomen de formele ladingen. ' : '') + (T[this.tool] || '') + ' Slepen verplaatst een atoom.';
   },
-  teken(){ const s = $('#lwsvg'); if (!s) return; s.innerHTML = `<g class="raster"></g>` + lewisMarkup(this.t, { sel:this.sel }); s.classList.toggle('alleen', this.alleen); },
+  teken(){ const s = $('#lwsvg'); if (!s) return; s.innerHTML = RASTER + lewisMarkup(this.t, { sel:this.sel }); s.classList.toggle('alleen', this.alleen); },
   /* opdracht in het venster zetten (of kladblok) */
   opdracht(o, s){
     if (!this.host || !$('#lwsvg')) return;
@@ -1438,13 +1440,12 @@ WPS.push({
   voorbeeld: {
     vraag: `Geef de Lewisstructuur van ${nD(D.hcn)}.`,
     stappen: [
-      'Tel de valentie-elektronen: H 1 + C 4 + N 5 = <b>10</b>. Dat zijn 5 elektronenparen.',
-      'Skelet met enkele bindingen: H–C–N. Dat zijn 2 paren; er blijven er 3 over. Vul het buitenste atoom N aan tot een octet: 3 vrije paren. Zie het venster rechts.',
-      'Nu heeft C maar 4 elektronen om zich heen. Tekort: maak van twee vrije paren van N bindende paren. Zo ontstaat een drievoudige binding, met één vrij paar op N.',
-      'Controle: C en N hebben elk 8 elektronen om zich heen, H heeft er 2, en er zijn 10 elektronen getekend.'
+      'Tel de valentie-elektronen: H 1 + C 4 + N 5 = <b>10</b>.',
+      'Nodig: een duet om H en een octet om C en om N, samen 2 + 8 + 8 = <b>18</b> elektronen. Er zijn er 10, dus 18 − 10 = <b>8</b> elektronen worden gedeeld: 4 bindingen.',
+      'H heeft één binding. De andere 3 bindingen zitten tussen C en N: een drievoudige binding. Over: 10 − 8 = 2 elektronen, één vrij paar op N. Zie het venster rechts.',
+      'Controle: H heeft 2 elektronen om zich heen, C en N hebben er elk 8.'
     ],
     bijStap(n){
-      if (n === 2) LEWIS.toon(uitDoel(M('', '', 0, [H_(-1,0), ['C',0,0,0], ['N',3,1,0]], [[0,1,1],[1,2,1]])), 'Voorbeeld · stap 2');
       if (n >= 3) LEWIS.toon(uitDoel(D.hcn), 'Voorbeeld · ' + (n === 3 ? 'stap 3' : 'klaar'));
     }
   },
@@ -1488,14 +1489,14 @@ WPS.push({
   voorbeeld: {
     vraag: `Geef de Lewisstructuur van het ${nD(D.cn)}, met de formele ladingen.`,
     stappen: [
-      'Tel de elektronen: C 4 + N 5 = 9. De lading −1 betekent 1 elektron extra: <b>10</b> elektronen, dus 5 paren.',
-      'Elk atoom een octet: dat lukt alleen met een drievoudige binding, met op C en op N elk één vrij paar. Zie het venster rechts.',
-      'Formele lading van C: 4 − (2 + 3) = −1. Van N: 5 − (2 + 3) = 0. Zet de lading bij het C-atoom.',
-      'Controle: de som van de formele ladingen is −1, de lading van het ion.'
+      'Tel de elektronen: C 4 + N 5 = 9. De lading −1 betekent 1 elektron extra: <b>10</b> elektronen.',
+      'Voor een octet om beide atomen zijn 2 × 8 = <b>16</b> elektronen nodig. Er zijn er 10, dus 16 − 10 = <b>6</b> elektronen worden gedeeld: 3 bindingen, een drievoudige binding.',
+      'Over: 10 − 6 = 4 elektronen, dus 2 vrije paren: één op C en één op N. Zie het venster rechts.',
+      'Formele lading van C: 4 − (2 + 3) = −1. Van N: 5 − (2 + 3) = 0. De som is −1: de lading van het ion. Zet de lading bij het C-atoom.'
     ],
     bijStap(n){
-      if (n === 2) LEWIS.toon(uitDoel(D.cn, false), 'Voorbeeld · stap 2');
-      if (n >= 3) LEWIS.toon(uitDoel(D.cn), 'Voorbeeld · ' + (n === 3 ? 'stap 3' : 'klaar'));
+      if (n === 3) LEWIS.toon(uitDoel(D.cn, false), 'Voorbeeld · stap 3');
+      if (n >= 4) LEWIS.toon(uitDoel(D.cn), 'Voorbeeld · ' + (n === 4 ? 'stap 4' : 'klaar'));
     }
   },
   maakSerie(){
