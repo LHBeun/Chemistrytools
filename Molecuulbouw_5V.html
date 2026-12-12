@@ -266,6 +266,8 @@ svg.lwstat{display:inline-block;vertical-align:middle;max-width:100%;height:auto
 .tekst ol{margin:0 0 10px 22px;color:var(--inkt2)}.tekst ol li{margin-bottom:2px}
 .lwtipkol{display:flex;flex-direction:column;gap:4px}
 .lwnoot{font-size:12.5px;color:var(--grijs);font-style:italic}
+.vstab{border-collapse:collapse;margin:6px 0 12px;font-size:14px}.vstab th,.vstab td{border:1px solid var(--rand2);padding:4px 10px;text-align:left}.vstab th{background:#f6f2e8;font-weight:600}
+.pijlmeso{font-size:22px;margin:0 8px;vertical-align:middle;color:var(--inkt2)}
 
 </style>
 </head>
@@ -282,7 +284,7 @@ svg.lwstat{display:inline-block;vertical-align:middle;max-width:100%;height:auto
       <button id="inleverknop" class="inlever">Inleveren: maak je code</button>
       <button id="beamerknop">Beamerstand</button>
       <button id="resetknop">Voortgang wissen</button>
-      <div class="klein">Lewisstructuren, ionen en formele lading. Vorm en dipolen: Molecuulbouwer.</div>
+      <div class="klein">Lewis, lading, mesomerie, VSEPR en dipolen. In 3D bouwen: Molecuulbouwer.</div>
     </div>
   </aside>
   <main id="main"></main>
@@ -794,6 +796,7 @@ function lewisMarkup(t, o = {}){
     const bez = richtingen(t, x);
     const lpR = vrijeRichtingen(bez, x.lp || 0);
     const flR = x.fc ? vrijeRichtingen(bez.concat(lpR), 1, -Math.PI / 4)[0] : null;
+    const dR = x.d ? vrijeRichtingen(bez.concat(lpR, flR === null ? [] : [flR]), 1, -3 * Math.PI / 4)[0] : null;
     const sel = o.sel === x.id;
     h += `<g class="lwatoom" data-a="${x.id}">`;
     h += `<circle cx="${x.x}" cy="${x.y}" r="${r(x.s) + 7}" fill="transparent" class="lwhalo${sel ? ' sel' : ''}"/>`;
@@ -805,6 +808,10 @@ function lewisMarkup(t, o = {}){
     if (x.fc){
       const R = r(x.s) + 13, cx = x.x + Math.cos(flR) * R, cy = x.y + Math.sin(flR) * R;
       h += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="8.5" fill="#fff" stroke="${x.fc > 0 ? '#2f5fa8' : '#b4473a'}" stroke-width="1.4"/><text x="${cx.toFixed(1)}" y="${(cy + 0.5).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${Math.abs(x.fc) > 1 ? 10 : 13}" font-weight="700" fill="${x.fc > 0 ? '#2f5fa8' : '#b4473a'}">${ladKort(x.fc)}</text>`;
+    }
+    if (x.d){
+      const R = r(x.s) + 14, cx = x.x + Math.cos(dR) * R, cy = x.y + Math.sin(dR) * R;
+      h += `<text x="${cx.toFixed(1)}" y="${(cy + 0.5).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="700" font-style="italic" fill="${x.d > 0 ? '#2f5fa8' : '#b4473a'}">δ${x.d > 0 ? '+' : '−'}</text>`;
     }
     h += `</g>`;
   }
@@ -887,7 +894,7 @@ function ladingCheck(t, d){
   const teVeel = fout.filter(x => !flBerekend(t, x)).length;
   return { ok:false, msg:`Bij ${fout.length} atom${fout.length === 1 ? 'm' : 'en'} klopt de formele lading nog niet${teVeel === fout.length ? ': daar hoort geen lading' : ''}. Reken per atoom: valentie-elektronen − (vrije elektronen + aantal bindingen).` };
 }
-const lewisTekst = t => t && t.a.length ? boomCanon(t, volLabel).slice(0, 160) : '(leeg)';
+const lewisTekst = t => t && t.a.length ? (t.a.some(x => x.d) ? 'δ:' + t.a.map(x => x.s + (x.d > 0 ? '+' : x.d < 0 ? '-' : '0')).join(',') : boomCanon(t, volLabel)).slice(0, 160) : '(leeg)';
 
 /* ---------- stappen ---------- */
 function getalHeel(v){ const t = String(v || '').trim().replace(/[−–—]/g, '-').replace(/\s+/g, ''); if (!/^[-+]?\d+$/.test(t)) return null; return parseInt(t, 10); }
@@ -952,13 +959,29 @@ const LEWIS = {
       this.klik(n);
     };
     $('#lwterug').onclick = () => { if (this.alleen || !this.terug.length) return; const v = this.terug.pop(); this.t.a = v.a; this.t.b = v.b; this.sel = null; this.opslaan(); this.teken(); };
-    $('#lwwis').onclick = () => { if (this.alleen) return; this.bewaarTerug(); if (this.cfg && this.cfg.vast){ this.t.a.forEach(x => x.fc = 0); } else { this.t.a = []; this.t.b = []; } this.sel = null; this.opslaan(); this.teken(); };
+    $('#lwwis').onclick = () => { if (this.alleen) return; this.bewaarTerug(); const c = this.cfg || {};
+      if (c.delta) this.t.a.forEach(x => x.d = 0);
+      else if (c.grens && this.ster){ const kL = curO().stappen.findIndex(x => x.type === 'lewis'), st0 = uitDoel(curO().stappen[kL].start); this.t.a = st0.a; this.t.b = st0.b; this.ster.tek = this.t; }
+      else if (c.vast) this.t.a.forEach(x => x.fc = 0);
+      else { this.t.a = []; this.t.b = []; } this.sel = null; this.opslaan(); this.teken(); };
     this.opdracht(null);
   },
   bewaarTerug(){ this.terug.push(kopie(this.t)); if (this.terug.length > 60) this.terug.shift(); },
   nieuwId(){ return this.t.a.reduce((m, x) => Math.max(m, x.id), 0) + 1; },
   klik(n){
-    const t = this.t, tool = this.tool, vast = this.cfg && this.cfg.vast;
+    const t = this.t, tool = this.tool, c = this.cfg || {}, vast = c.vast;
+    if (c.delta){
+      if (!n.at) return; const A = atoomVan(t, n.at);
+      this.bewaarTerug(); A.d = !A.d ? 1 : A.d === 1 ? -1 : 0; this.opslaan(); this.teken(); return;
+    }
+    if (c.grens){
+      if (['el','gum'].includes(tool)) return;
+      if (tool === 'bind'){
+        if (!n.bd) return;
+        this.bewaarTerug(); const [p, q] = n.bd.split('-').map(Number), bb = t.b.find(x => x[0] === p && x[1] === q);
+        if (bb) bb[2] = bb[2] >= 3 ? 1 : bb[2] + 1; this.opslaan(); this.teken(); return;
+      }
+    }
     if (vast && !['plus','min'].includes(tool)) return;
     if (tool === 'el'){
       if (n.at){
@@ -1003,10 +1026,12 @@ const LEWIS = {
   opslaan(){ if (this.ster){ this.ster.tek = this.t; try { bewaarSeries(); } catch (e){} } },
   balk(){
     const c = this.cfg || {};
-    const els = c.vast ? [] : (c.el || TEKEN_EL);
-    const tools = c.vast ? [['plus','+ lading'],['min','− lading']] : [['bind','Binding'],['lp+','+ vrij paar'],['lp-','− vrij paar']].concat(c.lading ? [['plus','+ lading'],['min','− lading']] : []).concat([['gum','Gum']]);
-    if (c.vast && !['plus','min'].includes(this.tool)) this.tool = 'plus';
-    if (!c.vast && !c.lading && ['plus','min'].includes(this.tool)) this.tool = 'el';
+    const vastSk = c.vast || c.grens || c.delta;
+    const els = vastSk ? [] : (c.el || TEKEN_EL);
+    const tools = c.delta ? [['delta','δ+ / δ−']] : c.vast ? [['plus','+ lading'],['min','− lading']] : c.grens ? [['bind','Binding'],['lp+','+ vrij paar'],['lp-','− vrij paar'],['plus','+ lading'],['min','− lading']]
+      : [['bind','Binding'],['lp+','+ vrij paar'],['lp-','− vrij paar']].concat(c.lading ? [['plus','+ lading'],['min','− lading']] : []).concat([['gum','Gum']]);
+    if (!tools.some(([k]) => k === this.tool) && !(this.tool === 'el' && els.length)) this.tool = tools[0][0];
+    if (!c.vast && !c.grens && !c.lading && ['plus','min'].includes(this.tool)) this.tool = 'el';
     if (!els.includes(this.el)) this.el = els.includes('C') ? 'C' : els[0];
     $('#lwbalk').innerHTML = (els.length ? `<span class="lwgroep">${els.map(s => `<button class="lwel ${this.tool === 'el' && this.el === s ? 'on' : ''}" data-el="${s}" style="color:${ELKLEUR[s]}">${s}</button>`).join('')}</span>` : '')
       + `<span class="lwgroep">${tools.map(([k, l]) => `<button class="lwtool ${this.tool === k ? 'on' : ''}" data-tool="${k}">${l}</button>`).join('')}</span>`;
@@ -1017,8 +1042,10 @@ const LEWIS = {
   },
   tip(){
     const T = { el:`Klik in het venster voor een ${this.el}-atoom. Klik op een atoom om er een ${this.el}-atoom met een binding aan te zetten.`, bind:'Klik twee atomen na elkaar aan voor een binding. Klik op een binding voor een dubbele of drievoudige binding.',
-      'lp+':'Klik op een atoom voor een extra vrij elektronenpaar.', 'lp-':'Klik op een atoom om een vrij elektronenpaar weg te halen.', plus:'Klik op een atoom om de formele lading 1 hoger te maken.', min:'Klik op een atoom om de formele lading 1 lager te maken.', gum:'Klik op een atoom om het weg te halen, of op een binding om die 1 lager te maken.' };
-    $('#lwtip').textContent = this.alleen ? '' : (this.cfg && this.cfg.vast ? 'De structuur staat vast. Zet bij de atomen de formele ladingen. ' : '') + (T[this.tool] || '') + ' Slepen verplaatst een atoom.';
+      'lp+':'Klik op een atoom voor een extra vrij elektronenpaar.', 'lp-':'Klik op een atoom om een vrij elektronenpaar weg te halen.', plus:'Klik op een atoom om de formele lading 1 hoger te maken.', delta:'Klik op een atoom: δ+. Nog een keer: δ−. Nog een keer: niets.', min:'Klik op een atoom om de formele lading 1 lager te maken.', gum:'Klik op een atoom om het weg te halen, of op een binding om die 1 lager te maken.' };
+    const c = this.cfg || {};
+    const kop = c.vast ? 'De structuur staat vast. Zet bij de atomen de formele ladingen. ' : c.grens ? 'De atomen staan vast: verschuif alleen elektronen. Klik op een binding om die te veranderen. ' : c.delta ? 'De structuur staat vast. ' : '';
+    $('#lwtip').textContent = this.alleen ? '' : kop + ((c.grens && this.tool === 'bind') ? '' : (T[this.tool] || '')) + ' Slepen verplaatst een atoom.';
   },
   teken(){ const s = $('#lwsvg'); if (!s) return; s.innerHTML = RASTER + lewisMarkup(this.t, { sel:this.sel }); s.classList.toggle('alleen', this.alleen); },
   /* opdracht in het venster zetten (of kladblok) */
@@ -1031,12 +1058,17 @@ const LEWIS = {
       this.ster = null; this.t = this.kladblok; this.alleen = false;
       $('#lwkop').textContent = 'Kladblok'; $('#lwstatus').textContent = o ? 'teken gerust mee' : 'vrij tekenen';
     } else {
-      this.cfg = Object.assign({}, o.teken, { vast: kL >= 0 && o.stappen[kL].vast });
-      if (!s.tek){ s.tek = this.cfg.vast ? uitDoel(o.teken.vast, false) : { a:[], b:[] }; this.tool = this.cfg.vast ? 'plus' : 'el'; this.el = 'C'; }
+      const stL = kL >= 0 ? o.stappen[kL] : {};
+      this.cfg = Object.assign({}, o.teken, { vast: !!stL.vast, grens: !!stL.grens, delta: !!stL.delta });
+      if (!s.tek){
+        s.tek = stL.grens ? uitDoel(stL.start) : stL.delta ? uitDoel(stL.mol) : this.cfg.vast ? uitDoel(o.teken.vast, false) : { a:[], b:[] };
+        if (stL.delta) s.tek.a.forEach(x => x.d = 0);
+        this.tool = stL.delta ? 'delta' : stL.grens ? 'bind' : this.cfg.vast ? 'plus' : 'el'; this.el = 'C';
+      }
       this.ster = s; this.t = s.tek;
       this.alleen = kL < 0 || s.klaar || s.stap > kL;
       $('#lwkop').textContent = 'Tekenvenster';
-      $('#lwstatus').textContent = this.alleen ? (s.fout && s.fout[kL] ? 'jouw tekening' : '✓ klaar') : this.cfg.vast ? 'formele ladingen zetten' : 'teken hier je antwoord';
+      $('#lwstatus').textContent = this.alleen ? (s.fout && s.fout[kL] ? 'jouw tekening' : '✓ klaar') : this.cfg.vast ? 'formele ladingen zetten' : this.cfg.grens ? 'verschuif elektronen' : this.cfg.delta ? 'δ+ en δ− zetten' : 'teken hier je antwoord';
     }
     this.balk(); this.tip(); this.teken();
   },
@@ -1044,6 +1076,57 @@ const LEWIS = {
   toon(t, kop){ this.cfg = { el:[] }; this.ster = null; this.t = kopie(t); this.alleen = true; $('#lwkop').textContent = kop || 'Voorbeeld'; $('#lwstatus').textContent = ''; this.balk(); this.tip(); this.teken(); },
   waarde(){ return kopie(this.t); }
 };
+
+/* ---------- mesomerie: grensstructuren met vast skelet ---------- */
+function idGelijk(t, u){
+  if (t.a.length !== u.a.length) return false;
+  for (const x of t.a){ const y = atoomVan(u, x.id); if (!y || (x.lp || 0) !== (y.lp || 0) || (x.fc || 0) !== (y.fc || 0)) return false; }
+  const key = b => Math.min(b[0], b[1]) + '-' + Math.max(b[0], b[1]);
+  const mu = new Map(u.b.map(b => [key(b), b[2]]));
+  return t.b.length === u.b.length && t.b.every(b => mu.get(key(b)) === b[2]);
+}
+function grensCheck(t, start, doelen){
+  const s0 = uitDoel(start), key = b => Math.min(b[0], b[1]) + '-' + Math.max(b[0], b[1]);
+  const k0 = new Set(s0.b.map(key));
+  if (t.b.length !== s0.b.length || t.b.some(b => !k0.has(key(b)))) return { ok:false, msg:'Bij mesomerie blijven de atomen op hun plek en zitten dezelfde atomen aan elkaar. Je mag alleen de bindingen (enkel, dubbel, drievoudig), de vrije paren en de ladingen veranderen.' };
+  const e = t.a.reduce((q, x) => q + 2 * (x.lp || 0) + bindSom(t, x.id), 0);
+  if (e !== start.valentie) return { ok:false, msg:`Je tekening bevat nu ${e} elektronen, maar dat moeten er ${start.valentie} blijven. Bij het verschuiven verdwijnen er geen elektronen en komen er geen bij.` };
+  if (idGelijk(t, s0)) return { ok:false, msg:'Dit is nog dezelfde structuur als de gegeven structuur. Verschuif elektronen: bijvoorbeeld een vrij paar naar een binding, en een bindend paar naar een atoom.' };
+  for (const x of t.a){
+    if (x.s === 'H') continue;
+    const n = 2 * (x.lp || 0) + 2 * bindSom(t, x.id);
+    if (n > 8) return { ok:false, msg:`Een ${x.s}-atoom heeft nu ${n} elektronen om zich heen. Een atoom uit periode 2 heeft nooit meer dan 8 elektronen om zich heen.` };
+  }
+  const f = t.a.find(x => (x.fc || 0) !== flBerekend(t, x));
+  if (f) return { ok:false, msg:`De formele lading klopt nog niet bij minstens één ${f.s}-atoom. Reken na: valentie-elektronen − (vrije elektronen + aantal bindingen).` };
+  if (doelen.some(d => idGelijk(t, uitDoel(d)))) return { ok:true, msg:'Goed! Dit is een juiste grensstructuur.' };
+  const kort = t.a.find(x => x.s !== 'H' && 2 * (x.lp || 0) + 2 * bindSom(t, x.id) < 8);
+  if (kort) return { ok:false, msg:`Een ${kort.s}-atoom heeft nu maar ${2 * (kort.lp || 0) + 2 * bindSom(t, kort.id)} elektronen om zich heen. Kijk of een buuratoom met een vrij paar een extra binding kan maken.` };
+  return { ok:false, msg:'Dit is geen juiste grensstructuur van dit deeltje. Verschuif steeds een elektronenpaar naar een buurplek.' };
+}
+function grensStap(start, doelen, opt = {}){
+  return { type:'lewis', grens:true, start, vr: opt.vr || 'Geef in het tekenvenster een andere grensstructuur.', doel: opt.doel,
+    hint: opt.hint || 'Zoek een vrij elektronenpaar naast een dubbele binding, of een positieve lading naast een dubbele binding.',
+    check: t => grensCheck(t, start, doelen), goed: () => '', antwoord: () => doelen.map(d => doelSVG(d)).join(' <span class="pijlmeso">↔</span> ') };
+}
+/* ---------- δ+ en δ− ---------- */
+function deltaCheck(t, verwacht){
+  const fout = t.a.filter((x, i) => (x.d || 0) !== verwacht[x.id - 1]);
+  if (!fout.length) return { ok:true, msg:'Goed! Alle δ+ en δ− staan goed.' };
+  const teVeel = fout.filter(x => !verwacht[x.id - 1]).length, omgekeerd = fout.filter(x => verwacht[x.id - 1] && x.d === -verwacht[x.id - 1]).length;
+  let msg = `Bij ${fout.length} atom${fout.length === 1 ? 'm' : 'en'} klopt het nog niet.`;
+  if (omgekeerd) msg += ' Het atoom met de grootste elektronegativiteit krijgt δ−.';
+  else if (teVeel === fout.length) msg += ' Een atoom krijgt alleen een δ als het in een polaire binding zit. C–H geldt als apolair.';
+  else msg += ' Kijk bij elke binding naar het verschil in elektronegativiteit (Binas tabel 40A).';
+  return { ok:false, msg };
+}
+function deltaStap(mol, verwacht, opt = {}){
+  return { type:'lewis', delta:true, mol, vr: opt.vr || 'Zet in de structuur rechts δ+ en δ− bij de atomen in een polaire binding.', doel: opt.doel,
+    hint:'Zoek per binding in Binas tabel 40A de elektronegativiteit op. Het atoom met de grootste waarde krijgt δ−, het andere δ+. C–H geldt als apolair.',
+    check: t => deltaCheck(t, verwacht), goed: () => '',
+    antwoord: () => { const t = uitDoel(mol); t.a.forEach((x, i) => x.d = verwacht[i]); return lewisSVG(t); } };
+}
+const curO = () => { const w = WPS[STAAT.wp], p = curP(w); return p.serie[p.idx]; };
 
 
 function kzStap(vr, opties, o = {}){
@@ -1421,7 +1504,9 @@ const TEKENTIP = `<ul>
   <li>Kies een element en klik in het venster: er komt een atoom. Klik met een element op een atoom: er komt een nieuw atoom met een binding aan vast.</li>
   <li><b>Binding</b>: klik twee atomen na elkaar aan. Klik op een binding om er een dubbele of drievoudige binding van te maken.</li>
   <li><b>+ vrij paar</b> en <b>− vrij paar</b>: klik op een atoom.</li>
-  <li><b>+ lading</b> en <b>− lading</b> (alleen bij § 11.2): klik op een atoom.</li>
+  <li><b>+ lading</b> en <b>− lading</b> (bij ionen en mesomerie): klik op een atoom.</li>
+  <li>Bij <b>mesomerie</b> staan de atomen vast: klik op een binding om er een enkele, dubbele of drievoudige binding van te maken. <b>Wis alles</b> zet de gegeven structuur terug.</li>
+  <li><b>δ+ / δ−</b>: klik op een atoom: δ+, nog een keer: δ−, nog een keer: niets.</li>
   <li><b>Gum</b>: klik op een atoom of een binding. Een atoom verplaats je door het te slepen.</li></ul>
   <span>Een getal typ je zonder eenheid. Een negatief getal met een min-teken: <code>-1</code>.</span>`;
 const elVoor = d => [...new Set(['H','C','N','O'].concat(Object.keys(d.counts)))];
@@ -1548,10 +1633,400 @@ const LABELS = {
   lading: [['samengesteld ion', 'lading verrekenen in stap 1'], ['formele lading', 'lading per atoom'], ['som van de ladingen', 'samen de lading van het deeltje']]
 };
 
+/* =====================================================================
+   Werkplaatsen 11.4a, 11.4b, 11.3a, 11.3b en 11.5
+   ===================================================================== */
+const benzeen = (wissel) => {
+  const at = [], bd = [];
+  for (let i = 0; i < 6; i++){ const a = (-90 + 60 * i) * Math.PI / 180; at.push(['C', 0, 1.15 * Math.cos(a), 1.15 * Math.sin(a)]); }
+  for (let i = 0; i < 6; i++){ const a = (-90 + 60 * i) * Math.PI / 180; at.push(['H', 0, 2.05 * Math.cos(a), 2.05 * Math.sin(a)]); }
+  for (let i = 0; i < 6; i++) bd.push([i, (i + 1) % 6, (i + (wissel ? 1 : 0)) % 2 === 0 ? 2 : 1]);
+  for (let i = 0; i < 6; i++) bd.push([i, i + 6, 1]);
+  return M('benzeen', 'C<sub>6</sub>H<sub>6</sub>', 0, at, bd);
+};
+const ALLYL_AT = [['C',0,-1,0.5], ['C',0,0,0], ['C',0,1,0.5], H_(-1.9,0), H_(-1,1.45), H_(0,-1), H_(1.9,0), H_(1,1.45)];
+const ETAAT_AT = (o1, o2) => [['C',0,-1,0], ['C',0,0,0], ['O',o1,0.8,-0.8], ['O',o2,0.8,0.8], H_(-2,0), H_(-1,-1), H_(-1,1)];
+Object.assign(D, {
+  hcooB:  M('methanoaation', 'HCOO<sup>−</sup>', -1, [['C',0,0,0], H_(-1,0), ['O',3,0.8,-0.8], ['O',2,0.8,0.8]], [[0,1,1],[0,2,1],[0,3,2]]),
+  hcooX1: M('', '', -1, [['C',1,0,0], H_(-2,0), ['O',2,-1,0], ['O',2,1,0]], [[2,1,1],[2,0,1],[0,3,2]]),
+  hcooX2: M('', '', -1, [['C',0,0,0], H_(-1,0), ['O',2,0.8,-0.8], ['O',2,0.8,0.8]], [[0,1,1],[0,2,2],[0,3,2]]),
+  allylA: M('allylkation', 'CH<sub>2</sub>=CH–CH<sub>2</sub><sup>+</sup>', 1, ALLYL_AT, [[0,1,2],[1,2,1],[0,3,1],[0,4,1],[1,5,1],[2,6,1],[2,7,1]]),
+  allylB: M('allylkation', 'CH<sub>2</sub>=CH–CH<sub>2</sub><sup>+</sup>', 1, ALLYL_AT, [[0,1,1],[1,2,2],[0,3,1],[0,4,1],[1,5,1],[2,6,1],[2,7,1]]),
+  amideB: M('ethaanamide', 'CH<sub>3</sub>CONH<sub>2</sub>', 0, [['C',0,-1,0], ['C',0,0,0], ['O',3,0,-1], ['N',0,1,0], H_(-2,0), H_(-1,-1), H_(-1,1), H_(1,1), H_(2,0)], [[0,1,1],[1,2,1],[1,3,2],[0,4,1],[0,5,1],[0,6,1],[3,7,1],[3,8,1]]),
+  benzA: benzeen(false), benzB: benzeen(true),
+  etaatA: M('ethanoaation', 'CH<sub>3</sub>COO<sup>−</sup>', -1, ETAAT_AT(2, 3), [[0,1,1],[1,2,2],[1,3,1],[0,4,1],[0,5,1],[0,6,1]]),
+  etaatB: M('ethanoaation', 'CH<sub>3</sub>COO<sup>−</sup>', -1, ETAAT_AT(3, 2), [[0,1,1],[1,2,1],[1,3,2],[0,4,1],[0,5,1],[0,6,1]]),
+  /* voor δ en dipolen */
+  ch3oh:  M('methanol', 'CH<sub>3</sub>OH', 0, [['C',0,0,0], ['O',2,1,0], H_(2,0), H_(-1,0), H_(0,-1), H_(0,1)], [[0,1,1],[1,2,1],[0,3,1],[0,4,1],[0,5,1]]),
+  nh3:    M('ammoniak', 'NH<sub>3</sub>', 0, [['N',1,0,0], H_(-1,0), H_(1,0), H_(0,1)], [[0,1,1],[0,2,1],[0,3,1]]),
+  h2o:    M('water', 'H<sub>2</sub>O', 0, [['O',2,0,0], H_(-1,0), H_(1,0)], [[0,1,1],[0,2,1]]),
+  chcl3:  M('trichloormethaan', 'CHCl<sub>3</sub>', 0, [['C',0,0,0], H_(0,-1), ['Cl',3,-1,0], ['Cl',3,1,0], ['Cl',3,0,1]], [[0,1,1],[0,2,1],[0,3,1],[0,4,1]]),
+  pcl3:   M('fosfortrichloride', 'PCl<sub>3</sub>', 0, [['P',1,0,0], ['Cl',3,-1,0], ['Cl',3,1,0], ['Cl',3,0,1]], [[0,1,1],[0,2,1],[0,3,1]]),
+  ch2o:   M('methanal', 'CH<sub>2</sub>O', 0, [['C',0,0,0], ['O',2,1,0], H_(-0.75,-0.75), H_(-0.75,0.75)], [[0,1,2],[0,2,1],[0,3,1]]),
+  cs2:    M('koolstofdisulfide', 'CS<sub>2</sub>', 0, [['C',0,0,0], ['S',2,-1,0], ['S',2,1,0]], [[0,1,2],[0,2,2]]),
+  sicl4:  M('siliciumtetrachloride', 'SiCl<sub>4</sub>', 0, [['Si',0,0,0], ['Cl',3,-1,0], ['Cl',3,1,0], ['Cl',3,0,-1], ['Cl',3,0,1]], [[0,1,1],[0,2,1],[0,3,1],[0,4,1]]),
+  scl2:   M('zwaveldichloride', 'SCl<sub>2</sub>', 0, [['S',2,0,0], ['Cl',3,-1,0], ['Cl',3,1,0]], [[0,1,1],[0,2,1]]),
+  hccl:   M('chloorethyn', 'HCCCl', 0, [H_(-1.5,0), ['C',0,-0.5,0], ['C',0,0.5,0], ['Cl',3,1.5,0]], [[0,1,1],[1,2,3],[2,3,1]]),
+  ch3cn:  M('ethaannitril', 'CH<sub>3</sub>CN', 0, [['C',0,-1,0], ['C',0,0,0], ['N',1,1,0], H_(-2,0), H_(-1,-1), H_(-1,1)], [[0,1,1],[1,2,3],[0,3,1],[0,4,1],[0,5,1]]),
+  cis:    M('cis-1,2-dichlooretheen', '', 0, [['C',0,-0.5,0], ['C',0,0.5,0], ['Cl',3,-1.25,0.8], H_(-1.2,-0.75), ['Cl',3,1.25,0.8], H_(1.2,-0.75)], [[0,1,2],[0,2,1],[0,3,1],[1,4,1],[1,5,1]]),
+  trans:  M('trans-1,2-dichlooretheen', '', 0, [['C',0,-0.5,0], ['C',0,0.5,0], ['Cl',3,-1.25,0.8], H_(-1.2,-0.75), ['Cl',3,1.25,-0.8], H_(1.2,0.75)], [[0,1,2],[0,2,1],[0,3,1],[1,4,1],[1,5,1]]),
+  dce11:  M('1,1-dichlooretheen', '', 0, [['C',0,-0.5,0], ['C',0,0.5,0], ['Cl',3,-1.25,0.8], ['Cl',3,-1.25,-0.8], H_(1.2,-0.75), H_(1.2,0.75)], [[0,1,2],[0,2,1],[0,3,1],[1,4,1],[1,5,1]])
+});
+/* verwachte δ per atoom (volgorde van de atomen) */
+const DELTA = {
+  ch3oh: [1,-1,1,0,0,0], ch3cl: [1,0,0,0,-1], nh3: [-1,1,1,1], h2o: [-1,1,1], hcn: [0,1,-1],
+  chcl3: [1,0,-1,-1,-1], pcl3: [1,-1,-1,-1], cocl2: [1,-1,-1,-1], ch2o: [1,-1,0,0], cs2: [0,0,0], c2h2: [0,0,0,0]
+};
+/* VSEPR-gegevens: centraal atoom, omringingsgetal, vrije paren op het centrale atoom */
+const VS = {
+  pcl3:  { fh:'PCl<sub>3</sub>', naam:'fosfortrichloride', c:'P', og:4, vp:1 },
+  co2:   { fh:'CO<sub>2</sub>', naam:'koolstofdioxide', c:'C', og:2, vp:0 },
+  h2s:   { fh:'H<sub>2</sub>S', naam:'waterstofsulfide', c:'S', og:4, vp:2 },
+  hcn:   { fh:'HCN', naam:'waterstofcyanide', c:'C', og:2, vp:0 },
+  cocl2: { fh:'COCl<sub>2</sub>', naam:'fosgeen', c:'C', og:3, vp:0 },
+  sih4:  { fh:'SiH<sub>4</sub>', naam:'silaan', c:'Si', og:4, vp:0 },
+  nf3:   { fh:'NF<sub>3</sub>', naam:'stikstoftrifluoride', c:'N', og:4, vp:1 },
+  cf4:   { fh:'CF<sub>4</sub>', naam:'tetrafluormethaan', c:'C', og:4, vp:0 },
+  ch3p:  { fh:'CH<sub>3</sub><sup>+</sup>', naam:'methylkation', c:'C', og:3, vp:0 },
+  c2h4:  { fh:'C<sub>2</sub>H<sub>4</sub>', naam:'etheen', c:'C', og:3, vp:0, rond:'rond een C-atoom' },
+  h3o:   { fh:'H<sub>3</sub>O<sup>+</sup>', naam:'oxoniumion', c:'O', og:4, vp:1 },
+  nh2:   { fh:'NH<sub>2</sub><sup>−</sup>', naam:'amide-ion', c:'N', og:4, vp:2 },
+  scl2:  { fh:'SCl<sub>2</sub>', naam:'zwaveldichloride', c:'S', og:4, vp:2 },
+  sicl4: { fh:'SiCl<sub>4</sub>', naam:'siliciumtetrachloride', c:'Si', og:4, vp:0 },
+  hccl:  { fh:'HCCCl', naam:'chloorethyn', c:'C', og:2, vp:0, rond:'rond de C-atomen' }
+};
+const VORM = { '2-0':['lineair','180°'], '3-0':['vlak driehoekig','120°'], '3-1':['gebogen','kleiner dan 120°'], '4-0':['tetraëder','109,5°'], '4-1':['piramide','ca. 107°'], '4-2':['gebogen','ca. 104,5°'] };
+const VORMEN = ['lineair','vlak driehoekig','gebogen','tetraëder','piramide'];
+const HOEKEN = ['180°','120°','kleiner dan 120°','109,5°','ca. 107°','ca. 104,5°'];
+const vsNaam = v => `${v.naam} (<span class="f">${v.fh}</span>)`;
+function ogStap(v, doel){
+  return telStap(`${vsNaam(v)}: omringingsgetal van ${v.c} =`, v.og, g => g === v.og - v.vp ? 'Je telt alleen de gebonden atomen. Tel de vrije elektronenparen op het centrale atoom ook mee.' : g > v.og ? 'Een dubbele of drievoudige binding telt als één.' : 'Omringingsgetal = aantal gebonden atomen + aantal vrije elektronenparen op het centrale atoom.', 'Teken eerst de Lewisstructuur. Een dubbele of drievoudige binding telt als één.', doel);
+}
+function vormStap(v, doel){
+  const [vorm] = VORM[v.og + '-' + v.vp];
+  return Object.assign(kzStap(`Welke ruimtelijke vorm heeft ${v.rond ? 'het molecuul ' + v.rond : 'het deeltje'}?`, VORMEN.map(f => ({ html:f, g: f === vorm,
+    fb: f === 'tetraëder' && v.og === 4 ? 'De elektronenparen staan in een tetraëder, maar de vorm bepaal je alleen met de atomen. Vrije paren tel je niet mee in de vorm.' : f === 'vlak driehoekig' && v.og === 4 ? 'Het omringingsgetal is 4: de elektronenparen staan in een tetraëder, niet in een plat vlak.' : '' })),
+    { vast:true, hint:'Omringingsgetal en aantal vrije paren samen bepalen de vorm. Zie de tabel in de uitleg.' }), { doel });
+}
+function hoekStap(v, doel){
+  const [, hoek] = VORM[v.og + '-' + v.vp];
+  return Object.assign(kzStap('Hoe groot is de bindingshoek?', HOEKEN.map(h => ({ html:h, g: h === hoek,
+    fb: h === '109,5°' && v.vp ? 'Een vrij elektronenpaar duwt iets harder dan een bindend paar: de hoek wordt kleiner dan 109,5°.' : '' })), { vast:true, hint:'Een vrij elektronenpaar duwt iets harder dan een bindend paar.' }), { doel });
+}
+const DIPOOL_OPT = [
+  { k:'ja', html:'Ja: de bindingsdipolen heffen elkaar niet op.' },
+  { k:'opheffen', html:'Nee: de bindingsdipolen heffen elkaar op door de vorm.' },
+  { k:'geen', html:'Nee: het molecuul heeft geen polaire bindingen.' },
+  { k:'polair', html:'Ja: het molecuul heeft polaire bindingen.' }
+];
+const DIPOOL = { chcl3:'ja', pcl3:'ja', cocl2:'ja', ch2o:'ja', cs2:'geen', c2h2:'geen', sicl4:'opheffen', scl2:'ja', hccl:'ja', ch3cn:'ja', co2:'opheffen', h2o:'ja' };
+function dipoolStap(key, doel){
+  const goed = DIPOOL[key], d = D[key];
+  return Object.assign(kzStap(`Is ${nD(d)} een dipoolmolecuul?`, DIPOOL_OPT.map(o => ({ html:o.html, g: o.k === goed,
+    fb: o.k === 'polair' ? 'Polaire bindingen alleen zijn niet genoeg: kijk of de bindingsdipolen elkaar opheffen door de vorm.'
+      : o.k === 'geen' ? 'Kijk nog eens naar de elektronegativiteit (Binas tabel 40A): welke bindingen zijn polair?'
+      : o.k === 'opheffen' ? 'Heffen de bindingsdipolen elkaar echt op? Kijk naar de vorm, en of alle bindingen gelijk zijn.'
+      : 'Bepaal eerst welke bindingen polair zijn, en of ze elkaar opheffen door de vorm.' })),
+    { vast:true, hint:'Stap 1: welke bindingen zijn polair? Stap 2: heffen de bindingsdipolen elkaar op door de vorm? Een vrij paar telt niet als pijl.' }), { doel });
+}
+
+/* ---------- 11.4a Mesomerie ---------- */
+WPS.push({
+  id:'meso', titel:'Mesomerie', par:'§ 11.4a', sim: LEWIS, typtip: TEKENTIP, kladEl:['H','C','N','O'], kladLading:true,
+  doelen:['Ik kan uitleggen wanneer één Lewisstructuur een deeltje niet goed beschrijft, en herkennen wat wel en geen grensstructuur is.',
+    'Ik kan mesomere grensstructuren van een deeltje geven.',
+    'Ik kan uitleggen dat het echte deeltje één tussenvorm is, die niet heen en weer wisselt.'],
+  uitleg: () => `
+    <p>In het ethanoaation zijn de twee C–O-bindingen even lang. Toch teken je in één Lewisstructuur een dubbele en een enkele binding. Eén Lewisstructuur schiet hier tekort.</p>
+    <h3>Grensstructuren</h3>
+    <ul><li>Je verschuift alleen <b>elektronen</b>: bindingen, vrije paren en ladingen.</li><li>De <b>atomen</b> blijven op hun plek en zitten aan dezelfde atomen vast.</li>
+    <li>Tussen de grensstructuren zet je <b>↔</b>, geen evenwichtspijl.</li></ul>
+    <div class="kader">Het echte deeltje is één tussenvorm. Het wisselt niet heen en weer tussen de grensstructuren.</div>
+    <p>In het tekenvenster staan de atomen vast. Klik op een binding om er een enkele, dubbele of drievoudige binding van te maken, en pas de vrije paren en ladingen aan.</p>`,
+  voorbeeld: {
+    vraag: `Geef de mesomere grensstructuren van het ${nD(D.etaatA)}.`,
+    stappen: [
+      'Startstructuur: één C=O en één C–O<sup>−</sup>. Het O-atoom met de enkele binding heeft drie vrije paren en formele lading −1.',
+      'Verschuif een vrij paar van O<sup>−</sup> naar de C–O-binding: die wordt een dubbele binding. Tegelijk gaat een bindend paar van de C=O-binding naar het andere O-atoom.',
+      'Zo ontstaat de tweede grensstructuur: nu draagt het andere O-atoom de lading. Controle: nog steeds 24 elektronen, elk atoom een octet.',
+      'Het echte ion is één tussenvorm: twee even lange C–O-bindingen, en de lading verdeeld over beide O-atomen.'
+    ],
+    bijStap(n){
+      if (n <= 2) LEWIS.toon(uitDoel(D.etaatA), 'Voorbeeld · grensstructuur 1');
+      if (n >= 3) LEWIS.toon(uitDoel(D.etaatB), 'Voorbeeld · grensstructuur 2');
+    }
+  },
+  maakSerie(){
+    const grens = (titel, A, B, vraag, ster) => ({ titel, ster, fase: ster ? undefined : 'basis', doel:2, vraag, teken: { el:[], lading:true }, stappen:[grensStap(A, [B], { doel:2 })] });
+    return [
+      grens('Methanoaation', D.hcoo, D.hcooB, `Rechts staat een Lewisstructuur van het ${nD(D.hcoo)}. Geef de andere grensstructuur.`),
+      grens('Een positieve lading', D.allylA, D.allylB, `Rechts staat een Lewisstructuur van het allylkation, ${fD(D.allylA)}. Geef de andere grensstructuur.`),
+      { titel:'Wel of geen grensstructuur?', fase:'basis', doel:1, vraag:`Hieronder staat een Lewisstructuur van het ${nD(D.hcoo)}.<div class="lwkeus"><div>${doelSVG(D.hcoo)}</div></div>`,
+        stappen:[Object.assign(kzStap('Welke structuren zijn grensstructuren van het methanoaation?', [
+          { html: doelSVG(D.hcooB, { schaal:0.5 }), g:true },
+          { html: doelSVG(D.hcoo, { schaal:0.5 }), g:true },
+          { html: doelSVG(D.hcooX1, { schaal:0.5 }), fb:'In een van je keuzes zit het H-atoom aan een O-atoom in plaats van aan het C-atoom. Dan zijn er atomen verplaatst: dat is een andere stof, geen grensstructuur.' },
+          { html: doelSVG(D.hcooX2, { schaal:0.5 }), fb:'In een van je keuzes heeft het C-atoom 10 elektronen om zich heen. Een atoom uit periode 2 heeft nooit meer dan 8 elektronen om zich heen.' }
+        ], { meer:true, hint:'Bij grensstructuren blijven de atomen op hun plek. Controleer ook de octetregel.' }), { doel:1 })] },
+      { titel:'Het echte deeltje', fase:'basis', doel:3, vraag:`Het ${nD(D.hcoo)} heeft twee grensstructuren.`,
+        stappen:[Object.assign(kzStap('Wat is juist over het echte methanoaation?', [
+          { html:'Beide C–O-bindingen zijn even lang, en de negatieve lading is verdeeld over beide O-atomen.', g:true },
+          { html:'Het ion wisselt steeds heen en weer tussen de twee grensstructuren.', fb:'Het ion wisselt niet: het echte ion is één tussenvorm. De grensstructuren zijn twee tekeningen van hetzelfde ion.' },
+          { html:'Eén C–O-binding is korter dan de andere.', fb:'Kijk naar de grensstructuren: elke C–O-binding is in de ene structuur enkel en in de andere dubbel.' },
+          { html:'Het ene O-atoom draagt lading −1 en het andere lading 0.', fb:'Dat geldt voor één grensstructuur. In het echte ion is de lading verdeeld.' }
+        ]), { doel:3 })] },
+      grens('Benzeen', D.benzA, D.benzB, `Rechts staat een Lewisstructuur van ${nD(D.benzA)}. Geef de andere grensstructuur.`, true)
+    ];
+  },
+  exitSerie(){
+    return [
+      { titel:'Ethaanamide', doel:2, vraag:`Rechts staat de Lewisstructuur van ${nD(D.amide)}. Er bestaat nog een grensstructuur.`, teken: { el:[], lading:true },
+        stappen:[grensStap(D.amide, [D.amideB], { doel:2, vr:'Geef in het tekenvenster de andere grensstructuur, met de formele ladingen.' })] },
+      { titel:'De C–N-binding', doel:3, vraag:`Bekijk de twee grensstructuren van ${nD(D.amide)}.`,
+        stappen:[Object.assign(kzStap('Wat geldt voor de C–N-binding in het echte molecuul ethaanamide?', [
+          { html:'Een tussenvorm: korter dan een enkele C–N-binding en langer dan een dubbele.', g:true },
+          { html:'Een enkele binding: het molecuul is meestal in de eerste grensstructuur.', fb:'Het molecuul wisselt niet tussen de grensstructuren: het echte molecuul is één tussenvorm.' },
+          { html:'Een dubbele binding, want de tweede grensstructuur is de juiste.', fb:'Geen van beide grensstructuren alleen is het echte molecuul.' },
+          { html:'Om de beurt een enkele en een dubbele binding.', fb:'Het molecuul wisselt niet heen en weer.' }
+        ]), { doel:3 })] }
+    ];
+  }
+});
+
+/* ---------- 11.4b Mesomerie toepassen ---------- */
+WPS.push({
+  id:'mesotoep', titel:'Mesomerie toepassen', par:'§ 11.4b', sim: LEWIS, typtip: TEKENTIP, kladEl:['H','C','N','O'], kladLading:true,
+  doelen:['Ik kan met mesomerie bindingslengtes en de verdeling van lading voorspellen.',
+    'Ik kan met mesomerie uitleggen waarom een deeltje extra stabiel is.',
+    'Ik kan bij een gegeven deeltje afleiden of mesomerie mogelijk is.'],
+  uitleg: () => `
+    <h3>Bindingslengte</h3><p>enkele binding &gt; tussenvorm &gt; dubbele binding. In benzeen zijn alle zes C–C-bindingen even lang.</p>
+    <h3>Verdeelde lading is stabieler</h3><p>In het ethanoaation is de negatieve lading verdeeld over twee O-atomen. In het ethanolaation (CH<sub>3</sub>CH<sub>2</sub>O<sup>−</sup>) zit de lading op één O-atoom. Een verdeelde lading maakt een deeltje stabieler. Daarom staat ethaanzuur makkelijker H<sup>+</sup> af dan ethanol.</p>
+    <h3>Wanneer is mesomerie mogelijk?</h3>
+    <div class="kader">Een vrij elektronenpaar, een dubbele binding of een positieve lading, direct naast een dubbele binding.</div>`,
+  voorbeeld: {
+    vraag:'Leg uit dat ethaanzuur een sterker zuur is dan ethanol.',
+    stappen: [
+      'Ethaanzuur staat H<sup>+</sup> af en vormt het ethanoaation. Ethanol zou het ethanolaation vormen.',
+      'In het ethanoaation staat het vrije paar van O<sup>−</sup> naast de C=O: mesomerie is mogelijk. De lading is verdeeld over twee O-atomen. Zie het venster rechts.',
+      'In het ethanolaation staat O<sup>−</sup> niet naast een dubbele binding: geen mesomerie, de lading zit op één O-atoom.',
+      'Het ethanoaation is dus stabieler. Daarom staat ethaanzuur makkelijker H<sup>+</sup> af: ethaanzuur is het sterkere zuur.'
+    ],
+    bijStap(n){ if (n === 2) LEWIS.toon(uitDoel(D.etaatA), 'Voorbeeld · ethanoaation'); if (n >= 3) LEWIS.toon(uitDoel(D.etaatB), 'Voorbeeld · andere grensstructuur'); }
+  },
+  maakSerie(){
+    return [
+      { titel:'Bindingslengte', fase:'basis', doel:1, vraag:'Vergelijk de C–O-bindingen in methanol (CH<sub>3</sub>OH), methanal (CH<sub>2</sub>O) en het methanoaation (HCOO<sup>−</sup>).',
+        stappen:[Object.assign(kzStap('Welke volgorde van lang naar kort is juist?', [
+          { html:'C–O in methanol &gt; C–O in methanoaat &gt; C=O in methanal', g:true },
+          { html:'C=O in methanal &gt; C–O in methanoaat &gt; C–O in methanol', fb:'Een dubbele binding is korter dan een enkele binding.' },
+          { html:'C–O in methanoaat &gt; C–O in methanol &gt; C=O in methanal', fb:'In methanoaat is de C–O-binding een tussenvorm tussen enkel en dubbel.' },
+          { html:'C–O in methanol = C–O in methanoaat &gt; C=O in methanal', fb:'In methanoaat is de C–O-binding geen gewone enkele binding, maar een tussenvorm.' }
+        ], { vast:true }), { doel:1 })] },
+      { titel:'Verdeelde lading', fase:'basis', doel:1, vraag:'In het methanoaation (HCOO<sup>−</sup>) is mesomerie mogelijk.',
+        stappen:[Object.assign(kzStap('Wat geldt voor de lading op de O-atomen in het echte methanoaation?', [
+          { html:'De lading −1 is verdeeld: elk O-atoom heeft ongeveer een halve negatieve lading.', g:true },
+          { html:'Eén O-atoom heeft lading −1, het andere lading 0.', fb:'Dat geldt voor één grensstructuur, niet voor het echte ion.' },
+          { html:'Beide O-atomen hebben lading −1.', fb:'Dan zou het ion lading −2 hebben.' },
+          { html:'Het C-atoom draagt de negatieve lading.', fb:'Kijk in de grensstructuren: de lading staat steeds op een O-atoom.' }
+        ]), { doel:1 })] },
+      { titel:'Mogelijk of niet?', fase:'basis', doel:3, vraag:'Mesomerie is mogelijk als een vrij elektronenpaar, een dubbele binding of een positieve lading direct naast een dubbele binding staat.',
+        stappen:[Object.assign(kzStap('In welke deeltjes is mesomerie mogelijk?', [
+          { html:'HCOO<sup>−</sup>', g:true }, { html:'CH<sub>2</sub>=CH–CH<sub>2</sub><sup>+</sup>', g:true }, { html:'CH<sub>2</sub>=CH–O<sup>−</sup>', g:true },
+          { html:'CH<sub>3</sub>CH<sub>2</sub>O<sup>−</sup>', fb:'In CH<sub>3</sub>CH<sub>2</sub>O<sup>−</sup> staat geen dubbele binding naast het O-atoom.' },
+          { html:'CH<sub>3</sub>NH<sub>2</sub>', fb:'In CH<sub>3</sub>NH<sub>2</sub> zit geen dubbele binding.' },
+          { html:'CH<sub>2</sub>=CH–CH<sub>3</sub>', fb:'In propeen staat naast de dubbele binding geen vrij paar, geen tweede dubbele binding en geen positieve lading.' }
+        ], { meer:true }), { doel:3 })] },
+      { titel:'Stabiel', fase:'basis', doel:2, vraag:'Fenol (C<sub>6</sub>H<sub>5</sub>OH) is een sterker zuur dan ethanol. Bij fenol ontstaat het fenolaation, C<sub>6</sub>H<sub>5</sub>O<sup>−</sup>: het O-atoom zit direct aan de benzeenring.',
+        stappen:[Object.assign(kzStap('Welke uitspraken horen bij de uitleg?', [
+          { html:'In het fenolaation staat een vrij paar van O<sup>−</sup> naast een dubbele binding van de ring: mesomerie is mogelijk.', g:true },
+          { html:'De negatieve lading is in het fenolaation verdeeld over meer atomen.', g:true },
+          { html:'Een verdeelde lading maakt het fenolaation stabieler, dus fenol staat makkelijker H<sup>+</sup> af.', g:true },
+          { html:'Fenol heeft meer atomen, en daarom is het een sterker zuur.', fb:'Het aantal atomen is niet de reden. Kijk naar de verdeling van de lading.' },
+          { html:'In het ethanolaation is de lading ook verdeeld, maar over minder atomen.', fb:'In het ethanolaation is geen mesomerie mogelijk: de lading zit op één O-atoom.' }
+        ], { meer:true }), { doel:2 })] },
+      { titel:'Benzeen', ster:true, doel:1, vraag:`Hieronder staan de twee grensstructuren van benzeen.<div class="lwkeus"><div>${doelSVG(D.benzA, { schaal:0.45 })}</div><div>${doelSVG(D.benzB, { schaal:0.45 })}</div></div>`,
+        stappen:[Object.assign(kzStap('Wat geldt voor de C–C-bindingen in benzeen?', [
+          { html:'Alle zes zijn even lang: een tussenvorm tussen enkel en dubbel.', g:true },
+          { html:'Drie zijn kort (dubbel) en drie zijn lang (enkel).', fb:'Elke C–C-binding is in de ene grensstructuur enkel en in de andere dubbel.' },
+          { html:'Ze wisselen steeds tussen enkel en dubbel.', fb:'Het molecuul wisselt niet heen en weer: het is één tussenvorm.' }
+        ]), { doel:1 })] }
+    ];
+  },
+  exitSerie(){
+    return [
+      { titel:'Methanoaat', doel:1, vraag:'Bekijk het methanoaation, HCOO<sup>−</sup>.',
+        stappen:[Object.assign(kzStap('Wat geldt voor de twee C–O-bindingen in het methanoaation?', [
+          { html:'Ze zijn even lang, met een lengte tussen een enkele en een dubbele binding in.', g:true },
+          { html:'Eén is een dubbele binding en één een enkele, dus ze zijn verschillend lang.' },
+          { html:'Ze zijn even lang als de C–O-binding in methanol.' },
+          { html:'Ze zijn even lang als de C=O-binding in methanal.' }
+        ]), { doel:1 })] },
+      { titel:'Sterker zuur', doel:2, vraag:'Methaanzuur (HCOOH) is een veel sterker zuur dan methanol (CH<sub>3</sub>OH).',
+        stappen:[Object.assign(kzStap('Welke uitspraken horen bij de uitleg?', [
+          { html:'In het methanoaation staat een vrij paar van O<sup>−</sup> naast de C=O: mesomerie is mogelijk.', g:true },
+          { html:'In het methanoaation is de lading verdeeld over twee O-atomen; in het methanolaation zit de lading op één O-atoom.', g:true },
+          { html:'Daardoor is het methanoaation stabieler, en staat methaanzuur makkelijker H<sup>+</sup> af.', g:true },
+          { html:'Methaanzuur heeft twee O-atomen, dus het kan twee H<sup>+</sup>-ionen afstaan.' },
+          { html:'Methanol heeft meer H-atomen, dus het houdt zijn H<sup>+</sup> beter vast.' }
+        ], { meer:true }), { doel:2 })] },
+      { titel:'Mogelijk of niet?', doel:3, vraag:'Bekijk de volgende deeltjes.',
+        stappen:[Object.assign(kzStap('In welke deeltjes is mesomerie mogelijk?', [
+          { html:'CH<sub>3</sub>COO<sup>−</sup>', g:true }, { html:'CH<sub>2</sub>=CH–CH<sub>2</sub><sup>−</sup>', g:true },
+          { html:'CH<sub>3</sub>OH' }, { html:'CH<sub>3</sub>CH<sub>2</sub>NH<sub>3</sub><sup>+</sup>' }, { html:'CH<sub>3</sub>CH<sub>2</sub><sup>+</sup>' }
+        ], { meer:true }), { doel:3 })] }
+    ];
+  }
+});
+
+/* ---------- 11.3a VSEPR en δ ---------- */
+const vsOpdr = (v, titel, ster) => ({ titel, ster, fase: ster ? undefined : 'basis', doel:2, vraag:`Bekijk ${vsNaam(v)}. Teken de Lewisstructuur gerust op het kladblok.`, stappen:[vormStap(v, 2), hoekStap(v, 2)] });
+WPS.push({
+  id:'vsepr', titel:'VSEPR en polaire bindingen', par:'§ 11.3a', sim: LEWIS, typtip: TEKENTIP, kladEl:['H','C','N','O','Cl','P','S'], kladLading:true,
+  doelen:['Ik kan het omringingsgetal van een centraal atoom bepalen.',
+    'Ik kan met VSEPR de ruimtelijke vorm en de bindingshoek voorspellen.',
+    'Ik kan bij polaire bindingen δ+ en δ− aangeven.'],
+  uitleg: () => `
+    <h3>VSEPR</h3>
+    <p>Elektronenparen stoten elkaar af en gaan zo ver mogelijk uit elkaar staan.</p>
+    <div class="kader">omringingsgetal = aantal gebonden atomen + aantal vrije elektronenparen op het centrale atoom. Een dubbele of drievoudige binding telt als één.</div>
+    <table class="vstab"><tr><th>omringingsgetal</th><th>vrije paren</th><th>vorm</th><th>hoek</th></tr>
+    ${Object.entries(VORM).map(([k, [f, h]]) => `<tr><td>${k[0]}</td><td>${k[2]}</td><td>${f}</td><td>${h}</td></tr>`).join('')}</table>
+    <p>Een vrij elektronenpaar duwt iets harder dan een bindend paar. Daarom is de hoek in NH<sub>3</sub> kleiner dan 109,5°.</p>
+    <h3>Polaire binding</h3>
+    <p>Bij een binding tussen twee atomen met een duidelijk verschil in elektronegativiteit (Binas tabel 40A) is de binding polair. Het atoom met de grootste elektronegativiteit krijgt δ−, het andere δ+. De C–H-binding geldt als apolair.</p>`,
+  voorbeeld: {
+    vraag:`Geef de ruimtelijke vorm en de bindingshoek van ${nD(D.nh3)}, en zet δ+ en δ− in de structuur.`,
+    stappen: [
+      'Lewisstructuur: N heeft drie bindingen en één vrij elektronenpaar.',
+      'Omringingsgetal N = 3 gebonden atomen + 1 vrij paar = 4: de elektronenparen staan in een tetraëder.',
+      'De vorm bepaal je met de atomen: piramide. Het vrije paar duwt iets harder, dus de hoek is ca. 107°, kleiner dan 109,5°.',
+      'N heeft een grotere elektronegativiteit dan H: N krijgt δ−, elk H-atoom δ+.'
+    ],
+    bijStap(n){ const t = uitDoel(D.nh3); if (n >= 4) t.a.forEach((x, i) => x.d = DELTA.nh3[i]); LEWIS.toon(t, 'Voorbeeld · ' + (n >= 4 ? 'met δ' : 'ammoniak')); }
+  },
+  maakSerie(){
+    const [a, b] = (() => { const p = ['pcl3','co2','h2s','hcn','cocl2','sih4','nf3']; const x = kies(p); let y = kies(p), n = 0; while (y === x && n++ < 20) y = kies(p); return [VS[x], VS[y]]; })();
+    const v1 = VS[kies(['pcl3','nf3'])], v2 = VS[kies(['h2s','co2','cocl2','hcn'])];
+    const dk = kies(['ch3oh','ch3cl','hcn','chcl3']);
+    return [
+      { titel:'Omringingsgetal', fase:'basis', doel:1, vraag:'Bepaal het omringingsgetal van het centrale atoom. Teken de Lewisstructuur gerust op het kladblok.', stappen:[ogStap(a, 1), ogStap(b, 1)] },
+      vsOpdr(v1, 'Vorm en hoek'),
+      vsOpdr(v2, 'Vorm en hoek'),
+      { titel:'Polaire bindingen', fase:'basis', doel:3, vraag:`Rechts staat de Lewisstructuur van ${nD(D[dk])}.`, teken: { el:[] }, stappen:[deltaStap(D[dk], DELTA[dk], { doel:3 })] },
+      vsOpdr(VS.ch3p, 'Een kation', true),
+      vsOpdr(VS.c2h4, 'Rond een C-atoom', true),
+      { titel:'Fosgeen', ster:true, doel:3, vraag:`Rechts staat de Lewisstructuur van ${nD(D.cocl2)}.`, teken: { el:[] }, stappen:[deltaStap(D.cocl2, DELTA.cocl2, { doel:3 })] }
+    ];
+  },
+  exitSerie(){
+    return [
+      { titel:'Oxoniumion', doel:[1, 2], vraag:`Bekijk het ${vsNaam(VS.h3o)}.`, stappen:[ogStap(VS.h3o, 1), vormStap(VS.h3o, 2), hoekStap(VS.h3o, 2)] },
+      { titel:'Amide-ion', doel:2, vraag:`Bekijk het ${vsNaam(VS.nh2)}.`, stappen:[vormStap(VS.nh2, 2), hoekStap(VS.nh2, 2)] }
+    ];
+  }
+});
+
+/* ---------- 11.3b Dipoolmoleculen ---------- */
+WPS.push({
+  id:'dipool', titel:'Dipoolmoleculen', par:'§ 11.3b', sim: LEWIS, typtip: TEKENTIP, kladEl:['H','C','N','O','Cl','S'], kladLading:true,
+  doelen:['Ik kan uitleggen of een molecuul een dipoolmolecuul is, uit de bindingsdipolen en de ruimtelijke vorm.',
+    'Ik kan met de dipooleigenschap het kookpunt of de oplosbaarheid verklaren.'],
+  uitleg: () => `
+    <h3>Dipoolmolecuul</h3>
+    <ol><li>Welke bindingen zijn polair? Zet δ+ en δ− (Binas tabel 40A).</li><li>Heffen de bindingsdipolen elkaar op door de vorm?</li></ol>
+    <div class="kader">Een vrij elektronenpaar bepaalt de vorm, maar telt zelf niet mee als bindingsdipool.</div>
+    <h3>Waarom het ertoe doet</h3>
+    <p>Dipoolmoleculen trekken elkaar extra aan (dipool-dipoolbinding). Bij moleculen met evenveel elektronen heeft de dipoolstof daardoor een hoger kookpunt. Dipoolstoffen mengen beter met dipoolstoffen.</p>`,
+  voorbeeld: {
+    vraag:`Leg uit of ${nD(D.co2)} en ${nD(D.h2o)} dipoolmoleculen zijn.`,
+    stappen: [
+      'CO<sub>2</sub>: de C=O-bindingen zijn polair. Het molecuul is lineair: de twee bindingsdipolen wijzen precies tegengesteld en heffen elkaar op. Geen dipoolmolecuul.',
+      'H<sub>2</sub>O: de O–H-bindingen zijn polair. Het molecuul is gebogen: de bindingsdipolen heffen elkaar niet op. Wel een dipoolmolecuul. Zie het venster rechts.'
+    ],
+    bijStap(n){ const t = uitDoel(n >= 2 ? D.h2o : D.co2); t.a.forEach((x, i) => x.d = n >= 2 ? DELTA.h2o[i] : [1,-1,-1][i]); LEWIS.toon(t, 'Voorbeeld · ' + (n >= 2 ? 'water' : 'koolstofdioxide')); }
+  },
+  maakSerie(){
+    const k1 = kies(['chcl3','pcl3','cocl2','ch2o']); const k2 = kies(['cs2','c2h2']);
+    const dp = (k, titel) => ({ titel, fase:'basis', doel:1, vraag:`Rechts staat de Lewisstructuur van ${nD(D[k])}.`, teken: { el:[] }, stappen:[deltaStap(D[k], DELTA[k], { doel:1 }), dipoolStap(k, 1)] });
+    return [
+      dp(k1, 'Dipool of niet?'),
+      dp(k2, 'Dipool of niet?'),
+      { titel:'Gegeven vorm', fase:'basis', doel:1, vraag:'Fosfortrichloride (PCl<sub>3</sub>) heeft de vorm van een piramide. Siliciumtetrafluoride (SiF<sub>4</sub>) is een tetraëder. Beide hebben polaire bindingen.',
+        stappen:[Object.assign(kzStap('Welke uitspraak is juist?', [
+          { html:'PCl<sub>3</sub> is een dipoolmolecuul; SiF<sub>4</sub> niet.', g:true },
+          { html:'Beide zijn dipoolmoleculen, want beide hebben polaire bindingen.', fb:'Polaire bindingen alleen zijn niet genoeg: in een tetraëder met vier gelijke bindingen heffen de dipolen elkaar op.' },
+          { html:'SiF<sub>4</sub> is een dipoolmolecuul; PCl<sub>3</sub> niet.', fb:'In de piramide van PCl<sub>3</sub> wijzen de drie bindingsdipolen allemaal een beetje naar onder: ze heffen elkaar niet op.' },
+          { html:'Geen van beide, want de vrije paren heffen de dipolen op.', fb:'Een vrij paar telt niet mee als bindingsdipool.' }
+        ]), { doel:1 })] },
+      { titel:'Kookpunt', fase:'basis', doel:2, vraag:'Methoxymethaan (CH<sub>3</sub>OCH<sub>3</sub>) en propaan (CH<sub>3</sub>CH<sub>2</sub>CH<sub>3</sub>) hebben allebei 26 elektronen per molecuul.',
+        stappen:[Object.assign(kzStap('Welke stof heeft het hoogste kookpunt, en waarom?', [
+          { html:'Methoxymethaan: het is een dipoolmolecuul, dus er is naast de vanderwaalsbinding ook een dipool-dipoolbinding.', g:true },
+          { html:'Methoxymethaan: tussen de moleculen zitten waterstofbruggen.', fb:'Voor een waterstofbrug heb je een O–H- of N–H-binding nodig. Die heeft methoxymethaan niet.' },
+          { html:'Propaan: het heeft meer H-atomen.', fb:'Het aantal elektronen is gelijk, dus de vanderwaalsbinding is ongeveer even sterk. Kijk naar de dipool.' },
+          { html:'Ze hebben ongeveer hetzelfde kookpunt, want ze hebben evenveel elektronen.', fb:'De vanderwaalsbinding is ongeveer even sterk. Maar is een van de twee een dipoolmolecuul?' }
+        ]), { doel:2 })] },
+      { titel:'cis en trans', ster:true, doel:1, vraag:'Hieronder staan drie dichlooretheenmoleculen. Een etheenmolecuul is vlak, dus hier geeft de tekening de echte vorm.',
+        stappen:[Object.assign(kzStap('Welke zijn dipoolmoleculen?', [
+          { html: doelSVG(D.cis, { schaal:0.5 }), g:true },
+          { html: doelSVG(D.dce11, { schaal:0.5 }), g:true },
+          { html: doelSVG(D.trans, { schaal:0.5 }), fb:'In trans-1,2-dichlooretheen wijzen de twee C–Cl-dipolen precies tegengesteld: ze heffen elkaar op.' }
+        ], { meer:true }), { doel:1 })] }
+    ];
+  },
+  exitSerie(){
+    return [
+      { titel:'Siliciumtetrachloride', doel:1, vraag:`Bekijk ${nD(D.sicl4)}. Teken de Lewisstructuur gerust op het kladblok.`, stappen:[dipoolStap('sicl4', 1)] },
+      { titel:'Zwaveldichloride', doel:1, vraag:`Bekijk ${nD(D.scl2)}. Teken de Lewisstructuur gerust op het kladblok.`, stappen:[dipoolStap('scl2', 1)] }
+    ];
+  }
+});
+
+/* ---------- 11.5 Alles samen ---------- */
+WPS.push({
+  id:'mix', titel:'Alles samen', par:'§ 11.5', sim: LEWIS, typtip: TEKENTIP, kladEl:['H','C','N','O','Cl','S'], kladLading:true,
+  doelen:['Ik kan Lewisstructuur, formele lading, mesomerie, ruimtelijke vorm en dipool combineren.'],
+  uitleg: () => `
+    <p>In deze werkplaats komen alle paragrafen van hoofdstuk 11 door elkaar. Werk steeds in deze volgorde:</p>
+    <ol><li>Lewisstructuur (stappenplan, met controle).</li><li>Formele ladingen.</li><li>Mesomerie mogelijk? Geef de grensstructuren.</li><li>Omringingsgetal → vorm en hoek.</li><li>Polaire bindingen en vorm → dipool?</li></ol>`,
+  voorbeeld: {
+    vraag:`Geef de Lewisstructuur, de ruimtelijke vorm en de dipooleigenschap van ${nD(D.ch3cl)}.`,
+    stappen: [
+      'Lewisstructuur: beschikbaar 14, nodig 2 · 8 + 3 · 2 = 22, gedeeld 8: vier bindingen. Cl krijgt drie vrije paren.',
+      'Omringingsgetal C = 4, geen vrije paren op C: tetraëder, 109,5°.',
+      'C–Cl is polair (C δ+, Cl δ−), C–H geldt als apolair. De dipolen heffen elkaar niet op: dipoolmolecuul.'
+    ],
+    bijStap(n){ const t = uitDoel(D.ch3cl); if (n >= 3) t.a.forEach((x, i) => x.d = DELTA.ch3cl[i]); LEWIS.toon(t, 'Voorbeeld · chloormethaan'); }
+  },
+  maakSerie(){
+    const l = D[kies(['c2h3cl','cocl2','nh2oh'])], ion = D[kies(['ch3o','ch3nh3','ch3oh2'])], vm = VS[kies(['nf3','h2s','cf4'])];
+    return [
+      teken(l, { titel:'Lewisstructuur', fase:'basis', doel:1, vraag:`Geef de Lewisstructuur van ${nD(l)}.`, stappen:[tekenStap(l, { doel:1 })] }),
+      teken(ion, { titel:'Ion', fase:'basis', doel:1, lading:true, vraag:`Geef de Lewisstructuur van het ${nD(ion)}, met de formele ladingen.`, stappen:[tekenStap(ion, { doel:1, lading:true })] }),
+      { titel:'Mesomerie', fase:'basis', doel:1, vraag:`Rechts staat een Lewisstructuur van het ${nD(D.etaatA)}. Geef de andere grensstructuur.`, teken: { el:[], lading:true }, stappen:[grensStap(D.etaatA, [D.etaatB], { doel:1 })] },
+      { titel:'Vorm en hoek', fase:'basis', doel:1, vraag:`Bekijk ${vsNaam(vm)}. Teken de Lewisstructuur gerust op het kladblok.`, stappen:[vormStap(vm, 1), hoekStap(vm, 1)] },
+      { titel:'Dipool', fase:'basis', doel:1, vraag:`Rechts staat de Lewisstructuur van ${nD(D.chcl3)}.`, teken: { el:[] }, stappen:[deltaStap(D.chcl3, DELTA.chcl3, { doel:1 }), dipoolStap('chcl3', 1)] },
+      teken(D.ch3cn, { titel:'Ethaannitril', ster:true, doel:1, vraag:`Bekijk ${nD(D.ch3cn)}.`, stappen:[tekenStap(D.ch3cn, { doel:1 }), vormStap(Object.assign({}, VS.hcn, { rond:'rond het C-atoom van de C≡N-groep' }), 1), dipoolStap('ch3cn', 1)] })
+    ];
+  },
+  exitSerie(){
+    return [teken(D.hccl, { titel:'Chloorethyn', doel:1, vraag:`Bekijk ${nD(D.hccl)}: H–C–C–Cl, met de atomen in deze volgorde aan elkaar.`,
+      stappen:[tekenStap(D.hccl, { doel:1 }), vormStap(VS.hccl, 1), dipoolStap('hccl', 1)] })];
+  }
+});
+
+Object.assign(LABELS, {
+  meso: [['grensstructuur herkennen', 'atomen blijven op hun plek'], ['grensstructuren geven', 'elektronen verschuiven'], ['het echte deeltje', 'één tussenvorm']],
+  mesotoep: [['bindingslengte en lading', 'tussenvorm, verdeelde lading'], ['stabiliteit', 'verdeelde lading is stabieler'], ['mesomerie mogelijk?', 'vrij paar, dubbele binding of + naast dubbele binding']],
+  vsepr: [['omringingsgetal', 'gebonden atomen + vrije paren'], ['vorm en hoek', 'VSEPR'], ['δ+ en δ−', 'polaire bindingen']],
+  dipool: [['dipoolmolecuul', 'bindingsdipolen en vorm'], ['kookpunt en mengen', 'dipool-dipoolbinding']],
+  mix: [['alles combineren', 'Lewis, lading, mesomerie, vorm, dipool']]
+});
+
 
 open(0);
 requestAnimationFrame(lus);
-if (new URLSearchParams(location.search).has('testmodus')) window.__mb = { WPS, PER_WP, STAAT, LOG: () => LOG, maakCode, exitP, curP, LEWIS, D, M, lewisCheck, uitDoel, lewisSVG };
+if (new URLSearchParams(location.search).has('testmodus')) window.__mb = { WPS, PER_WP, STAAT, LOG: () => LOG, maakCode, exitP, curP, LEWIS, D, M, lewisCheck, uitDoel, lewisSVG, grensCheck, deltaCheck, DELTA, VS, VORM };
 })();
 </script>
 </body>
