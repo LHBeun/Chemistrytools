@@ -172,7 +172,12 @@ async function verwerk(request, env, next) {
 
   const codes = env.GEHEIM && env.CODES ? leesCodes(env) : null;
   if (!codes) {
-    return pagina('Niet ingesteld', '<h1>Nog niet ingesteld</h1><p>De toegangscodes zijn nog niet (goed) ingesteld.</p>', 503);
+    const fouten = [];
+    if (!env.GEHEIM) fouten.push('De instelling <strong>GEHEIM</strong> ontbreekt.');
+    if (!env.CODES) fouten.push('De instelling <strong>CODES</strong> ontbreekt.');
+    else if (!leesCodes(env)) fouten.push('<strong>CODES</strong> is er wel, maar is geen geldige JSON (controleer aanhalingstekens en accolades).');
+    const namen = Object.keys(env).filter(k => k !== 'ASSETS').map(esc).join(', ') || 'geen';
+    return pagina('Niet ingesteld', `<h1>Nog niet ingesteld</h1><p>${fouten.join('<br>')}</p><p class="klein">Gevonden instellingen: ${namen}</p>`, 503);
   }
 
   if (pad === UITLOG) return doorsturen(INLOG, wisCookie());
