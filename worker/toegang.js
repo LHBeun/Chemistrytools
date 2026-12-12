@@ -1,9 +1,9 @@
 /*
-  Toegang Chemistrytools — draait bij Cloudflare Pages vóór elke pagina.
+  Toegang Chemistrytools — draait als Cloudflare Worker vóór elke pagina.
 
   Zonder geldige toegangscode wordt er niets geladen: geen tool, geen broncode.
-  De codes staan NIET in deze code, maar in twee geheime instellingen van het
-  Cloudflare-project (Settings → Variables and Secrets):
+  De codes staan NIET in deze code, maar in twee geheime instellingen van de
+  Worker (Settings → Variables and Secrets):
 
     GEHEIM  willekeurige lange tekst (ondertekent de inlog-cookie)
     CODES   JSON, bijvoorbeeld:
@@ -25,7 +25,8 @@ const DAGEN = { leerling: 200, docent: 365 };
 // Alleen met een docentcode: het overzicht van alle tools en het Wonderland-bord.
 // (Cloudflare haalt .html van adressen af; daarom vergelijken zonder .html en zonder 'index'.)
 const ALLEEN_DOCENT = ['/', '/wonderland/bord'];
-const kaal = p => p.replace(/(.)\/$/, '$1').replace(/\.html$/i, '').replace(/\/index$/i, '/').toLowerCase();
+const ontsleutel = p => { try { return decodeURIComponent(p); } catch (e) { return p; } };
+const kaal = p => ontsleutel(p).replace(/(.)\/$/, '$1').replace(/\.html$/i, '').replace(/\/index$/i, '/').toLowerCase();
 
 const enc = new TextEncoder();
 const norm = s => String(s == null ? '' : s).trim().toLowerCase().replace(/\s+/g, '');
@@ -161,8 +162,7 @@ function doorsturen(naar, cookie) {
   return new Response(null, { status: 303, headers: koppen });
 }
 
-export async function onRequest(context) {
-  const { request, env, next } = context;
+async function verwerk(request, env, next) {
   const url = new URL(request.url);
   const pad = url.pathname;
 
@@ -217,3 +217,9 @@ export async function onRequest(context) {
   res.headers.set('Cache-Control', 'private, no-cache');
   return res;
 }
+
+export default {
+  fetch(request, env) {
+    return verwerk(request, env, () => env.ASSETS.fetch(request));
+  },
+};
