@@ -264,6 +264,8 @@ svg.lwstat{display:inline-block;vertical-align:middle;max-width:100%;height:auto
 .lwkeus>div{background:#fff;border:1px solid var(--rand);border-radius:10px;padding:8px 12px;text-align:center}
 .lwkeus b{display:block;font-size:13px;color:var(--grijs)}
 .tekst ol{margin:0 0 10px 22px;color:var(--inkt2)}.tekst ol li{margin-bottom:2px}
+.lwtipkol{display:flex;flex-direction:column;gap:4px}
+.lwnoot{font-size:12.5px;color:var(--grijs);font-style:italic}
 
 </style>
 </head>
@@ -856,10 +858,14 @@ function lewisCheck(t, d, opt = {}){
     if (d.lading && e === neutraal + d.lading) msg = `Je tekening bevat ${e} elektronen. Je verrekent de lading de verkeerde kant op: ${d.lading < 0 ? 'bij een negatief ion tel je elektronen erbij' : 'bij een positief ion tel je elektronen eraf'}.`;
     return { ok:false, msg };
   }
+  if (!d.counts.B){
+    const nodig = t.a.reduce((s, x) => s + (x.s === 'H' ? 2 : 8), 0), bind = t.b.reduce((s, b) => s + b[2], 0), moet = (nodig - d.valentie) / 2;
+    if (bind !== moet) return { ok:false, msg:`Je tekening heeft ${bind} binding${bind === 1 ? '' : 'en'}. Nodig is ${nodig}, beschikbaar ${d.valentie}, dus gedeeld ${nodig - d.valentie}: dat zijn ${moet} bindingen. Een dubbele binding telt als 2.` };
+  }
   for (const x of t.a){
     if (x.s === 'H') continue;
     const n = 2 * (x.lp || 0) + 2 * bindSom(t, x.id);
-    if (n < 8 && !(x.s === 'B' && n === 6)) return { ok:false, msg:`Een ${x.s}-atoom heeft nu ${n} elektronen om zich heen; dat moeten er 8 zijn. Maak van een vrij elektronenpaar van een buuratoom een extra binding.` };
+    if (n < 8 && !(x.s === 'B' && n === 6)) return { ok:false, msg:`Een ${x.s}-atoom heeft nu ${n} elektronen om zich heen; dat moeten er 8 zijn. Reken het aantal bindingen na: gedeeld = nodig − beschikbaar.` };
     if (n > 8) return { ok:false, msg: PERIODE2.has(x.s) ? `Een ${x.s}-atoom heeft nu ${n} elektronen om zich heen. Een atoom uit periode 2 heeft nooit meer dan 8 elektronen om zich heen.` : `Een ${x.s}-atoom heeft nu ${n} elektronen om zich heen. Dat is hier niet nodig: houd je aan de octetregel.` };
   }
   if (opt.lading){
@@ -924,7 +930,7 @@ const LEWIS = {
     host.innerHTML = `<div class="lwkol"><div class="simkop"><b id="lwkop">Tekenvenster</b><span id="lwstatus" class="lwstatus"></span></div>
       <div class="lwbalk" id="lwbalk"></div>
       <div class="lwvel"><svg id="lwsvg" viewBox="0 0 520 400"></svg></div>
-      <div class="lwonder"><span id="lwtip" class="lwtip"></span><span class="rechts"><button class="btn g klein" id="lwterug">Ongedaan maken</button><button class="btn g klein" id="lwwis">Wis alles</button></span></div></div>`;
+      <div class="lwonder"><span class="lwtipkol"><span id="lwtip" class="lwtip"></span><span class="lwnoot">Een Lewisstructuur is plat (2D); een molecuul is dat niet per se.</span></span><span class="rechts"><button class="btn g klein" id="lwterug">Ongedaan maken</button><button class="btn g klein" id="lwwis">Wis alles</button></span></div></div>`;
     const svg = $('#lwsvg');
     let neer = null;
     const punt = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return { x:q.x, y:q.y }; };
@@ -1433,9 +1439,11 @@ WPS.push({
     <h3>Valentie-elektronen</h3>
     <p>Valentie-elektronen zijn de elektronen in de buitenste schil. Groep 1 en 2: 1 en 2 valentie-elektronen. Groep 13 tot en met 18: 3 tot en met 8.</p>
     <h3>Stappenplan</h3>
-    <ol><li>Tel alle valentie-elektronen.</li><li>Zet het skelet neer: H-atomen aan de buitenkant.</li><li>Verbind de atomen met enkele bindingen.</li>
-    <li>Vul de buitenste atomen aan tot een octet (H: duet).</li><li>Zet de rest op het centrale atoom.</li><li>Tekort? Maak van een vrij elektronenpaar een extra binding.</li></ol>
-    <div class="kader">Controle: elk atoom (behalve H) heeft 8 elektronen om zich heen, en het totaal is gelijk aan stap 1.</div>
+    <ol><li>Tel de valentie-elektronen: <b>beschikbaar</b>.</li><li>Tel wat <b>nodig</b> is voor een octet om elk atoom: 8 per atoom, 2 per H-atoom.</li>
+    <li><b>Gedeeld</b> = nodig − beschikbaar. Het aantal bindingen is de helft daarvan.</li><li>Zet het skelet neer (H-atomen aan de buitenkant) en verdeel de bindingen.</li>
+    <li>De rest gaat als vrije paren naar de atomen die nog geen octet hebben.</li></ol>
+    <div class="kader">Controle: elk atoom (behalve H) heeft 8 elektronen om zich heen, en het totaal is gelijk aan beschikbaar.</div>
+    <p>Een Lewisstructuur is plat (2D). Een molecuul is dat niet per se: de ruimtelijke vorm komt later, bij VSEPR.</p>
     <p>Rechts staat een kladblok. Daar kun je vrij oefenen met tekenen.</p>`,
   voorbeeld: {
     vraag: `Geef de Lewisstructuur van ${nD(D.hcn)}.`,
