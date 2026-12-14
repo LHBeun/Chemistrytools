@@ -375,7 +375,8 @@ function norm(s){
 }
 const naamNorm = s => s.toLowerCase().replace(/\s+/g, '').replace(/-/g, '').replace(/^(het|een)/, '');
 /* naam van een opgeloste stof herkennen ('calciumnitraat', 'calciumnitraat-oplossing'); geeft het paar [kat, an] of null */
-const vindOplossing = v => { const s = naamNorm(v).replace(/oplossing$/, '').replace(/^verdunde?/, '').replace(/^natronloog$/, 'natriumhydroxide').replace(/^kaliloog$/, 'kaliumhydroxide'); return OPL_G.find(q => naamNorm(zoutVan(q).naam) === s) || (() => { const c = OPL_G.filter(q => bijnaNaam(s, naamNorm(zoutVan(q).naam))); return c.length === 1 ? c[0] : null; })(); };
+let OPL_SPEL = null;
+const vindOplossing = v => { OPL_SPEL = null; const s = naamNorm(v).replace(/oplossing$/, '').replace(/^verdunde?/, '').replace(/^natronloog$/, 'natriumhydroxide').replace(/^kaliloog$/, 'kaliumhydroxide'); return OPL_G.find(q => naamNorm(zoutVan(q).naam) === s) || (() => { const c = OPL_G.filter(q => bijnaNaam(s, naamNorm(zoutVan(q).naam))); if (c.length === 1) OPL_SPEL = zoutVan(c[0]).naam; return c.length === 1 ? c[0] : null; })(); };
 
 /* ---------- vergelijkingen lezen ---------- */
 /* hydraten (formule·nH2O) die in vergelijkingen mogen voorkomen */
@@ -933,7 +934,9 @@ function waardeVan(st, k){
 function controleer(w, p, k){
   const o = p.serie[p.idx], s = p.st[p.idx], st = o.stappen[k];
   const waarde = waardeVan(st, k);
+  OPL_SPEL = null;
   const r = st.check(waarde);
+  if (r.ok && st.ph === 'naam van de oplossing' && OPL_SPEL) r.msg = (r.msg ? r.msg + ' ' : '') + `Let op de spelling: <b>${OPL_SPEL}</b>.`;
   const fb = $('#fb' + k);
   const leeg = st.type === 'tekst' ? !norm(String(waarde || '')) : st.type === 'ionen' ? !waarde.pos.concat(waarde.neg).some(x => String(x || '').trim())
     : (st.type === 'chips' || st.type === 'keuze') ? !waarde.length : st.type === 'selects' ? waarde.every(x => !x) : false;
@@ -1523,10 +1526,8 @@ WPS.push({
       const bew = [{ v:'vast', t:'zitten vast' }, { v:'los', t:'kunnen bewegen' }];
       return { titel:'Stroom geleiden', vraag:`Leg uit of <b>${wat}</b> stroom geleidt.`,
         stappen:[
-          { type:'tekst', vr:'Geleidt het? Typ <code>ja</code> of <code>nee</code>.', ph:'ja of nee', check: v => { const t = norm(v).toLowerCase();
-              if (t !== 'ja' && t !== 'nee') return { ok:false, msg:'Typ ja of nee.' };
-              return (t === 'ja') === geleidt ? { ok:true } : { ok:false, msg:'Nog niet goed. Stroom is transport van geladen deeltjes: zijn die er, en kunnen ze bewegen?' }; },
-            goed: () => geleidt ? 'ja' : 'nee', antwoord: () => geleidt ? 'ja' : 'nee', hint:'Stroom is transport van geladen deeltjes. Welke geladen deeltjes zijn er, en kunnen ze bewegen?' },
+          kzStap('Geleidt het?', [{ html:'ja', g: geleidt, fb:'Nog niet goed. Stroom is transport van geladen deeltjes: zijn die er, en kunnen ze bewegen?' }, { html:'nee', g: !geleidt, fb:'Nog niet goed. Stroom is transport van geladen deeltjes: zijn die er, en kunnen ze bewegen?' }],
+            { vast:true, hint:'Stroom is transport van geladen deeltjes. Welke geladen deeltjes zijn er, en kunnen ze bewegen?' }),
           { type:'selects', vr:'Welke geladen deeltjes zijn er, en wat doen ze?', selects:[{ lab:'Er zijn', opties:deeltjes }, { lab:'en die', opties:bew }],
             check: v => { if (!v[0] || !v[1]) return { ok:false, msg:'Kies bij allebei iets.' };
               if (v[0] !== 'ionen') return { ok:false, msg: v[0] === 'moleculen' ? 'Een zout is opgebouwd uit ionen, niet uit moleculen.' : 'Vrije elektronen zijn er in een metaal. Een zout is opgebouwd uit ionen.' };
@@ -1620,10 +1621,8 @@ WPS.push({
     const oplb = () => { const kand = []; for (const k of KAT) for (const a of AN){ const w = opl(k.id, a.id); if ('gms'.includes(w)) kand.push([k.id, a.id, w]); }
       const s3 = schud(kand.filter(x => x[2] === 's')), g3 = schud(kand.filter(x => x[2] === 'g')), m3 = schud(kand.filter(x => x[2] === 'm'));
       const [k, a, w] = kies([s3[0], s3[1], g3[0], m3[0] || s3[2]]); const zz = z(k, a);
-      return { titel:'Oplosbaarheid', vraag:`Lost <b>${zz.naam}</b> (${zz.html}) goed op in water?`, stappen:[Object.assign(tekst('Typ <code>g</code> (goed), <code>m</code> (matig) of <code>s</code> (slecht):', v => {
-          const t = norm(v).toLowerCase(); if (!'gms'.includes(t) || !t) return { ok:false, msg:'Typ g, m of s.' };
-          return t === w ? { ok:true, msg: w === 's' ? 'Goed: dit zout lost slecht op.' : w === 'g' ? 'Goed: dit zout lost goed op.' : 'Goed: dit zout lost matig op.' } : { ok:false, msg:'Nog niet goed. Zoek het positieve ion in de rij en het negatieve ion in de kolom van tabel 45A.' };
-        }, () => ({ g:'g: goed oplosbaar', m:'m: matig oplosbaar', s:'s: slecht oplosbaar' })[w], 'Binas tabel 45A: positief ion in de rij, negatief ion in de kolom.', 'g, m of s'), { goed: () => w })] }; };
+      return { titel:'Oplosbaarheid', vraag:`Lost <b>${zz.naam}</b> (${zz.html}) goed op in water?`, stappen:[kzStap('Gebruik Binas tabel 45A.', [['g','goed oplosbaar'], ['m','matig oplosbaar'], ['s','slecht oplosbaar']].map(([c, t]) => ({ html:t, g: c === w, fb:'Nog niet goed. Zoek het positieve ion in de rij en het negatieve ion in de kolom van tabel 45A.' })),
+          { vast:true, goedMsg: w === 's' ? 'Goed: dit zout lost slecht op.' : w === 'g' ? 'Goed: dit zout lost goed op.' : 'Goed: dit zout lost matig op.', hint:'Binas tabel 45A: positief ion in de rij, negatief ion in de kolom.' })] }; };
     /* oplosvergelijking van een hydraat */
     const hydOpl = () => { const [k, a, n] = kies(HYDRATEN); const zz = z(k, a); const hf = zz.f + '·' + n + 'H2O';
       const verw = { L:[{ n:1, sp:hf, st:'s' }], R:[{ n:zz.nk, sp:ionTyp(zz.kat), st:'aq' }, { n:zz.na, sp:ionTyp(zz.an), st:'aq' }, { n, sp:'H2O', st:'l' }] };
@@ -3126,13 +3125,10 @@ function rekSituatie(r, nA, nB, Pi = 0){
   return { r, nA, nB, nodigB, onderA, O, X, Pf, Pk, nP, nPfout, verbruikt, over };
 }
 function ondermaatStap(S){
-  return { type:'tekst', isOnder:true, vr:'Welke stof is in ondermaat? Typ de formule.', ph:'formule',
-    check: v => { const t = norm(v);
-      if (!t) return { ok:false, msg:'Typ eerst een formule.' };
-      if (t === S.O.f) return { ok:true, msg:`Goed: ${fH(S.O.f)} raakt op. Daarmee reken je verder.` };
-      if (t === S.X.f) return { ok:false, msg:'Nog niet goed. Vergelijk wat er nodig is met wat er aanwezig is: is daar genoeg van?' };
-      return { ok:false, msg:'Typ de formule van een van de twee beginstoffen.' }; },
-    goed: () => S.O.f, antwoord: () => `${fH(S.O.f)} is in ondermaat, ${fH(S.X.f)} is in overmaat`, hint:'Is er meer of minder aanwezig dan nodig is?' };
+  const st = kzStap('Welke stof is in ondermaat?', [S.r.A, S.r.B].map(f => ({ html: fH(f), g: f === S.O.f, fb: f === S.O.f ? '' : 'Nog niet goed. Vergelijk wat er nodig is met wat er aanwezig is: is daar genoeg van?' })),
+    { vast:true, goedMsg:`Goed: ${fH(S.O.f)} raakt op. Daarmee reken je verder.`, hint:'Is er meer of minder aanwezig dan nodig is?' });
+  st.isOnder = true; st.antwoord = () => `${fH(S.O.f)} is in ondermaat, ${fH(S.X.f)} is in overmaat`;
+  return st;
 }
 function nodigStap(S){
   const r = S.r;
@@ -3883,7 +3879,7 @@ splitsWerkplaats('reacties', [
 /* per klas: de 5V-werkplaatsen (voorbereiding PO) alleen voor 5V; 5V ziet ook alle 4V-werkplaatsen als herhaling.
    Zonder klas (docent, of geopend zonder Worker) blijft alles zichtbaar. */
 if (KLAS_AUTO && KLAS_AUTO !== '5V') { for (let i = WPS.length - 1; i >= 0; i--) if (/^5V/.test(WPS[i].par || '')) WPS.splice(i, 1); }
-open(0);
+open((() => { try { const id = new URLSearchParams(location.search).get('wp'); const i = WPS.findIndex(w => w.id === id); return i < 0 ? 0 : i; } catch (e){ return 0; } })());
 requestAnimationFrame(lus);
 if (new URLSearchParams(location.search).has('testmodus')) window.__zi = { WPS, PER_WP, STAAT, LOG: () => LOG, maakCode, exitP, curP, SIM6 };
 })();
