@@ -2527,8 +2527,12 @@ async function maakCode(wpId){
   for (let i = 0; i < n; i++) delen.push(`RX1-${chk}-${i + 1}/${n}-` + body.slice(i * MAX, (i + 1) * MAX));
   return { delen, aantal: ev.filter(e => e[5] === 'c').length };
 }
-const FORMS_URL = (() => { try { const u = new URLSearchParams(location.search).get('inleveren'); if (u && /^https:\/\/(forms\.office\.com|forms\.microsoft\.com|forms\.cloud\.microsoft)\//.test(u)) return u; } catch (e){} return 'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=mbKMZqcyIUOtT1VfdcSH54dq5xQYCQlMvhqYcBFycOdUQkdSWUkxQ082NVlOUlFLTElaV0lZSVdUQy4u'; })();
-const heeftForms = () => /^https:\/\//.test(FORMS_URL);
+const FORMS_PAR = (() => { try { const u = new URLSearchParams(location.search).get('inleveren'); if (u && /^https:\/\/(forms\.office\.com|forms\.microsoft\.com|forms\.cloud\.microsoft)\//.test(u)) return u; } catch (e){} return ''; })();
+/* inleverformulier per klas (klas uit de inlog of de klascode) */
+const FORMS_KLAS = { '5V':'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=mbKMZqcyIUOtT1VfdcSH54dq5xQYCQlMvhqYcBFycOdUQVVYVU45RDBPN0tIRjVFTURLWkVSV0dNOC4u', 'LEWIS':'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=mbKMZqcyIUOtT1VfdcSH54dq5xQYCQlMvhqYcBFycOdUQVVYVU45RDBPN0tIRjVFTURLWkVSV0dNOC4u', '6V':'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=mbKMZqcyIUOtT1VfdcSH54dq5xQYCQlMvhqYcBFycOdUQjVYWllVNzhBUjVCSjRLUU1EVjlaSkhHWS4u', 'REDOX':'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=mbKMZqcyIUOtT1VfdcSH54dq5xQYCQlMvhqYcBFycOdUQjVYWllVNzhBUjVCSjRLUU1EVjlaSkhHWS4u' };
+const FORMS_STD = 'https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=mbKMZqcyIUOtT1VfdcSH54dq5xQYCQlMvhqYcBFycOdUQkdSWUkxQ082NVlOUlFLTElaV0lZSVdUQy4u';
+const formsUrl = () => FORMS_PAR || FORMS_KLAS[String(STAAT.klascode || '').toUpperCase()] || FORMS_STD;
+const heeftForms = () => /^https:\/\//.test(formsUrl());
 function toonInleveren(){
   SIM = null;
   $$('#nav a').forEach(a => a.classList.remove('on'));
@@ -2543,7 +2547,7 @@ function toonInleveren(){
     $('#ilcode').innerHTML = (r.aantal === 0 ? `<div class="leegcode"><b>Let op: je code is leeg.</b> Er staan op deze laptop in deze browser geen antwoorden bij deze werkplaats. Heb je in een ander venster gewerkt of in een andere browser? Open de tool dan op precies dezelfde manier als waarin je werkte en maak daar je code. Of kies hierboven de werkplaats waarin je hebt gewerkt.</div>` : '') +
       (r.delen.length > 1 ? `<p><b>Je code bestaat uit ${r.delen.length} delen.</b> Plak elk deel in een eigen vak in het formulier.</p>` : '') +
       r.delen.map((d, i) => `<div class="deel"><b>${r.delen.length > 1 ? 'Deel ' + (i + 1) : 'Code'} (${r.aantal} antwoorden)</b><textarea readonly id="ilt${i}">${d}</textarea><button class="btn klein" data-kop="${i}">Kopieer</button></div>`).join('') +
-      (heeftForms() ? `<p style="margin-top:14px"><a class="btn" href="${FORMS_URL}" target="_blank" rel="noopener">Open het inleverformulier ↗</a></p>` : '') +
+      (heeftForms() ? `<p style="margin-top:14px"><a class="btn" href="${formsUrl()}" target="_blank" rel="noopener">Open het inleverformulier ↗</a></p>` : '') +
       (w ? exitScoreHTML(w) : '');
     $$('[data-kop]').forEach(b => b.onclick = () => { const t = $('#ilt' + b.dataset.kop); t.select(); try { navigator.clipboard.writeText(t.value); } catch (e){ document.execCommand('copy'); } b.textContent = 'Gekopieerd ✓'; });
   };
