@@ -2601,6 +2601,109 @@ toonKc();
 
 
 
+/* ===================== Zelf oefenen: slotwerkplaats voor de leerling zelf ===================== */
+/* Oefenen: opdrachten uit alle werkplaatsen door elkaar, per leerling willekeurig (vast per serie, zodat herladen werkt).
+   Check je niveau: één pittige opdracht per werkplaats, zonder hints, één poging per stap; uitslag per werkplaats + totaal.
+   Inleveren mag, hoeft niet. */
+(() => {
+  const BRON = WPS.filter(w => !w.zelf);
+  if (!BRON.length) return;
+  const zicht = w => (typeof zichtbaar === 'function' ? zichtbaar(w) : true);
+  const ZOUT = (() => { const k = 'ct-zelf-zout'; try { let z = localStorage.getItem(k); if (!z){ z = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem(k, z); } return z; } catch (e){ return 'z' + Date.now().toString(36); } })();
+  const CKEY = 'ct-zelf-check|' + location.pathname;
+  const checkNr = () => { try { return +localStorage.getItem(CKEY) || 0; } catch (e){ return 0; } };
+  const mix = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const trek = (fn, sleutel) => { try { return metZaad(ZOUT + '|' + sleutel + '|' + Math.random(), fn) || []; } catch (e){ return []; } };
+  const bruikbaar = o => o && Array.isArray(o.stappen) && o.stappen.length && !o.stappen.some(st => st.type === 'sim');
+  const htmlTekst = h => { const d = document.createElement('div'); d.innerHTML = h; return d; };
+  const groepen = () => {
+    const ws = BRON.filter(zicht);
+    if (ws.length > 1) return ws.map(w => ({ id: w.id, titel: w.titel, w,
+      oefen: () => w.maakSerie(),
+      check: () => (w.exitSerie ? w.exitSerie() : w.maakSerie().filter(o => !o.ster && !o.geenExit)) }));
+    const w = ws[0];
+    return [
+      { id: w.id + ':basis', titel: w.titel + ' · basis', w, oefen: () => w.maakSerie().filter(o => !o.ster && (o.fase || 'basis') === 'basis'), check: () => w.maakSerie().filter(o => !o.ster && !o.geenExit && (o.fase || 'basis') === 'basis') },
+      { id: w.id + ':verdieping', titel: w.titel + ' · verdieping', w, oefen: () => w.maakSerie().filter(o => o.ster || o.fase === 'verdieping'), check: () => (w.exitSerie ? w.exitSerie() : w.maakSerie().filter(o => o.fase === 'verdieping')) }];
+  };
+  const klaarmaken = (o, g) => Object.assign(o, { _groep: g.titel, _wpId: g.w.id, ster: false, fase: undefined, geenExit: undefined },
+    g.w.delen ? { delen: o.delen || g.w.delen, kolommen: o.kolommen || g.w.kolommen, simsub: o.simsub || g.w.simsub } : {});
+
+  const ZELF = {
+    id: 'zelf', zelf: true, titel: 'Zelf oefenen', par: 'voor jezelf, niet voor de les', klas: '',
+    sim: BRON[0].sim, perOpdracht: BRON.some(w => w.perOpdracht), delen: BRON[0].delen, kolommen: BRON[0].kolommen,
+    uitleg: () => {
+      const rijen = BRON.filter(zicht).map(w => {
+        let doelen = [];
+        try { doelen = [...htmlTekst(w.uitleg()).querySelectorAll('.leerdoelen li, .leerdoel li, ul.doelen li')].map(li => li.innerHTML); } catch (e){}
+        return `<div class="zelfwp"><div class="zelfwpkop"><span><b>${w.titel}</b>${w.par ? `<br><small style="color:var(--grijs)">${w.par}</small>` : ''}</span><button class="btn g klein" data-zelfopen="${WPS.indexOf(w)}">Naar de uitleg ▸</button></div>${doelen.length ? `<ul>${doelen.map(d => `<li>${d}</li>`).join('')}</ul>` : ''}</div>`;
+      }).join('');
+      return `<p>Hier oefen je voor jezelf, bijvoorbeeld voor een toets. Je kunt hier zo vaak oefenen als je wilt.</p>
+        <ul><li><b>Oefenen</b>: opdrachten uit alle werkplaatsen door elkaar, met hints. Met <b>Nieuwe serie</b> krijg je steeds nieuwe opdrachten.</li>
+        <li><b>Check je niveau</b>: één opdracht per onderdeel, zonder hints en met één poging per stap. Daarna zie je per onderdeel of je het beheerst of nog moet oefenen.</li>
+        <li><b>Inleveren</b> mag, maar hoeft niet. Kies dan bij Inleveren de werkplaats <b>Zelf oefenen</b>.</li></ul>
+        <h3>Wat je moet kunnen</h3>${rijen}`;
+    },
+    maakSerie(){
+      const potten = groepen().map(g => mix(trek(g.oefen, g.id).filter(bruikbaar).map(o => klaarmaken(o, g))));
+      const uit = []; let k = 0;
+      while (uit.length < 8 && potten.some(p => p.length)){ const p = potten[k++ % potten.length]; if (p.length) uit.push(p.shift()); }
+      return mix(uit);
+    },
+    exitSerie(){
+      const n = checkNr();
+      return groepen().map(g => { const opts = trek(g.check, g.id + '|check|' + n).filter(bruikbaar); return opts.length ? klaarmaken(opts[Math.floor(Math.random() * opts.length)], g) : null; }).filter(Boolean);
+    }
+  };
+  WPS.push(ZELF);
+
+  /* uitslag van 'Check je niveau' */
+  const uitslagHTML = p => {
+    const per = {}, volgorde = [];
+    let n = 0, goed = 0;
+    p.serie.forEach((o, k) => {
+      const st = p.st[k], m = o.stappen.length, f = Math.min(m, Object.keys(st.fout || {}).length);
+      if (!per[o._groep]){ per[o._groep] = { n: 0, goed: 0, wp: o._wpId }; volgorde.push(o._groep); }
+      per[o._groep].n += m; per[o._groep].goed += m - f; n += m; goed += m - f;
+    });
+    return `<div class="zelfuitslag"><div class="eskop">Je niveau: <b>${goed} van ${n} stappen goed</b></div><ul>` +
+      volgorde.map(g => { const r = per[g], ok = r.goed === r.n, i = WPS.findIndex(w => w.id === r.wp);
+        return `<li class="${ok ? 'ok' : 'nok'}"><span>${ok ? '✓' : '✗'}</span><b>${g}</b> · ${ok ? 'beheers je' : 'nog oefenen'} (${r.goed} van ${r.n})${!ok && i >= 0 ? ` <button class="btn g klein" data-zelfopen="${i}">Oefen in deze werkplaats ▸</button>` : ''}</li>`; }).join('') +
+      `</ul><div class="rij" style="margin-top:10px"><button class="btn" id="zelfnieuwecheck">Nieuwe check</button><span class="klein" style="color:var(--grijs)">Inleveren mag, maar hoeft niet.</span></div></div>`;
+  };
+  const naRender = () => {
+    const w = WPS[STAAT.wp]; if (!w || !w.zelf) return;
+    const kick = document.querySelector('#tekst .kicker'); if (kick) kick.textContent = 'Zelf oefenen · voor jezelf, niet voor de les';
+    const lab = { uitleg: 'Overzicht', opd: 'Oefenen', exit: 'Check je niveau' };
+    document.querySelectorAll('#tekst .tabs button').forEach(b => { const t = b.querySelector('.tel'); b.textContent = lab[b.dataset.t] || b.textContent; if (t) b.appendChild(t); });
+    const band = document.querySelector('#tekst .exitband');
+    if (band) band.innerHTML = '<b>Check je niveau.</b> Eén opdracht per onderdeel, zonder hints. Je hebt per stap één poging; daarna zie je het juiste antwoord. Aan het eind zie je hoe je ervoor staat.';
+    document.querySelectorAll('#tekst .opdkop').forEach(k => { k.innerHTML = k.innerHTML.replace(/^Exit-ticket /, 'Check '); const o = (STAAT.tab === 'exit' ? PER_WP['zelf#E'] : PER_WP.zelf); const x = o && o.serie[o.idx]; if (x && x._groep) k.innerHTML += ` <span style="font-weight:400;text-transform:none;letter-spacing:0">· uit ${x._groep}</span>`; });
+    const p = STAAT.tab === 'exit' ? PER_WP['zelf#E'] : null;
+    document.querySelectorAll('#tekst .klaarbanner').forEach(b => {
+      if (p && p.st.every(x => x.klaar)) b.outerHTML = uitslagHTML(p);
+      else if (STAAT.tab === 'opd') b.innerHTML = '<b>Serie klaar.</b> Klik op <b>Nieuwe serie</b> voor nieuwe opdrachten, of check je niveau.';
+    });
+    document.querySelectorAll('[data-zelfopen]').forEach(b => b.onclick = () => open(+b.dataset.zelfopen));
+    const nc = document.getElementById('zelfnieuwecheck');
+    if (nc) nc.onclick = () => {
+      try { localStorage.setItem(CKEY, String(checkNr() + 1)); } catch (e){}
+      delete PER_WP['zelf#E'];
+      try { if (typeof SERKEY !== 'undefined'){ const o = JSON.parse(localStorage.getItem(SERKEY)) || {}; delete o['zelf#E']; localStorage.setItem(SERKEY, JSON.stringify(o)); } } catch (e){}
+      renderTekst(); window.scrollTo(0, 0);
+    };
+  };
+  const _rt = renderTekst;
+  renderTekst = function(){ const r = _rt.apply(this, arguments); naRender(); return r; };
+  if (typeof renderVoorbeeld === 'function'){ const f = renderVoorbeeld; renderVoorbeeld = function(w){ return w && w.zelf ? '' : f.apply(this, arguments); }; }
+  if (typeof renderVoorbeelden === 'function'){ const f = renderVoorbeelden; renderVoorbeelden = function(w){ return w && w.zelf ? '' : f.apply(this, arguments); }; }
+  if (typeof koppelVoorbeeld === 'function'){ const f = koppelVoorbeeld; koppelVoorbeeld = function(w){ return w && w.zelf ? undefined : f.apply(this, arguments); }; }
+  if (typeof koppelVoorbeelden === 'function'){ const f = koppelVoorbeelden; koppelVoorbeelden = function(w){ return w && w.zelf ? undefined : f.apply(this, arguments); }; }
+  const st = document.createElement('style');
+  st.textContent = '.zelfwp{border:1px solid var(--lijn,#e3dccb);border-radius:10px;padding:10px 14px;margin:8px 0}.zelfwpkop{display:flex;justify-content:space-between;align-items:center;gap:10px}.zelfwp ul{margin:6px 0 2px;padding-left:20px}.zelfuitslag{margin:10px 0 16px;padding:14px 16px;border-radius:10px;background:var(--kaart,#fffdf8);border:1px solid var(--lijn,#e3dccb)}.zelfuitslag ul{list-style:none;padding:0;margin:8px 0 0}.zelfuitslag li{margin:6px 0;line-height:1.5}.zelfuitslag li span{display:inline-block;width:20px;font-weight:700}.zelfuitslag li.ok span{color:#3d8b5a}.zelfuitslag li.nok span{color:#b4493f}';
+  document.head.appendChild(st);
+})();
+
 open((() => { try { const id = new URLSearchParams(location.search).get('wp'); const i = WPS.findIndex(w => w.id === id); return i < 0 ? 0 : i; } catch (e){ return 0; } })());
 requestAnimationFrame(lus);
 if (new URLSearchParams(location.search).has('testmodus')) { window.__ab = { WPS, PER_WP, STAAT, LOG: () => LOG, maakCode, exitP, curP, checkVgl, checkGetal, leesVgl, V, SP, niveaus, exitPunten }; window.__bal = v => balans(v); window.__typ = v => vglTyp(v); }
