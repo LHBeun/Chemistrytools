@@ -2047,7 +2047,7 @@ function renderTekst(){
   let h = `<div class="kicker">${w.ster ? 'Werkplaats ★ · verdieping' : 'Werkplaats ' + (STAAT.wp + 1) + ' · ' + w.par}</div><h2>${w.titel}</h2>
     <div class="tabs"><button data-t="uitleg" class="${STAAT.tab === 'uitleg' ? 'on' : ''}">Uitleg en voorbeeld</button>
     <button data-t="opd" class="${STAAT.tab === 'opd' ? 'on' : ''}">Opdrachten<span class="tel">${nGoed}/${nTot}</span></button>
-    <button data-t="exit" class="${STAAT.tab === 'exit' ? 'on' : ''}">Exit-ticket<span class="tel">${nExit}/${pe ? pe.serie.length : 3}</span></button></div>`;
+    <button data-t="exit" class="${STAAT.tab === 'exit' ? 'on' : ''}">Exit-ticket<span class="tel">${nExit}/${pe ? pe.serie.length : (w.exitSerie ? w.exitSerie().length : 3)}</span></button></div>`;
   if (STAAT.tab === 'uitleg'){
     h += w.uitleg() + renderVoorbeeld(w);
   } else if (STAAT.tab === 'exit'){
@@ -2676,96 +2676,118 @@ WPS.push({
 });
 
 
-/* ================= Les 4.5b: alles samen, basis → verdieping → ★ ================= */
+/* ================= Eén werkplaats voor 3V: reactiesnelheid verklaren (basis → verdieping) ================= */
 {
-  const pak = (id, titel, extra) => { const w = WPS.find(x => x.id === id); const o = w.maakSerie().find(x => x.titel === titel);
+  const BRON = WPS.slice();
+  const pak = (id, titel, extra) => { const w = BRON.find(x => x.id === id); const o = w.maakSerie().find(x => x.titel === titel);
     return Object.assign(o, { delen: w.delen, kolommen: w.kolommen, simsub: w.simsub }, extra || {}); };
   const B = o => Object.assign(o, { fase:'basis' }), V = o => Object.assign(o, { fase:'verdieping' });
-  const REDEN = [{ v:'bots', t:'vaker botsen' }, { v:'hard', t:'alleen harder botsen' }, { v:'beide', t:'vaker én harder botsen' }, { v:'eff', t:'lagere activeringsenergie' }];
-  const REDENTXT = { bots:'de deeltjes botsen vaker', hard:'de deeltjes botsen alleen harder', beide:'de deeltjes botsen vaker én harder', eff:'de activeringsenergie is lager' };
-  /* één vaste redeneerstap: wat verandert er, het aantal botsingen per seconde of het deel dat effectief is? */
-  const redenOpdracht = (titel, sits) => {
-    const gekozen = schud(sits);
-    return { titel, vraag:'Elke verandering hieronder maakt de reactie sneller. Geef bij elke verandering aan waardoor.', stappen:[{ type:'selects', vr:'Kies bij elke verandering de reden.',
-      selects: gekozen.map(x => ({ lab: x[0], opties: REDEN })),
-      check: v => { if (v.some(x => !x)) return { ok:false, msg:'Kies bij elke verandering iets.' };
-        const fout = gekozen.findIndex((x, j) => v[j] !== x[1]); if (fout < 0) return { ok:true, msg:'Goed. Bij een hogere temperatuur botsen de deeltjes vaker én harder. Een katalysator verlaagt de activeringsenergie.' };
-        const [lab, goed] = gekozen[fout];
-        return { ok:false, msg: `Kijk nog eens naar "${lab.toLowerCase()}".` + (goed === 'bots' ? ' Bewegen de deeltjes daardoor sneller, of zijn er alleen meer deeltjes om tegenaan te botsen?' : goed === 'eff' ? ' Bewegen de deeltjes sneller of zijn er meer? Of verandert de activeringsenergie?' : ' De deeltjes bewegen sneller. Wat betekent dat voor hoe vaak én hoe hard ze botsen?') }; },
-      antwoord: () => gekozen.map(x => `${x[0]}: ${REDENTXT[x[1]]}`).join('<br>'), goed: () => gekozen.map(x => x[1]) }] };
+  const FACTOREN = [{ v:'soort', t:'soort stof' }, { v:'conc', t:'concentratie' }, { v:'temp', t:'temperatuur' }, { v:'verd', t:'verdelingsgraad' }, { v:'kat', t:'katalysator' }];
+  const FTXT = Object.fromEntries(FACTOREN.map(x => [x.v, x.t]));
+  /* situaties: per factor twee, voor 'Welke factor?' */
+  const SIT_FACTOR = [
+    ['Natrium reageert veel heftiger met water dan ijzer.', 'soort'], ['Zilver wordt in de lucht langzaam zwart, goud blijft glanzen.', 'soort'],
+    ['Een kaars brandt feller in zuivere zuurstof dan in lucht.', 'conc'], ['Marmer bruist harder in geconcentreerd zoutzuur dan in verdund zoutzuur.', 'conc'],
+    ['Melk wordt in de zomer sneller zuur dan in de winter.', 'temp'], ['Vlees bederft in de diepvries veel langzamer dan op het aanrecht.', 'temp'],
+    ['Een appel wordt sneller bruin als je hem in plakjes snijdt.', 'verd'], ['Een fijngemaakte bruistablet is sneller uitgebruist dan een hele tablet.', 'verd'],
+    ['Waterstofperoxide ontleedt veel sneller als je er wat bruinsteen bij doet. De bruinsteen is daarna nog helemaal over.', 'kat'], ['In de uitlaat van een auto zet een dun laagje platina giftige gassen snel om. Het platina raakt niet op.', 'kat']];
+  const factorOpdracht = () => {
+    const gekozen = schud(SIT_FACTOR).slice(0, 5);
+    return { titel:'Welke factor?', vraag:'Bij elke situatie hieronder verloopt een reactie sneller of langzamer. Geef bij elke situatie aan welke factor daarvoor zorgt.', stappen:[{ type:'selects', vr:'Kies bij elke situatie de factor.',
+      selects: gekozen.map(x => ({ lab: x[0], opties: FACTOREN })),
+      check: v => { if (v.some(x => !x)) return { ok:false, msg:'Kies bij elke situatie een factor.' };
+        const fout = gekozen.findIndex((x, j) => v[j] !== x[1]); if (fout < 0) return { ok:true, msg:'Goed.' };
+        return { ok:false, msg: `Kijk nog eens naar: "${gekozen[fout][0]}" Wat is daar anders?` }; },
+      antwoord: () => gekozen.map(x => `${x[0]} → ${FTXT[x[1]]}`).join('<br>'), goed: () => gekozen.map(x => x[1]) }] };
   };
-  const SIT_BOTS = [['Je gebruikt een oplossing met meer gram per liter.', 'bots'], ['Je maalt de vaste stof fijn.', 'bots'], ['Je gebruikt zuivere zuurstof in plaats van lucht.', 'bots'], ['Je gebruikt poeder in plaats van een blokje.', 'bots']];
-  const SIT_T = [['Je verwarmt het mengsel.', 'beide'], ['Je doet de proef bij 60 °C in plaats van bij 20 °C.', 'beide']];
-  const SIT_K = [['Je voegt een katalysator toe.', 'eff'], ['Je voegt een enzym toe dat de reactie katalyseert.', 'eff']];
-  const sitsVan = () => [kies(SIT_T), kies(SIT_K)].concat(schud(SIT_BOTS).slice(0, 2));
-  /* exit: nieuwe context waarin twee factoren tegelijk veranderen */
-  const CONTEXT2 = [
-    { titel:'Een bruistablet', vraag:'Een bruistablet reageert in water. Daarbij ontstaat koolstofdioxide. Een hele tablet in koud water bruist rustig. Dezelfde tablet, fijngemaakt en in warm water, is in een paar seconden weg.', fijn:'Bij de fijngemaakte tablet', warm:'In warm water' },
-    { titel:'Houtskool', vraag:'Een stuk houtskool gloeit in een barbecue rustig na. Houtskoolpoeder dat in een hete luchtstroom wordt geblazen, verbrandt in een felle steekvlam.', fijn:'Bij het poeder', warm:'In de hete luchtstroom' },
-    { titel:'Ontkalken', vraag:'Een grote kalkkorst in een waterkoker lost in koude azijn pas na een nacht op. Losse kalkschilfers in warme azijn zijn na tien minuten weg.', fijn:'Bij de losse schilfers', warm:'In warme azijn' }];
-  const context2 = () => { const c = kies(CONTEXT2);
-    return { titel: c.titel, vraag: c.vraag, stappen:[keuzeStap('Welke uitspraken verklaren het verschil met het botsende-deeltjesmodel? Kies alle juiste.', [
-      { html:`${c.fijn} zitten er meer deeltjes aan het oppervlak, dus zijn er meer botsingen per seconde.`, g:true },
-      { html:`${c.warm} bewegen de deeltjes sneller, dus botsen ze vaker.`, g:true },
-      { html:`${c.warm} botsen de deeltjes harder: meer botsingen halen de activeringsenergie.`, g:true },
-      { html:`${c.fijn} botsen de deeltjes harder.`, fb:'Fijner verdelen verandert niet hoe snel de deeltjes bewegen, dus ook niet hoe hard ze botsen.' },
-      { html:`${c.warm} is de activeringsenergie lager.`, fb:'De activeringsenergie hoort bij de reactie. Die verandert niet door de temperatuur.' },
-      { html:`${c.fijn} zijn er meer deeltjes.`, fb:'Het is dezelfde hoeveelheid stof. Wat verandert er wel?' }], { meer:true })] }; };
-  /* exit: energiediagram met katalysator, zonder plaatje */
-  const diagramExit = () => { const endo = Math.random() < 0.5;
-    return { titel:'Energiediagram met katalysator', vraag:`Een reactie is <b>${endo ? 'endotherm' : 'exotherm'}</b>. Je tekent het energiediagram zonder en met katalysator in één figuur.`, stappen:[keuzeStap('Welke uitspraken over dit energiediagram zijn juist? Kies alle juiste.', [
-      { html:'Met katalysator ligt de top lager.', g:true },
-      { html:`De reactieproducten liggen ${endo ? 'hoger' : 'lager'} dan de beginstoffen, met en zonder katalysator.`, g:true },
-      { html:'Het verschil in energie tussen beginstoffen en reactieproducten is met en zonder katalysator gelijk.', g:true },
-      { html:'Met katalysator liggen de reactieproducten lager.', fb:'Een katalysator verandert de beginstoffen en de reactieproducten niet, dus ook hun niveaus niet.' },
-      { html:'Met katalysator begint de pijl van de activeringsenergie bij de reactieproducten.' },
-      { html:`De reactieproducten liggen ${endo ? 'lager' : 'hoger'} dan de beginstoffen.` }], { meer:true })] }; };
-  WPS.unshift({
-    id:'les45b', titel:'Alles samen', par:'§ 4.5b · reactiesnelheid verklaren', sim: BOTS, perOpdracht:true,
+  /* situaties voor de hele redenering: factor → botsingen */
+  const KETEN = {
+    houtspaander: { factor:'conc', titel:'Een gloeiende houtspaander', vraag:'Een gloeiende houtspaander vlamt op in zuivere zuurstof. In lucht gloeit hij alleen na.', waar:'in zuivere zuurstof' },
+    marmer: { factor:'conc', titel:'Marmer in zoutzuur', vraag:'Een stukje marmer bruist harder in geconcentreerd zoutzuur dan in verdund zoutzuur.', waar:'in geconcentreerd zoutzuur' },
+    kampvuur: { factor:'verd', titel:'Een kampvuur aansteken', vraag:'Een kampvuur steek je aan met dunne takjes. Met alleen een dik blok hout lukt het niet.', waar:'bij de dunne takjes' },
+    bruistablet: { factor:'verd', titel:'Een fijngemaakte bruistablet', vraag:'Een fijngemaakte bruistablet is in water sneller uitgebruist dan een hele tablet.', waar:'bij de fijngemaakte tablet' },
+    diepvries: { factor:'temp', titel:'Vis in de diepvries', vraag:'Verse vis blijft in de diepvries maanden goed. Op het aanrecht bederft hij binnen een dag.', waar:'op het aanrecht' },
+    melk: { factor:'temp', titel:'Zure melk', vraag:'Melk wordt in de zomer veel sneller zuur dan in de winter.', waar:'in de zomer' },
+    bruinsteen: { factor:'kat', titel:'Bruinsteen', vraag:'Waterstofperoxide ontleedt heel langzaam. Met een beetje bruinsteen erbij bruist het hevig. De bruinsteen is daarna nog helemaal over.', waar:'met bruinsteen' },
+    platina: { factor:'kat', titel:'De autokatalysator', vraag:'In de uitlaat van een auto zet een dun laagje platina giftige gassen snel om. Zonder platina gaat dat heel langzaam. Het platina raakt niet op.', waar:'met platina' } };
+  const ketenOpdracht = sleutel => { const s = KETEN[sleutel], f = s.factor;
+    const fbHard = f === 'kat' ? 'Een katalysator maakt de deeltjes niet sneller.' : 'De temperatuur is gelijk, dus de deeltjes bewegen even snel.';
+    return { titel: s.titel, vraag: s.vraag, stappen:[
+      keuzeStap('Welke factor verschilt?', FACTOREN.map(x => ({ html: x.t, g: x.v === f })), { vast:true }),
+      keuzeStap(`Waardoor verloopt de reactie ${s.waar} sneller? Kies alle juiste.`, [
+        { html:'De deeltjes botsen vaker.', g: f !== 'kat', fb: f === 'kat' ? 'Er zijn niet meer deeltjes en ze bewegen niet sneller. Wat doet een katalysator wel?' : undefined },
+        { html:'De deeltjes botsen harder.', g: f === 'temp', fb: f !== 'temp' ? fbHard : undefined },
+        { html:'De activeringsenergie is lager.', g: f === 'kat', fb: f !== 'kat' ? 'De activeringsenergie hoort bij de reactie. Alleen een katalysator verlaagt de activeringsenergie.' : undefined },
+        { html:'De deeltjes worden groter.' }], { meer:true, vast:true })] }; };
+  const EXIT_KETEN = ['houtspaander', 'marmer', 'bruistablet', 'melk', 'bruinsteen', 'platina'];
+
+  WPS.length = 0;
+  WPS.push({
+    id:'les45b', titel:'Reactiesnelheid verklaren', par:'het botsende-deeltjesmodel', sim: BOTS, perOpdracht:true,
     delen: ['q', 'diagram'],
     uitleg: () => leerdoelen(
-        'Ik kan uitleggen dat een reactie alleen plaatsvindt bij een effectieve botsing, en wat de activeringsenergie is.',
-        'Ik kan in een energiediagram de activeringsenergie, de reactiewarmte en het effect van een katalysator aflezen.',
-        'Ik kan met het botsende-deeltjesmodel uitleggen waarom concentratie, verdelingsgraad, temperatuur en een katalysator de reactiesnelheid veranderen.') + `
-      <h3>Eén redenering voor alle factoren</h3>
-      <p>Een reactie gaat sneller als er meer <b>effectieve botsingen per seconde</b> zijn. Een botsing is effectief als de deeltjes hard genoeg botsen om de activeringsenergie te halen.</p>
+        'Ik kan uitleggen wat een effectieve botsing is.',
+        'Ik kan de vijf factoren noemen die de reactiesnelheid beïnvloeden, en ze uitleggen met het botsende-deeltjesmodel.',
+        'Ik kan in een energiediagram aflezen of een reactie exotherm of endotherm is, en de activeringsenergie aanwijzen.',
+        'Ik kan uitleggen wat een katalysator doet.') + `
+      <h3>Effectieve botsingen</h3>
+      <p>Bij een reactie botsen deeltjes van de beginstoffen tegen elkaar. Alleen als ze hard genoeg botsen, verbreken de bindingen en ontstaan nieuwe deeltjes. Zo'n botsing heet een <b>effectieve botsing</b>. Hoe meer effectieve botsingen per seconde, hoe sneller de reactie.</p>
+      <h3>Het energiediagram</h3>
+      <ul><li>De <b>activeringsenergie</b> (E<sub>a</sub>) is de minimale energie die nodig is om te reageren: de heuvel in het diagram. De pijl loopt van de beginstoffen tot de top.</li>
+      <li><b>Exotherm</b>: de reactieproducten liggen lager dan de beginstoffen.</li>
+      <li><b>Endotherm</b>: de reactieproducten liggen hoger dan de beginstoffen.</li></ul>
+      <h3>Vijf factoren</h3>
       <table class="data"><tr><th>factor</th><th>wat verandert er?</th></tr>
-      <tr><td>hogere concentratie</td><td>De deeltjes botsen <b>vaker</b>: er zijn meer deeltjes per liter.</td></tr>
-      <tr><td>fijnere verdeling</td><td>De deeltjes botsen <b>vaker</b>: er zitten meer deeltjes aan het oppervlak.</td></tr>
-      <tr><td>hogere temperatuur</td><td>De deeltjes botsen <b>vaker én harder</b>: ze bewegen sneller.</td></tr>
-      <tr><td>katalysator</td><td>De <b>activeringsenergie is lager</b>: meer botsingen zijn hard genoeg.</td></tr></table>
-      <div class="kader">De opdrachten beginnen met een basisronde langs alle leerdoelen. Daarna volgen verdieping en ★.</div>`,
+      <tr><td>soort stof</td><td>Elke stof reageert anders snel.</td></tr>
+      <tr><td>concentratie</td><td>Meer deeltjes per liter: de deeltjes botsen <b>vaker</b>.</td></tr>
+      <tr><td>verdelingsgraad</td><td>Meer deeltjes aan het oppervlak: de deeltjes botsen <b>vaker</b>.</td></tr>
+      <tr><td>temperatuur</td><td>De deeltjes bewegen sneller: ze botsen <b>vaker én harder</b>.</td></tr>
+      <tr><td>katalysator</td><td>De <b>activeringsenergie is lager</b>: meer botsingen zijn hard genoeg. De katalysator raakt niet op.</td></tr></table>
+      <div class="kader">In de botsingsdoos reageert A (oranje) met B (groen) tot AB. Hoe dieper de kleur van een deeltje, hoe sneller het beweegt. Bij een effectieve botsing zie je een felle flits.</div>`,
     voorbeeld: {
-      vraag: 'Een ijzeren spijker roest in vochtige lucht pas na weken. Staalwol (heel dunne ijzerdraadjes) roest in dezelfde ruimte al na een paar dagen. Leg dit uit met het botsende-deeltjesmodel.',
+      vraag: 'Een bruistablet bruist in warm water veel harder dan in koud water. Leg dit uit met het botsende-deeltjesmodel.',
       stappen: [
-        'Welke factor verschilt? De temperatuur en de lucht zijn gelijk. Alleen de verdelingsgraad van het ijzer verschilt: staalwol is veel fijner verdeeld.',
-        'Wat gebeurt er met het aantal botsingen per seconde? Bij staalwol zitten veel meer ijzeratomen aan het oppervlak. Zuurstof- en watermoleculen botsen dus vaker tegen ijzeratomen.',
-        'Botsen de deeltjes ook harder? Nee: de temperatuur is gelijk, dus de deeltjes bewegen even snel. Vaker botsen geeft meer effectieve botsingen per seconde: staalwol roest sneller.'
+        'Welke factor verschilt? De temperatuur.',
+        'Wat betekent dat voor de deeltjes? In warm water bewegen ze sneller.',
+        'Wat betekent dat voor de botsingen? Ze botsen vaker én harder: meer botsingen zijn hard genoeg om effectief te zijn.',
+        'Dus: meer effectieve botsingen per seconde. De tablet bruist harder.'
       ]
     },
     maakSerie(){
+      const eff = pak('botsing', 'Effectief of niet?');
+      eff.stappen[1].opties.forEach(x => { if (x.fb && /percentage/.test(x.fb)) x.fb = 'Het gaat hier om botsingen tussen A en B.'; });
       return [
-        B(pak('botsing', 'Uit de les: energiediagram')),
-        B(pak('botsing', 'Effectief of niet?')),
-        B(pak('botsing', 'Het energiediagram')),
-        B(pak('conc', 'Verklaren', { titel:'Concentratie verklaren' })),
-        B(pak('verdeling', 'Verklaren', { titel:'Verdelingsgraad verklaren' })),
-        B(pak('temp', 'Twee redenen', { titel:'Temperatuur: twee redenen' })),
-        B(pak('kat', 'Het energiediagram', { titel:'Katalysator en energiediagram' })),
-        V(redenOpdracht('Welke reden?', sitsVan())),
-        V(pak('conc', 'Een gloeiende houtspaander')),
-        V(pak('verdeling', 'Een stofexplosie')),
-        V(pak('temp', 'De koelkast')),
-        V(pak('kat', 'De autokatalysator')),
-        V(pak('botsing', 'Een knal')),
-        pak('conc', 'Allebei meer'),
-        pak('verdeling', 'Even groot oppervlak'),
-        pak('kat', 'Wat de katalysator niet doet')
+        B(eff),
+        B({ titel:'Het energiediagram', vraag:'Zet in de doos de reactie-energie op <b>exotherm</b> en zet <b>toon het energiediagram</b> aan.', stappen:[
+          simStap('Stel de doos in: exotherm, met het energiediagram zichtbaar.', () => box.qTeken === 1 && $('#chk-diagram').checked, 'Kies bij Reactie-energie <b>exotherm</b> en vink <b>toon het energiediagram</b> aan.', 'exotherm, energiediagram zichtbaar'),
+          keuzeStap('Liggen de reactieproducten (AB) hoger of lager dan de beginstoffen (A + B)?', [{ html:'lager', g:true }, { html:'hoger' }, { html:'even hoog' }], { vast:true }),
+          keuzeStap('Is deze reactie exotherm of endotherm?', [{ html:'exotherm', g:true }, { html:'endotherm' }], { vast:true }),
+          keuzeStap('Waar begint de pijl van de activeringsenergie?', [{ html:'bij de beginstoffen', g:true }, { html:'bij de reactieproducten' }, { html:'bij de top' }, { html:'onderaan de energie-as' }], { vast:true })]}),
+        B(factorOpdracht()),
+        B({ titel:'Temperatuur', vraag:'Een hogere temperatuur maakt een reactie sneller.', stappen:[
+          keuzeStap('Op welke twee manieren versnelt een hogere temperatuur een reactie? Kies alle juiste.', [
+            { html:'De deeltjes botsen vaker.', g:true },
+            { html:'De deeltjes botsen harder: meer botsingen zijn hard genoeg.', g:true },
+            { html:'Er komen meer deeltjes bij.' },
+            { html:'De activeringsenergie wordt lager.', fb:'De activeringsenergie hoort bij de reactie. Alleen een katalysator verlaagt de activeringsenergie.' },
+            { html:'De deeltjes worden groter.' }], { meer:true })]}),
+        B({ titel:'Katalysator', vraag:'Een katalysator maakt een reactie sneller.', stappen:[
+          keuzeStap('Wat doet een katalysator? Kies alle juiste.', [
+            { html:'Hij verlaagt de activeringsenergie.', g:true },
+            { html:'Hij raakt zelf niet op.', g:true },
+            { html:'Hij laat de deeltjes sneller bewegen.', fb:'Een katalysator verandert de temperatuur niet: de deeltjes bewegen even snel.' },
+            { html:'Hij levert energie aan de reactie.' },
+            { html:'Hij verandert de reactieproducten.' }], { meer:true })]}),
+        V(ketenOpdracht('kampvuur')),
+        V(ketenOpdracht('diepvries')),
+        V(pak('kat', 'Het energiediagram', { titel:'Katalysator in het energiediagram' }))
       ];
     },
-    exitSerie(){ return [context2(), diagramExit(), redenOpdracht('Welke reden?', sitsVan())]; }
+    exitSerie(){ const [a, b] = schud(EXIT_KETEN.slice()); const tweede = EXIT_KETEN.find(k => k !== a && KETEN[k].factor !== KETEN[a].factor && (KETEN[a].factor === 'temp' || KETEN[k].factor === 'temp')) || b;
+      return [ketenOpdracht(a), ketenOpdracht(tweede)]; }
   });
 }
+
 
 /* ---------- start ---------- */
 $('#beamerknop').onclick = () => document.body.classList.toggle('beamer');
