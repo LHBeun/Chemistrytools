@@ -396,7 +396,7 @@ body.beamer table.b45{font-size:15px}
     <label class="sh-deel" data-deel="product"><input type="checkbox" id="chk-product"> toon het product AB</label>
     <label class="sh-deel" data-deel="diagram"><input type="checkbox" id="chk-diagram"> toon het energiediagram</label>
     <label class="sh-deel" data-deel="energie"><input type="checkbox" id="chk-energie"> toon de energieverdeling</label>
-    <label><input type="checkbox" id="chk-volg"> volg één A en één B</label>
+    <label class="sh-deel" data-deel="volg"><input type="checkbox" id="chk-volg"> volg één A en één B</label>
   </div>
   <p class="kl sh-deel" data-deel="modus" id="mode-sub" style="margin:0">De doos is een meetinstrument: botsingen tellen voor de reactiesnelheid, maar verbruiken niets.</p>
 
@@ -411,7 +411,7 @@ body.beamer table.b45{font-size:15px}
         <div class="lbl" style="margin-top:6px;">Temperatuur</div>
         <div class="val" id="temp-val">—</div>
       </div>
-      <div class="info-chip" style="text-align:right;">
+      <div class="info-chip" style="text-align:right; display:none;">
         <div class="lbl">Effectieve botsingen</div>
         <div class="val" id="bare-chance-val">—</div>
         <div class="lbl" id="cat-chance-row" style="margin-top:6px; display:none;">met katalysator</div>
@@ -430,8 +430,8 @@ body.beamer table.b45{font-size:15px}
   <div id="controls-wrap">
     <div class="panel sh-deel" data-deel="knoppen" id="panel-knoppen">
       <div class="ctrl-group sh-deel" data-deel="T">
-        <div class="ctrl-head"><label>Temperatuur</label><span class="readout"><span id="readout-T">325</span> K</span></div>
-        <input type="range" id="ctrl-T" min="250" max="500" value="325" step="1">
+        <div class="ctrl-head"><label>Temperatuur</label><span class="readout"><span id="readout-T">50</span> °C</span></div>
+        <input type="range" id="ctrl-T" min="253" max="493" value="323" step="1">
       </div>
       <div class="ctrl-group sh-deel" data-deel="CA" id="grp-CA">
         <div class="ctrl-head"><label>Concentratie A</label><span class="readout"><span id="readout-CA">0,40</span> mol/L</span></div>
@@ -1342,7 +1342,7 @@ let lastTs = null;
 let displayRate = 0;
 
 function updateKnobReadouts(){
-  ui.readoutT.textContent = Math.round(parseFloat(ui.ctrlT.value));
+  ui.readoutT.textContent = Math.round(parseFloat(ui.ctrlT.value)) - 273;
   ui.readoutCA.textContent = komma(ui.ctrlCA.value, 2);
   ui.readoutCB.textContent = komma(ui.ctrlCB.value, 2);
 }
@@ -1657,7 +1657,7 @@ function updateSharedHud(){
   el('opp-lbl').style.display = b.vast ? '' : 'none';
   el('opp-val').style.display = b.vast ? '' : 'none';
   if(b.vast) el('opp-val').textContent = String(nOpp);
-  el('temp-val').textContent = Math.round(b.T) + ' K';
+  el('temp-val').textContent = (Math.round(b.T) - 273) + ' °C';
   if(el('chk-energie').checked) drawEnergieChart(b);
   if(el('chk-diagram').checked) drawDiagram(b);
 }
@@ -2272,7 +2272,7 @@ function getalStap(vr, waarde, eenheid, uitleg, hint, tol){
 /* =====================================================================
    Koppeling met de botsingsdoos
    ===================================================================== */
-const BEGIN = { T: 325, CA: 0.40, CB: 0.40, vast: 0, kat: 0, q: 0 };
+const BEGIN = { T: 323, CA: 0.40, CB: 0.40, vast: 0, kat: 0, q: 0 };
 const METINGEN = {};                 /* per werkplaats: [{T, CA, CB, vast, kat, v}] */
 let meetBezig = null;
 
@@ -2292,9 +2292,9 @@ function meetlogHTML(){
   const w = WPS[STAAT.wp], rijen = METINGEN[w.id] || [];
   if (!rijen.length) return '<div class="kl">Nog geen metingen.</div>';
   const kol = KOLOMMEN || w.kolommen || ['T', 'CA', 'CB'];
-  const kop = { T: 'T (K)', CA: '[A] (mol/L)', CB: '[B] (mol/L)', vast: 'beginstof A', kat: 'katalysator' };
+  const kop = { T: 'T (°C)', CA: '[A] (mol/L)', CB: '[B] (mol/L)', vast: 'beginstof A', kat: 'katalysator' };
   const waarde = (r, k) => k === 'vast' ? (r.vast ? (r.vast === 1 ? '1 blok' : r.vast === 4 ? '4 blokjes' : '16 korrels') : 'opgelost')
-    : k === 'kat' ? ['geen', 'weinig', 'veel'][r.kat] : k === 'T' ? r.T : nl(r[k], 2);
+    : k === 'kat' ? ['geen', 'weinig', 'veel'][r.kat] : k === 'T' ? r.T - 273 : nl(r[k], 2);
   return `<table class="data"><tr><th>#</th>${kol.map(k => `<th>${kop[k]}</th>`).join('')}<th>snelheid (per s)</th></tr>` +
     rijen.map((r, i) => `<tr><td>${i + 1}</td>${kol.map(k => `<td>${waarde(r, k)}</td>`).join('')}<td><b>${nl(r.v, 1)}</b></td></tr>`).join('') + '</table>';
 }
@@ -2365,12 +2365,11 @@ const leerdoelen = (...l) => `<div class="leerdoelen"><b>Leerdoelen</b><ul>${l.m
 /* ================= 1. Effectieve botsingen ================= */
 WPS.push({
   id:'botsing', titel:'Effectieve botsingen', par:'het botsende-deeltjesmodel', sim: BOTS,
-  delen: ['q', 'diagram', 'energie'],
+  delen: ['q', 'diagram'],
   uitleg: () => leerdoelen(
       'Ik kan uitleggen dat een reactie alleen plaatsvindt bij een effectieve botsing.',
       'Ik kan uitleggen wat de activeringsenergie is.',
-      'Ik kan in een energiediagram aflezen of een reactie exotherm of endotherm is.',
-      '★ Ik kan in een energieverdeling aanwijzen welke botsingen effectief zijn.') + `
+      'Ik kan in een energiediagram aflezen of een reactie exotherm of endotherm is.') + `
     <h3>Uitleg</h3>
     <p>Een reactie vindt plaats als deeltjes van de beginstoffen tegen elkaar botsen. Niet elke botsing leidt tot een reactie. Alleen als de deeltjes hard genoeg botsen, worden de atomen anders gegroepeerd. Zo'n botsing heet een <b>effectieve botsing</b>.</p>
     <p>De energie die een botsing minimaal nodig heeft om effectief te zijn, heet de <b>activeringsenergie</b> (E<sub>a</sub>). Hoe meer effectieve botsingen per seconde, hoe groter de <b>reactiesnelheid</b>.</p>
@@ -2379,7 +2378,7 @@ WPS.push({
     <li>De top ertussen is de activeringsenergie: daar moeten de deeltjes overheen.</li>
     <li><b>Exotherm</b>: de reactieproducten liggen lager. Er komt energie vrij.</li>
     <li><b>Endotherm</b>: de reactieproducten liggen hoger. Er wordt energie opgenomen.</li></ul>
-    <div class="kader">In de botsingsdoos reageert A (oranje) met B (groen) tot AB. Hoe dieper de kleur van een deeltje, hoe sneller het beweegt.</div>`,
+    <div class="kader">In de botsingsdoos reageert A (oranje) met B (groen) tot AB. Hoe dieper de kleur van een deeltje, hoe sneller het beweegt. Bij een effectieve botsing zie je een felle flits.</div>`,
   voorbeeld: {
     vraag: 'Een lucifer reageert niet met de zuurstof uit de lucht zolang hij in het doosje ligt. Na het afstrijken brandt hij wel, en hij blijft branden. Leg dit uit met het botsende-deeltjesmodel.',
     stappen: [
@@ -2393,10 +2392,10 @@ WPS.push({
       keuzeStap('Is de verbranding van methaan exotherm of endotherm?', [{ html:'exotherm', g:true }, { html:'endotherm' }], { vast:true, hint:'Dit voorbeeld hebben we in de les gedaan. Kijk in je schrift.' }),
       keuzeStap('Waar liggen de reactieproducten in het energiediagram?', [{ html:'lager dan de beginstoffen', g:true }, { html:'hoger dan de beginstoffen' }, { html:'even hoog als de beginstoffen' }], { vast:true, hint:'Dit voorbeeld hebben we in de les gedaan. Kijk in je schrift.' }),
       keuzeStap('Waar begint de pijl van de activeringsenergie?', [{ html:'bij de beginstoffen', g:true }, { html:'bij de reactieproducten' }, { html:'bij de geactiveerde toestand' }, { html:'onderaan de energie-as' }], { vast:true, hint:'Dit voorbeeld hebben we in de les gedaan. Kijk in je schrift.' })]},
-    { titel:'Effectief of niet?', vraag:'Volg de botsingsdoos in de beginstand. Rechtsboven staat welk deel van de botsingen tussen A en B effectief is.', stappen:[
-      keuzeStap('Welk deel van de botsingen tussen A en B is in de beginstand effectief?', [
-        { html:'bijna alle botsingen' }, { html:'ongeveer de helft' }, { html:'een klein deel: minder dan een op de vijf', g:true }, { html:'geen enkele botsing' }],
-        { hint:'Lees het percentage rechtsboven in de doos af.' }),
+    { titel:'Effectief of niet?', vraag:'Kijk een halve minuut naar de botsingsdoos in de beginstand. Bij een effectieve botsing zie je een felle flits, bij een andere botsing alleen een klein tikje.', stappen:[
+      keuzeStap('Welke uitspraak over de botsingen tussen A en B is juist?', [
+        { html:'Bijna elke botsing leidt tot een reactie.' }, { html:'De meeste botsingen leiden niet tot een reactie.', g:true }, { html:'Geen enkele botsing leidt tot een reactie.' }],
+        { hint:'Tel de flitsen en vergelijk met het aantal tikjes.' }),
       keuzeStap('Waarom leidt de rest van de botsingen niet tot een reactie?', [
         { html:'De deeltjes botsen niet hard genoeg: de energie is kleiner dan de activeringsenergie.', g:true },
         { html:'De deeltjes zijn te klein om te reageren.' },
@@ -2418,14 +2417,7 @@ WPS.push({
         { html:'Het vonkje geeft een paar moleculen genoeg energie om de activeringsenergie te halen.', g:true },
         { html:'De reactie is exotherm: de energie die vrijkomt, maakt de volgende botsingen effectief.', g:true },
         { html:'Het vonkje verlaagt de activeringsenergie.' },
-        { html:'Bij kamertemperatuur botsen waterstof- en zuurstofmoleculen niet tegen elkaar.' }], { meer:true, hint:'Vergelijk met het voorbeeld van de lucifer.' })]},
-    { titel:'De energieverdeling', ster:true, vraag:'Zet de reactie-energie terug op <b>geen</b> en zet <b>toon de energieverdeling</b> aan.', stappen:[
-      simStap('Zet de energieverdeling aan.', () => $('#chk-energie').checked, 'Vink <b>toon de energieverdeling</b> aan.', 'energieverdeling zichtbaar'),
-      keuzeStap('Welke botsingen in de energieverdeling zijn effectief?', [
-        { html:'de botsingen rechts van de streep E<sub>a</sub>', g:true }, { html:'de botsingen links van de streep E<sub>a</sub>' }, { html:'de hoogste staaf' }, { html:'alle botsingen' }]),
-      keuzeStap('Waarom liggen de meeste botsingen links van de streep?', [
-        { html:'De meeste deeltjes bewegen te langzaam om de activeringsenergie te halen.', g:true },
-        { html:'De meeste deeltjes zijn A-deeltjes.' }, { html:'De streep ligt bij een te lage energie.' }, { html:'Er is te weinig B.' }])]}
+        { html:'Bij kamertemperatuur botsen waterstof- en zuurstofmoleculen niet tegen elkaar.' }], { meer:true, hint:'Vergelijk met het voorbeeld van de lucifer.' })]}
   ]
 });
 
@@ -2440,7 +2432,7 @@ WPS.push({
     <h3>Uitleg</h3>
     <p>De <b>concentratie</b> geeft aan hoeveel van een opgeloste stof er in een liter oplossing zit, in g/L of in mol/L. Een hogere concentratie in g/L is ook een hogere concentratie in mol/L: er zitten meer deeltjes in elke liter.</p>
     <ul><li>Meer deeltjes per liter: de deeltjes <b>botsen vaker</b>.</li>
-    <li>Het <b>deel</b> van de botsingen dat effectief is, verandert niet: de deeltjes bewegen even snel.</li>
+    <li>De deeltjes botsen <b>niet harder</b>: ze bewegen even snel.</li>
     <li>Vaker botsen betekent dus meer effectieve botsingen per seconde: de reactiesnelheid is groter.</li></ul>
     <h3>Eerlijk meten</h3>
     <p>Wil je weten wat de concentratie doet, dan verander je alleen de concentratie. Alle andere omstandigheden houd je gelijk. Met <b>Beginstand</b> zet je alle knoppen terug.</p>`,
@@ -2449,7 +2441,7 @@ WPS.push({
     stappen: [
       'Alleen de concentratie verschilt: schoonmaakazijn bevat meer azijnzuur per liter dan keukenazijn. De temperatuur en de stukjes marmer zijn gelijk.',
       'In schoonmaakazijn zitten meer azijnzuurmoleculen per liter. Ze botsen daardoor vaker tegen het marmer.',
-      'Het deel van de botsingen dat effectief is, is gelijk (zelfde temperatuur). Meer botsingen per seconde geeft dus meer effectieve botsingen per seconde: de reactie verloopt sneller.'
+      'De temperatuur is gelijk, dus de deeltjes botsen niet harder. Vaker botsen geeft wel meer effectieve botsingen per seconde: de reactie verloopt sneller.'
     ]
   },
   maakSerie: () => [
@@ -2458,21 +2450,22 @@ WPS.push({
       keuzeStap('Wat gebeurt er met de reactiesnelheid als je de concentratie van A twee keer zo groot maakt?', [
         { html:'Die wordt ongeveer twee keer zo groot.', g:true }, { html:'Die blijft ongeveer gelijk.' }, { html:'Die wordt ongeveer vier keer zo groot.' }, { html:'Die wordt kleiner.' }],
         { hint:'Vergelijk de meting bij 0,20 met die bij 0,40 mol/L, en die bij 0,40 met die bij 0,80 mol/L. De metingen schommelen een beetje.' })]},
-    { titel:'Verklaren', vraag:'Zet [A] op 0,20 mol/L en daarna op 0,80 mol/L. Volg rechtsboven welk deel van de botsingen effectief is.', stappen:[
-      keuzeStap('Wat gebeurt er met het deel van de botsingen dat effectief is?', [
-        { html:'Dat blijft ongeveer gelijk.', g:true }, { html:'Dat wordt groter.' }, { html:'Dat wordt kleiner.' }]),
+    { titel:'Verklaren', vraag:'Zet [A] op 0,20 mol/L en daarna op 0,80 mol/L. Kijk naar het aantal deeltjes en naar hun kleur.', stappen:[
+      keuzeStap('Wat verandert er in de doos als [A] groter wordt?', [
+        { html:'Er zijn meer A-deeltjes. Ze bewegen even snel.', g:true }, { html:'Er zijn meer A-deeltjes. Ze bewegen sneller.' }, { html:'De A-deeltjes bewegen sneller. Hun aantal blijft gelijk.' }],
+        { hint:'De kleur van een deeltje laat zien hoe snel het beweegt.' }),
       keuzeStap('Welke uitspraken verklaren waarom de reactie bij een hogere concentratie van A sneller gaat? Kies alle juiste.', [
         { html:'Er zitten meer A-deeltjes in elke liter.', g:true },
         { html:'Een B-deeltje botst daardoor vaker tegen een A-deeltje.', g:true },
         { html:'De deeltjes bewegen sneller.' },
-        { html:'Een groter deel van de botsingen is effectief.', fb:'Dat deel bleef in de vorige vraag juist gelijk.' },
+        { html:'De deeltjes botsen harder.', fb:'De deeltjes bewegen even snel, dus ze botsen niet harder.' },
         { html:'De activeringsenergie wordt lager.' }], { meer:true })]},
     { titel:'Een gloeiende houtspaander', vraag:'Een gloeiende houtspaander gloeit in lucht zachtjes na. In een fles met zuurstof vlamt hij fel op. Lucht bestaat voor ongeveer een vijfde uit zuurstof.', stappen:[
       keuzeStap('Welke uitspraken verklaren dit? Kies alle juiste.', [
         { html:'In de fles zitten meer zuurstofmoleculen per liter dan in lucht.', g:true },
         { html:'De houtspaander wordt daardoor vaker geraakt door zuurstofmoleculen.', g:true },
         { html:'Zuurstof in een fles is warmer dan lucht.' },
-        { html:'In de fles is een groter deel van de botsingen effectief.' },
+        { html:'In de fles botsen de zuurstofmoleculen harder tegen de houtspaander.' },
         { html:'In lucht is de activeringsenergie hoger.' }], { meer:true })]},
     { titel:'Allebei meer', ster:true, vraag:'Wat gebeurt er als je de concentraties van A én B allebei twee keer zo groot maakt? Meet bij [A] = 0,80 en [B] = 0,80 mol/L.', stappen:[
       simStap('Doe de meting.', () => gemeten('conc', r => bijna(r.CA, 0.8, 0.015) && bijna(r.CB, 0.8, 0.015) && isBegin(r, ['CA', 'CB'])), 'Meet bij [A] = 0,80 en [B] = 0,80 mol/L, de andere knoppen in de beginstand.', 'meting gedaan'),
@@ -2537,54 +2530,46 @@ WPS.push({
 /* ================= 4. Temperatuur ================= */
 WPS.push({
   id:'temp', titel:'Temperatuur', par:'sneller en harder botsen', sim: BOTS,
-  delen: ['knoppen', 'T', 'meten', 'energie'], kolommen: ['T'],
+  delen: ['knoppen', 'T', 'meten'], kolommen: ['T'],
   uitleg: () => leerdoelen(
       'Ik kan meten hoe de reactiesnelheid afhangt van de temperatuur.',
-      'Ik kan de twee redenen noemen waarom een reactie bij een hogere temperatuur sneller gaat.',
-      '★ Ik kan in de energieverdeling aanwijzen wat er verandert bij een hogere temperatuur.') + `
+      'Ik kan de twee redenen noemen waarom een reactie bij een hogere temperatuur sneller gaat.') + `
     <h3>Uitleg</h3>
     <p>Bij een hogere temperatuur bewegen de deeltjes sneller. Dat heeft twee gevolgen:</p>
     <ul><li>De deeltjes <b>botsen vaker</b>.</li>
-    <li>De deeltjes <b>botsen harder</b>: een groter deel van de botsingen heeft genoeg energie om de activeringsenergie te halen.</li></ul>
+    <li>De deeltjes <b>botsen harder</b>: meer botsingen zijn hard genoeg om de activeringsenergie te halen.</li></ul>
     <p>Het tweede gevolg is het belangrijkste. Daardoor gaan de meeste reacties bij een hogere temperatuur veel sneller.</p>
-    <div class="kader">De temperatuur staat in de doos in kelvin (K). Van °C naar K tel je 273 op: 25 °C = 298 K.</div>`,
+`,
   voorbeeld: {
     vraag: 'Een bruistablet in warm water bruist veel harder dan dezelfde bruistablet in koud water. Leg dit uit met het botsende-deeltjesmodel.',
     stappen: [
       'Alleen de temperatuur verschilt. De tablet en de hoeveelheid water zijn gelijk.',
       'In warm water bewegen de deeltjes sneller. Ze botsen vaker tegen elkaar.',
-      'Ze botsen ook harder: een groter deel van de botsingen haalt de activeringsenergie. Beide effecten geven meer effectieve botsingen per seconde: de tablet bruist harder.'
+      'Ze botsen ook harder: meer botsingen halen de activeringsenergie. Beide effecten geven meer effectieve botsingen per seconde: de tablet bruist harder.'
     ]
   },
   maakSerie: () => [
-    { titel:'Meten', vraag:'Druk op <b>Beginstand</b>. Meet de reactiesnelheid bij 275 K, 375 K en 475 K.', stappen:[
-      simStap('Doe de drie metingen.', () => lijstGemeten('temp', 'T', [275, 375, 475], 3), 'Meet bij 275, 375 en 475 K. Laat de andere knoppen in de beginstand.', 'drie metingen gedaan'),
+    { titel:'Meten', vraag:'Druk op <b>Beginstand</b>. Meet de reactiesnelheid bij 0 °C, 100 °C en 200 °C.', stappen:[
+      simStap('Doe de drie metingen.', () => lijstGemeten('temp', 'T', [273, 373, 473], 3), 'Meet bij 0, 100 en 200 °C. Laat de andere knoppen in de beginstand.', 'drie metingen gedaan'),
       keuzeStap('Wat leid je af uit je metingen?', [
-        { html:'Hoe hoger de temperatuur, hoe groter de reactiesnelheid.', g:true }, { html:'Hoe hoger de temperatuur, hoe kleiner de reactiesnelheid.' }, { html:'De temperatuur maakt niets uit.' }, { html:'Alleen boven 375 K gaat het sneller.' }])]},
-    { titel:'Twee redenen', vraag:'Zet de temperatuur op 275 K en daarna op 475 K. Volg rechtsboven welk deel van de botsingen effectief is.', stappen:[
-      keuzeStap('Wat gebeurt er met het deel van de botsingen dat effectief is, als de temperatuur stijgt?', [
-        { html:'Dat wordt groter.', g:true }, { html:'Dat blijft gelijk.' }, { html:'Dat wordt kleiner.' }],
-        { hint:'Vergelijk met de concentratie: daar bleef dit deel gelijk.' }),
+        { html:'Hoe hoger de temperatuur, hoe groter de reactiesnelheid.', g:true }, { html:'Hoe hoger de temperatuur, hoe kleiner de reactiesnelheid.' }, { html:'De temperatuur maakt niets uit.' }, { html:'Alleen boven 100 °C gaat het sneller.' }])]},
+    { titel:'Twee redenen', vraag:'Zet de temperatuur op 0 °C en daarna op 200 °C. Kijk naar de kleur van de deeltjes en naar de flitsen.', stappen:[
+      keuzeStap('Wat zie je bij 200 °C, vergeleken met 0 °C? Kies alle juiste.', [
+        { html:'De deeltjes bewegen sneller: ze zijn dieper van kleur.', g:true }, { html:'Er zijn veel meer flitsen: veel meer botsingen zijn effectief.', g:true }, { html:'Er zijn meer deeltjes.' }, { html:'De deeltjes zijn groter.' }],
+        { meer:true, hint:'De kleur van een deeltje laat zien hoe snel het beweegt.' }),
       keuzeStap('Welke uitspraken verklaren waarom de reactie bij een hogere temperatuur sneller gaat? Kies alle juiste.', [
         { html:'De deeltjes botsen vaker.', g:true },
-        { html:'Een groter deel van de botsingen heeft genoeg energie om effectief te zijn.', g:true },
+        { html:'De deeltjes botsen harder: meer botsingen halen de activeringsenergie.', g:true },
         { html:'Er zitten meer deeltjes in elke liter.' },
         { html:'De activeringsenergie wordt lager.', fb:'De activeringsenergie hoort bij de reactie en verandert niet door de temperatuur.' },
         { html:'De deeltjes worden groter.' }], { meer:true })]},
     { titel:'De koelkast', vraag:'Melk bederft doordat er reacties in plaatsvinden. Buiten de koelkast is melk na een dag bedorven, in de koelkast blijft hij een week goed.', stappen:[
       keuzeStap('Welke uitspraken verklaren dit? Kies alle juiste.', [
         { html:'In de koelkast bewegen de deeltjes langzamer.', g:true },
-        { html:'In de koelkast is een kleiner deel van de botsingen effectief.', g:true },
+        { html:'In de koelkast botsen de deeltjes minder hard: minder botsingen halen de activeringsenergie.', g:true },
         { html:'In de koelkast zitten er minder deeltjes in de melk.' },
         { html:'In de koelkast is de activeringsenergie hoger.' },
-        { html:'In de koelkast vinden er helemaal geen reacties plaats.' }], { meer:true })]},
-    { titel:'De energieverdeling', ster:true, vraag:'Zet <b>toon de energieverdeling</b> aan. Vergelijk de verdeling bij 275 K met die bij 475 K.', stappen:[
-      simStap('Zet de energieverdeling aan en zet de temperatuur op 475 K.', () => $('#chk-energie').checked && Math.abs(box.T - 475) < 6, 'Vink <b>toon de energieverdeling</b> aan en zet de temperatuur op 475 K.', 'energieverdeling bij 475 K'),
-      keuzeStap('Wat verandert er in de energieverdeling bij een hogere temperatuur? Kies alle juiste.', [
-        { html:'Er liggen meer botsingen rechts van de streep E<sub>a</sub>.', g:true },
-        { html:'De botsingen schuiven naar een hogere energie.', g:true },
-        { html:'De streep E<sub>a</sub> schuift naar links.' },
-        { html:'Er zijn alleen nog botsingen rechts van de streep.' }], { meer:true })]}
+        { html:'In de koelkast vinden er helemaal geen reacties plaats.' }], { meer:true })]}
   ]
 });
 
@@ -2600,7 +2585,7 @@ WPS.push({
     <h3>Uitleg</h3>
     <p>Een <b>katalysator</b> is een stof die een reactie versnelt, zonder dat hij zelf wordt verbruikt. Na de reactie is er nog evenveel katalysator.</p>
     <ul><li>Met een katalysator verloopt de reactie via een andere route, met een <b>lagere activeringsenergie</b>.</li>
-    <li>Een groter deel van de botsingen is daardoor effectief: de reactie gaat sneller.</li>
+    <li>Meer botsingen zijn daardoor hard genoeg om effectief te zijn: de reactie gaat sneller. De deeltjes bewegen niet sneller.</li>
     <li>In het energiediagram ligt de top lager. De niveaus van de beginstoffen en de reactieproducten veranderen niet.</li></ul>
     <h3>Twee soorten</h3>
     <p>Een <b>homogene</b> katalysator is opgelost, net als de beginstoffen. Een enzym in je lichaam is daar een voorbeeld van. Een <b>heterogene</b> katalysator is een vaste stof waaraan de deeltjes reageren, zoals het platina in een autokatalysator. In de doos is de katalysator opgelost.</p>`,
@@ -2609,7 +2594,7 @@ WPS.push({
     stappen: [
       'Het bruinsteen versnelt de reactie en is na afloop nog even zwaar: het wordt niet verbruikt. Bruinsteen is een katalysator.',
       'Met bruinsteen verloopt de ontleding via een andere route met een lagere activeringsenergie.',
-      'Een groter deel van de botsingen is daardoor effectief: meer effectieve botsingen per seconde, dus een veel snellere reactie. Bruinsteen is een vaste stof in een oplossing: een heterogene katalysator.'
+      'Meer botsingen zijn daardoor hard genoeg: meer effectieve botsingen per seconde, dus een veel snellere reactie. Bruinsteen is een vaste stof in een oplossing: een heterogene katalysator.'
     ]
   },
   maakSerie: () => [
@@ -2621,7 +2606,7 @@ WPS.push({
       simStap('Stel de doos in.', () => box.enzymeLevel > 0 && $('#chk-diagram').checked, 'Kies een katalysator en vink <b>toon het energiediagram</b> aan.', 'katalysator en energiediagram'),
       keuzeStap('Wat verandert er door de katalysator? Kies alle juiste.', [
         { html:'De top in het diagram ligt lager.', g:true },
-        { html:'Een groter deel van de botsingen is effectief.', g:true },
+        { html:'Meer botsingen zijn hard genoeg om effectief te zijn.', g:true },
         { html:'Het niveau van de reactieproducten ligt lager.' },
         { html:'De katalysator wordt bij de reactie verbruikt.' },
         { html:'De deeltjes bewegen sneller.' }], { meer:true })]},
@@ -2677,7 +2662,7 @@ WPS.push({
         { html:'Die stijgt.', g:true }, { html:'Die blijft gelijk.' }, { html:'Die daalt.' }]),
       keuzeStap('Waarom verloopt de reactie in de geïsoleerde doos sneller dan zonder reactie-energie? Kies alle juiste.', [
         { html:'De vrijgekomen warmte maakt de deeltjes sneller.', g:true },
-        { html:'Een groter deel van de botsingen is daardoor effectief.', g:true },
+        { html:'De deeltjes botsen daardoor harder: meer botsingen halen de activeringsenergie.', g:true },
         { html:'Er zijn meer A- en B-deeltjes.' },
         { html:'De warmte werkt als katalysator.' }], { meer:true })]},
     { titel:'Wat is als eerste op?', vraag:'Klik op <b>Opnieuw</b>. Zet de reactie-energie op <b>geen</b>, [A] op 0,20 mol/L en [B] op 0,40 mol/L.', stappen:[
@@ -2696,17 +2681,17 @@ WPS.push({
   const pak = (id, titel, extra) => { const w = WPS.find(x => x.id === id); const o = w.maakSerie().find(x => x.titel === titel);
     return Object.assign(o, { delen: w.delen, kolommen: w.kolommen, simsub: w.simsub }, extra || {}); };
   const B = o => Object.assign(o, { fase:'basis' }), V = o => Object.assign(o, { fase:'verdieping' });
-  const REDEN = [{ v:'bots', t:'meer botsingen per seconde' }, { v:'eff', t:'groter deel effectief' }, { v:'beide', t:'allebei' }];
-  const REDENTXT = { bots:'meer botsingen per seconde', eff:'een groter deel van de botsingen is effectief', beide:'meer botsingen per seconde én een groter deel effectief' };
+  const REDEN = [{ v:'bots', t:'vaker botsen' }, { v:'hard', t:'alleen harder botsen' }, { v:'beide', t:'vaker én harder botsen' }, { v:'eff', t:'lagere activeringsenergie' }];
+  const REDENTXT = { bots:'de deeltjes botsen vaker', hard:'de deeltjes botsen alleen harder', beide:'de deeltjes botsen vaker én harder', eff:'de activeringsenergie is lager' };
   /* één vaste redeneerstap: wat verandert er, het aantal botsingen per seconde of het deel dat effectief is? */
   const redenOpdracht = (titel, sits) => {
     const gekozen = schud(sits);
     return { titel, vraag:'Elke verandering hieronder maakt de reactie sneller. Geef bij elke verandering aan waardoor.', stappen:[{ type:'selects', vr:'Kies bij elke verandering de reden.',
       selects: gekozen.map(x => ({ lab: x[0], opties: REDEN })),
       check: v => { if (v.some(x => !x)) return { ok:false, msg:'Kies bij elke verandering iets.' };
-        const fout = gekozen.findIndex((x, j) => v[j] !== x[1]); if (fout < 0) return { ok:true, msg:'Goed. Temperatuur doet allebei, een katalysator alleen het deel dat effectief is.' };
+        const fout = gekozen.findIndex((x, j) => v[j] !== x[1]); if (fout < 0) return { ok:true, msg:'Goed. Bij een hogere temperatuur botsen de deeltjes vaker én harder. Een katalysator verlaagt de activeringsenergie.' };
         const [lab, goed] = gekozen[fout];
-        return { ok:false, msg: `Kijk nog eens naar "${lab.toLowerCase()}".` + (goed === 'bots' ? ' Bewegen de deeltjes daardoor sneller, of zijn er alleen meer deeltjes om tegenaan te botsen?' : goed === 'eff' ? ' Bewegen de deeltjes sneller of zijn er meer? Of verandert de activeringsenergie?' : ' Hier veranderen twee dingen tegelijk.') }; },
+        return { ok:false, msg: `Kijk nog eens naar "${lab.toLowerCase()}".` + (goed === 'bots' ? ' Bewegen de deeltjes daardoor sneller, of zijn er alleen meer deeltjes om tegenaan te botsen?' : goed === 'eff' ? ' Bewegen de deeltjes sneller of zijn er meer? Of verandert de activeringsenergie?' : ' De deeltjes bewegen sneller. Wat betekent dat voor hoe vaak én hoe hard ze botsen?') }; },
       antwoord: () => gekozen.map(x => `${x[0]}: ${REDENTXT[x[1]]}`).join('<br>'), goed: () => gekozen.map(x => x[1]) }] };
   };
   const SIT_BOTS = [['Je gebruikt een oplossing met meer gram per liter.', 'bots'], ['Je maalt de vaste stof fijn.', 'bots'], ['Je gebruikt zuivere zuurstof in plaats van lucht.', 'bots'], ['Je gebruikt poeder in plaats van een blokje.', 'bots']];
@@ -2722,8 +2707,8 @@ WPS.push({
     return { titel: c.titel, vraag: c.vraag, stappen:[keuzeStap('Welke uitspraken verklaren het verschil met het botsende-deeltjesmodel? Kies alle juiste.', [
       { html:`${c.fijn} zitten er meer deeltjes aan het oppervlak, dus zijn er meer botsingen per seconde.`, g:true },
       { html:`${c.warm} bewegen de deeltjes sneller, dus botsen ze vaker.`, g:true },
-      { html:`${c.warm} heeft een groter deel van de botsingen genoeg energie om effectief te zijn.`, g:true },
-      { html:`${c.fijn} is een groter deel van de botsingen effectief.`, fb:'Fijner verdelen verandert niet hoe hard de deeltjes botsen.' },
+      { html:`${c.warm} botsen de deeltjes harder: meer botsingen halen de activeringsenergie.`, g:true },
+      { html:`${c.fijn} botsen de deeltjes harder.`, fb:'Fijner verdelen verandert niet hoe snel de deeltjes bewegen, dus ook niet hoe hard ze botsen.' },
       { html:`${c.warm} is de activeringsenergie lager.`, fb:'De activeringsenergie hoort bij de reactie. Die verandert niet door de temperatuur.' },
       { html:`${c.fijn} zijn er meer deeltjes.`, fb:'Het is dezelfde hoeveelheid stof. Wat verandert er wel?' }], { meer:true })] }; };
   /* exit: energiediagram met katalysator, zonder plaatje */
@@ -2737,25 +2722,25 @@ WPS.push({
       { html:`De reactieproducten liggen ${endo ? 'lager' : 'hoger'} dan de beginstoffen.` }], { meer:true })] }; };
   WPS.unshift({
     id:'les45b', titel:'Alles samen', par:'§ 4.5b · reactiesnelheid verklaren', sim: BOTS, perOpdracht:true,
-    delen: ['q', 'diagram', 'energie'],
+    delen: ['q', 'diagram'],
     uitleg: () => leerdoelen(
         'Ik kan uitleggen dat een reactie alleen plaatsvindt bij een effectieve botsing, en wat de activeringsenergie is.',
         'Ik kan in een energiediagram de activeringsenergie, de reactiewarmte en het effect van een katalysator aflezen.',
         'Ik kan met het botsende-deeltjesmodel uitleggen waarom concentratie, verdelingsgraad, temperatuur en een katalysator de reactiesnelheid veranderen.') + `
       <h3>Eén redenering voor alle factoren</h3>
-      <p>Een reactie gaat sneller als er meer <b>effectieve botsingen per seconde</b> zijn. Dat kan op twee manieren:</p>
-      <ul><li><b>Meer botsingen per seconde</b>: er zijn meer deeltjes per liter, of meer deeltjes aan het oppervlak, of de deeltjes bewegen sneller.</li>
-      <li><b>Een groter deel van de botsingen is effectief</b>: meer botsingen hebben genoeg energie om de activeringsenergie te halen.</li></ul>
-      <table class="data"><tr><th>factor</th><th>meer botsingen per seconde</th><th>groter deel effectief</th></tr>
-      <tr><td>hogere concentratie</td><td>ja</td><td>nee</td></tr><tr><td>fijnere verdeling</td><td>ja</td><td>nee</td></tr>
-      <tr><td>hogere temperatuur</td><td>ja</td><td>ja</td></tr><tr><td>katalysator</td><td>nee</td><td>ja: lagere activeringsenergie</td></tr></table>
+      <p>Een reactie gaat sneller als er meer <b>effectieve botsingen per seconde</b> zijn. Een botsing is effectief als de deeltjes hard genoeg botsen om de activeringsenergie te halen.</p>
+      <table class="data"><tr><th>factor</th><th>wat verandert er?</th></tr>
+      <tr><td>hogere concentratie</td><td>De deeltjes botsen <b>vaker</b>: er zijn meer deeltjes per liter.</td></tr>
+      <tr><td>fijnere verdeling</td><td>De deeltjes botsen <b>vaker</b>: er zitten meer deeltjes aan het oppervlak.</td></tr>
+      <tr><td>hogere temperatuur</td><td>De deeltjes botsen <b>vaker én harder</b>: ze bewegen sneller.</td></tr>
+      <tr><td>katalysator</td><td>De <b>activeringsenergie is lager</b>: meer botsingen zijn hard genoeg.</td></tr></table>
       <div class="kader">De opdrachten beginnen met een basisronde langs alle leerdoelen. Daarna volgen verdieping en ★.</div>`,
     voorbeeld: {
       vraag: 'Een ijzeren spijker roest in vochtige lucht pas na weken. Staalwol (heel dunne ijzerdraadjes) roest in dezelfde ruimte al na een paar dagen. Leg dit uit met het botsende-deeltjesmodel.',
       stappen: [
         'Welke factor verschilt? De temperatuur en de lucht zijn gelijk. Alleen de verdelingsgraad van het ijzer verschilt: staalwol is veel fijner verdeeld.',
         'Wat gebeurt er met het aantal botsingen per seconde? Bij staalwol zitten veel meer ijzeratomen aan het oppervlak. Zuurstof- en watermoleculen botsen dus vaker tegen ijzeratomen.',
-        'Wat gebeurt er met het deel dat effectief is? Dat blijft gelijk: de deeltjes bewegen even snel. Meer botsingen per seconde geeft dus meer effectieve botsingen per seconde: staalwol roest sneller.'
+        'Botsen de deeltjes ook harder? Nee: de temperatuur is gelijk, dus de deeltjes bewegen even snel. Vaker botsen geeft meer effectieve botsingen per seconde: staalwol roest sneller.'
       ]
     },
     maakSerie(){
@@ -2773,8 +2758,6 @@ WPS.push({
         V(pak('temp', 'De koelkast')),
         V(pak('kat', 'De autokatalysator')),
         V(pak('botsing', 'Een knal')),
-        pak('botsing', 'De energieverdeling'),
-        pak('temp', 'De energieverdeling', { titel:'De energieverdeling bij hogere temperatuur' }),
         pak('conc', 'Allebei meer'),
         pak('verdeling', 'Even groot oppervlak'),
         pak('kat', 'Wat de katalysator niet doet')
