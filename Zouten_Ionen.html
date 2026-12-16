@@ -3181,6 +3181,22 @@ function rendementStap(S, werk){
     hint:'Rendement = werkelijke opbrengst gedeeld door maximale opbrengst, maal 100%.',
     antwoord: () => `rendement = ${br(fmt(werk) + ' g', fmt(S.mP) + ' g')} × 100% = ${fmt(R)}%` });
 }
+/* tweeluik: dezelfde hoeveelheden eerst in mol, daarna in gram. De stof in ondermaat heeft de meeste gram,
+   zodat te zien is dat je de grammen niet kunt vergelijken en eerst naar mol moet omrekenen. */
+function tweeluikSituatie(r){
+  const MA = molmassa(r.A), MB = molmassa(r.B);
+  for (let t = 0; t < 80; t++){
+    const onderA = Math.random() < 0.5, g = rekGetallen(r, onderA);
+    const mA = rond3(g.nA * MA), mB = rond3(g.nB * MB);
+    const S = rekSituatie(r, mA / MA, mB / MB, 0);
+    const mO = S.O.f === r.A ? mA : mB, mX = S.O.f === r.A ? mB : mA;
+    if (S.onderA === onderA && mO > mX * 1.15 && Math.min(mA, mB) >= 0.5 && Math.max(mA, mB) <= 60){
+      const MP = molmassa(S.Pf);
+      return { mol: rekSituatie(r, rond3(mA / MA), rond3(mB / MB), 0), massa: Object.assign(S, { mA, mB, MA, MB, MP, mP: S.nP * MP, mOver: S.over * molmassa(S.X.f), MX: molmassa(S.X.f) }) };
+    }
+  }
+  return null;
+}
 const zetSim = o => Object.assign(o, { reactie: o._S && o._S.r });
 
 WPS.push({
@@ -3240,8 +3256,16 @@ WPS.push({
           antwoord: () => `m = ${br(fmt(p), '100')} × ${fmt(S.mP)} g = ${fmt(w)} g` })] }); };
     if (modus === 'b'){
       const o1 = wisselend();
+      let tw = null; for (const r of poolM){ tw = tweeluikSituatie(r); if (tw) break; }
+      const Sm = tw.mol, Sg = tw.massa;
+      const eerstMol = zetSim({ _S:Sm, titel:'Eerst in mol', vraag: kop(Sm) + molGeg(Sm) + ` Hoeveel mol ${fH(Sm.Pf)} ontstaat er?`, stappen:[nodigStap(Sm), ondermaatStap(Sm), nProductStap(Sm)] });
+      const nuGram = zetSim({ _S:Sg, titel:'Nu in gram', vraag: kop(Sg) + massaGeg(Sg) + ` Hoeveel gram ${fH(Sg.Pf)} ontstaat er maximaal?`, stappen:[nUitMassaStap(Sg, 'A'), nUitMassaStap(Sg, 'B'), ondermaatStap(Sg), massaProductStap(Sg),
+        kzStap('Vergelijk met de vorige opdracht. Welke uitspraak is juist?', [
+          { html:`Het is dezelfde situatie: ${fmt(Sg.mA)} g ${fH(Sg.r.A)} is ${fmt(Sm.nA)} mol ${fH(Sg.r.A)}. Je moet eerst naar mol omrekenen, want de reactievergelijking telt deeltjes, geen grammen.`, g:true },
+          { html:`Van ${fH(Sg.X.f)} is er minder gram, dus ${fH(Sg.X.f)} is in ondermaat.`, fb:'Grammen kun je niet zomaar vergelijken: de deeltjes van verschillende stoffen hebben een verschillende massa. Reken eerst om naar mol.' },
+          { html:'Met grammen is een andere stof in ondermaat dan met mol.', fb:'Het aantal mol is in beide opdrachten hetzelfde. Dan is ook dezelfde stof in ondermaat.' }])] });
       return [
-        B(D(maxi(nieuwMassa(o1)), 1)), B(D(rend(nieuwMassa(wisselend())), 2)),
+        B(D(eerstMol, 1)), B(D(nuGram, 1)), B(D(rend(nieuwMassa(wisselend())), 2)),
         V(D(maxi(nieuwMassa(!o1)), 1)), V(D(rendHeel(nieuwMassa(wisselend())), 2)),
         overB(nieuwMassa(wisselend())), terug(nieuwMassa(wisselend()))];
     }
