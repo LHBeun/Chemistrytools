@@ -108,7 +108,7 @@ select.sel{border:1px solid var(--rand2);border-radius:8px;padding:7px 9px;font-
 .leegcode{margin:10px 0;padding:10px 12px;border-left:4px solid #b4532a;background:#f8e6e2;color:#7c2c22;border-radius:4px}
 .fb.fout{background:var(--foutbg);color:#7c2c22}
 .fb.hint{background:var(--hint);color:#6b4d12}
-.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}ol.plan{margin:4px 0 0;padding-left:26px;min-height:30px;display:flex;flex-direction:column;gap:5px}ol.plan li.chip{display:list-item;width:max-content;max-width:100%;background:var(--nacht,#24323F);border-color:var(--nacht,#24323F);color:#fff}.zinbouw{font-size:16px;line-height:2.3}.zinbouw select{margin:0 3px}
 .chip{border:1.5px solid var(--rand2);background:#fff;border-radius:999px;padding:4px 12px;font-size:14px;cursor:pointer;user-select:none;color:var(--inkt)}
 .chip:hover{border-color:#b9ad93}
 .chip.aan{background:var(--nacht);border-color:var(--nacht);color:#fff}
@@ -2122,6 +2122,8 @@ function invoerHTML(st, k){
   if (st.type === 'keuze') return `<div class="opties" id="op${k}">${st.opties.map((x, j) => `<button class="optie" data-j="${j}">${x.html}</button>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   if (st.type === 'teken') return `<div id="tv${k}"></div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   if (st.type === 'getal') return `<div class="rij"><input class="in getal" id="in${k}" autocomplete="off" spellcheck="false" placeholder="${st.ph || 'antwoord'}"><span class="eenheid">${st.eenheid || ''}</span></div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
+  if (st.type === 'volgorde') return `<div class="klein">Kies uit:</div><div class="chips" id="vb${k}">${st.opties.map((x, j) => `<span class="chip" data-j="${j}">${x.html}</span>`).join('')}</div><div class="klein" style="margin-top:10px">Jouw uitleg:</div><ol class="plan" id="vp${k}"></ol><div class="rij" style="margin-top:9px">${knoppen}</div>`;
+  if (st.type === 'selects' && st.zin) return `<div class="zinbouw">${st.selects.map((s, j) => `${s.lab} <select class="sel" id="se${k}_${j}"><option value="">kies…</option>${s.opties.map(x => `<option value="${x.v}">${x.t}</option>`).join('')}</select>${s.na || ''}`).join(' ')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   if (st.type === 'selects') return `<div class="rij">${st.selects.map((s, j) => `<label style="font-size:14px">${s.lab} <select class="sel" id="se${k}_${j}"><option value="">kies…</option>${s.opties.map(x => `<option value="${x.v}">${x.t}</option>`).join('')}</select></label>`).join('')}</div><div class="rij" style="margin-top:9px">${knoppen}</div>`;
   return '';
 }
@@ -2148,6 +2150,13 @@ function koppelOpdracht(w, p){
       setTimeout(() => inp.focus({ preventScroll:true }), 30);
     }
     $$(`#ch${k} .chip`).forEach(c => c.onclick = () => c.classList.toggle('aan'));
+    $$(`#vb${k} .chip`).forEach(c => c.onclick = () => {
+      if (c.classList.contains('aan')) return;
+      c.classList.add('aan');
+      const li = document.createElement('li'); li.className = 'chip'; li.dataset.j = c.dataset.j; li.innerHTML = c.innerHTML; li.title = 'klik om weg te halen';
+      li.onclick = () => { li.remove(); c.classList.remove('aan'); };
+      $('#vp' + k).appendChild(li);
+    });
     $$(`#op${k} .optie`).forEach(c => c.onclick = () => {
       if (!st.meer) $$(`#op${k} .optie`).forEach(x => x !== c && x.classList.remove('aan'));
       c.classList.toggle('aan');
@@ -2167,6 +2176,7 @@ function waardeVan(st, k){
   if (st.type === 'tekst') return $('#in' + k).value;
   if (st.type === 'chips') return $$(`#ch${k} .chip.aan`).map(c => +c.dataset.j);
   if (st.type === 'keuze') return $$(`#op${k} .optie.aan`).map(c => +c.dataset.j);
+  if (st.type === 'volgorde') return $$(`#vp${k} li`).map(li => +li.dataset.j);
   if (st.type === 'selects') return st.selects.map((x, j) => $(`#se${k}_${j}`).value);
   if (st.type === 'teken') return st._tv;
   if (st.type === 'getal') return $('#in' + k).value;
@@ -2174,6 +2184,7 @@ function waardeVan(st, k){
 function invoerTekst(st, v){
   if (st.type === 'tekst' || st.type === 'getal') return v;
   if (st.type === 'chips' || st.type === 'keuze') return v.map(j => kaal(st.opties[j].html)).join(' | ');
+  if (st.type === 'volgorde') return v.map(j => kaal(st.opties[j].html)).join(' → ');
   if (st.type === 'selects') return v.map((x, j) => { const o = st.selects[j].opties.find(y => String(y.v) === String(x)); return o ? kaal(o.t) : '—'; }).join(' | ');
   if (st.type === 'sim') return typeof simStand === 'function' ? Object.entries(simStand()).map(([a, b]) => a + '=' + b).join(' ') : '';
   if (st.type === 'teken') return '(tekening)';
@@ -2719,6 +2730,58 @@ WPS.push({
         { html:'De deeltjes botsen harder.', g: f === 'temp', fb: f !== 'temp' ? fbHard : undefined },
         { html:'De activeringsenergie is lager.', g: f === 'kat', fb: f !== 'kat' ? 'De activeringsenergie hoort bij de reactie. Alleen een katalysator verlaagt de activeringsenergie.' : undefined },
         { html:'De deeltjes worden groter.' }], { meer:true, vast:true })] }; };
+
+  /* uitleg opbouwen zonder vrije tekst: ordenen, zinsbouwer, leerlinguitspraak beoordelen */
+  const ordenStap = (vr, keten, afleiders, hint) => {
+    const items = schud(keten.map((h, i) => ({ html: h, i })).concat(afleiders.map(a => ({ html: a.html, afl: a.fb }))));
+    return { type:'volgorde', vr, opties: items, hint,
+      check: v => {
+        if (!v.length) return { ok:false, msg:'Klik de stappen aan in de volgorde van je uitleg.' };
+        const afl = v.map(j => items[j]).find(x => x.afl); if (afl) return { ok:false, msg: afl.afl };
+        if (v.length < keten.length) return { ok:false, msg: keten.length - v.length === 1 ? 'Er ontbreekt nog één stap.' : `Er ontbreken nog ${keten.length - v.length} stappen.` };
+        if (v.some((j, n) => items[j].i !== n)) return { ok:false, msg:'Alle stappen zijn goed, maar de volgorde nog niet. Waar begint de uitleg: bij de deeltjes of bij de reactie?' };
+        return { ok:true, msg:'Goed: zo bouw je een uitleg op.' };
+      },
+      antwoord: () => keten.join(' → ') };
+  };
+  const ordenOpdracht = () => ({ titel:'Een uitleg opbouwen', vraag:'Marmer reageert sneller met geconcentreerd zoutzuur dan met verdund zoutzuur. Leg dit uit met het botsende-deeltjesmodel.', stappen:[
+    ordenStap('Klik de stappen van de uitleg aan in de goede volgorde. Er zitten ook stappen tussen die niet in deze uitleg horen. Klik een gekozen stap aan om hem weer weg te halen.',
+      ['In geconcentreerd zoutzuur zitten meer zuurdeeltjes in elke liter.', 'De deeltjes botsen vaker.', 'Er zijn meer effectieve botsingen per seconde.', 'De reactie verloopt sneller.'],
+      [{ html:'De deeltjes botsen harder.', fb:'De temperatuur is gelijk, dus de deeltjes bewegen even snel. Ze botsen niet harder.' },
+       { html:'De activeringsenergie wordt lager.', fb:'De activeringsenergie hoort bij de reactie. Alleen een katalysator verlaagt de activeringsenergie.' }],
+      'Begin bij wat er anders is aan de deeltjes. Eindig bij de reactiesnelheid.')] });
+  const kies = (t, opties) => ({ lab: t, opties: opties.map(x => ({ v:x, t:x })) });
+  const zinOpdracht = () => ({ titel:'Temperatuur', vraag:'Een bruistablet bruist harder in warm water dan in koud water. Maak de uitleg compleet.', stappen:[
+    { type:'selects', zin:true, vr:'Kies in elk vakje het juiste woord.',
+      selects:[ Object.assign(kies('In warm water bewegen de deeltjes', ['sneller', 'langzamer', 'even snel']), { na:'.' }),
+                kies('Ze botsen daardoor', ['vaker', 'minder vaak', 'even vaak']),
+                Object.assign(kies('en', ['harder', 'zachter', 'even hard']), { na:'.' }),
+                Object.assign(kies('Er zijn dus', ['meer', 'minder', 'evenveel']), { na:' effectieve botsingen per seconde.' }) ],
+      hint:'Bij een hogere temperatuur veranderen twee dingen aan de botsingen.',
+      check: v => {
+        if (v.some(x => !x)) return { ok:false, msg:'Kies in elk vakje een woord.' };
+        const goed = ['sneller', 'vaker', 'harder', 'meer'], fout = v.findIndex((x, i) => x !== goed[i]);
+        if (fout < 0) return { ok:true, msg:'Goed: vaker én harder botsen, dus meer effectieve botsingen per seconde.' };
+        return { ok:false, msg: ['Hoe hangt de temperatuur samen met de beweging van de deeltjes?', 'Snellere deeltjes komen elkaar vaker tegen.', 'Snellere deeltjes botsen met meer energie.', 'Vaker en harder botsen: wat betekent dat voor het aantal effectieve botsingen?'][fout] };
+      },
+      antwoord: () => 'In warm water bewegen de deeltjes sneller. Ze botsen daardoor vaker en harder. Er zijn dus meer effectieve botsingen per seconde.' }] });
+  const UITSPRAKEN = [
+    { zegt:'Bij een hogere temperatuur wordt de activeringsenergie lager.',
+      goed:'Nee. De activeringsenergie hoort bij de reactie en verandert niet. De deeltjes bewegen sneller: ze botsen vaker en harder, dus meer botsingen halen de activeringsenergie.',
+      fout:['Ja. Door de hogere temperatuur is er minder energie nodig om te reageren.', 'Nee. Bij een hogere temperatuur wordt de activeringsenergie juist hoger.'] },
+    { zegt:'Een exotherme reactie heeft geen activeringsenergie.',
+      goed:'Nee. Ook bij een exotherme reactie moeten de deeltjes eerst hard genoeg botsen: er is een berg in het energiediagram. Daarna komt er energie vrij.',
+      fout:['Ja. Bij een exotherme reactie komt energie vrij, dus er is geen energie nodig om te beginnen.', 'Ja. Alleen een endotherme reactie heeft een activeringsenergie.'] },
+    { zegt:'Bij een hogere concentratie bewegen de deeltjes sneller.',
+      goed:'Nee. Bij een hogere concentratie zitten er meer deeltjes in elke liter. Ze bewegen even snel, maar ze botsen vaker.',
+      fout:['Ja. Meer deeltjes per liter betekent dat de deeltjes sneller bewegen.', 'Nee. Bij een hogere concentratie bewegen de deeltjes juist langzamer.'] },
+    { zegt:'Een katalysator raakt bij de reactie niet op.', klopt:true,
+      goed:'Ja. Een katalysator verlaagt de activeringsenergie en is na afloop nog helemaal over.',
+      fout:['Nee. Een katalysator reageert mee en wordt dus verbruikt.', 'Nee. Een katalysator raakt op, omdat hij energie levert aan de reactie.'] } ];
+  const uitspraakOpdracht = () => { const u = UITSPRAKEN[Math.floor(Math.random() * UITSPRAKEN.length)];
+    return { titel:'Een leerling zegt…', vraag:`Een leerling zegt: <i>"${u.zegt}"</i>`, stappen:[
+      keuzeStap('Klopt deze uitspraak?', [{ html:'ja', g: !!u.klopt }, { html:'nee', g: !u.klopt }], { vast:true }),
+      keuzeStap('Welke uitleg is juist?', [{ html:u.goed, g:true }].concat(u.fout.map(h => ({ html:h })))) ] }; };
   const EXIT_KETEN = ['houtspaander', 'marmer', 'bruistablet', 'melk', 'bruinsteen', 'platina'];
 
   WPS.length = 0;
@@ -2764,13 +2827,8 @@ WPS.push({
           keuzeStap('Is deze reactie exotherm of endotherm?', [{ html:'exotherm', g:true }, { html:'endotherm' }], { vast:true }),
           keuzeStap('Waar begint de pijl van de activeringsenergie?', [{ html:'bij de beginstoffen', g:true }, { html:'bij de reactieproducten' }, { html:'bij de top' }, { html:'onderaan de energie-as' }], { vast:true })]}),
         B(factorOpdracht()),
-        B({ titel:'Temperatuur', vraag:'Een hogere temperatuur maakt een reactie sneller.', stappen:[
-          keuzeStap('Op welke twee manieren versnelt een hogere temperatuur een reactie? Kies alle juiste.', [
-            { html:'De deeltjes botsen vaker.', g:true },
-            { html:'De deeltjes botsen harder: meer botsingen zijn hard genoeg.', g:true },
-            { html:'Er komen meer deeltjes bij.' },
-            { html:'De activeringsenergie wordt lager.', fb:'De activeringsenergie hoort bij de reactie. Alleen een katalysator verlaagt de activeringsenergie.' },
-            { html:'De deeltjes worden groter.' }], { meer:true })]}),
+        B(ordenOpdracht()),
+        B(zinOpdracht()),
         B({ titel:'Katalysator', vraag:'Een katalysator maakt een reactie sneller.', stappen:[
           keuzeStap('Wat doet een katalysator? Kies alle juiste.', [
             { html:'Hij verlaagt de activeringsenergie.', g:true },
@@ -2780,6 +2838,7 @@ WPS.push({
             { html:'Hij verandert de reactieproducten.' }], { meer:true })]}),
         V(ketenOpdracht('kampvuur')),
         V(ketenOpdracht('diepvries')),
+        V(uitspraakOpdracht()),
         V(pak('kat', 'Het energiediagram', { titel:'Katalysator in het energiediagram' }))
       ];
     },
