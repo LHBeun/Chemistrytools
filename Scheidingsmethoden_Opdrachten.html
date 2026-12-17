@@ -27,6 +27,9 @@
   .niveau button{border:0;background:transparent;padding:6px 14px;font-family:var(--serif);font-size:.95rem;color:var(--inkt2);cursor:pointer;}
   .niveau button.aan{background:var(--bloed);color:#f6ecd6;}
   .niveau[hidden]{display:none;}
+  .wisselkop{margin:0 0 4px;font-style:italic;color:var(--inkt2);font-size:.9rem;}
+  .standrij{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;}
+  .standrij .knop{font-size:.9rem;}
   .knop{font-family:var(--serif);font-size:.95rem;background:var(--perkament2);border:1px solid var(--rand);color:var(--inkt);border-radius:5px;padding:6px 12px;cursor:pointer;}
   .knop:hover{background:var(--perkament3);}
   .knop.hoofd{background:var(--bloed);border-color:var(--bloed);color:#f6ecd6;}
@@ -502,10 +505,15 @@ function markeerKlaar(wpId, host){
 /* ---------- raamwerk ---------- */
 const WP = [];          // werkplaatsen worden hieronder toegevoegd
 /* koppeling met de route in het boekje Solve et Coagula */
-const STEDEN = { stoffen:['Amsterdam','§ 1.1'], fasen:['Venetië','§ 1.2'], dichtheid:['Florence','§ 1.3'], soorten:['Praag','§ 1.4'], bezinken:['Rome','§ 1.5'], filtreren:['Rome','§ 1.5'], indampen:['Montpellier','§ 1.6'], destilleren:['Montpellier','§ 1.6'], extraheren:['Parijs','§ 1.7'], adsorberen:['Parijs','§ 1.7'], chromatografie:['Milaan','§ 1.8'], plan:['Amsterdam','Meesterproef'] };
+const STEDEN = { stoffen:['Amsterdam','§ 1.1'], fasen:['Venetië','§ 1.2'], dichtheid:['Florence','§ 1.3'], soorten:['Praag','§ 1.4'],
+  rome:['Rome','§ 1.5'], montpellier:['Montpellier','§ 1.6'], parijs:['Parijs','§ 1.7'], chromatografie:['Milaan','§ 1.8'], plan:['Amsterdam','Meesterproef'],
+  bezinken:['Rome','§ 1.5'], filtreren:['Rome','§ 1.5'], indampen:['Montpellier','§ 1.6'], destilleren:['Montpellier','§ 1.6'], extraheren:['Parijs','§ 1.7'], adsorberen:['Parijs','§ 1.7'] };
 const stadTekst = (id) => STEDEN[id] ? STEDEN[id].join(' · ') : '';
 const klaar = new Set();
 let actief = null, vorigeT = 0, tijd = 0;
+/* Een samengevoegde werkplaats (één per paragraaf) bestaat uit delen. De opdrachten
+   testen altijd het deel dat op dat moment open staat. */
+const simDeel = () => (actief && actief.deel) ? actief.deel() : actief;
 function renderKaart(){
   document.getElementById('kaart').innerHTML = WP.map((w,i) =>
     `<button data-i="${i}" class="${actief===w?'aan':''} ${klaar.has(w.id)?'klaar':''}"><span class="nr">${w.nr} · ${STEDEN[w.id] ? STEDEN[w.id][0] : ''}</span>${w.naam}<span class="lat">${w.lat}</span></button>`).join('');
@@ -1067,6 +1075,14 @@ WP.push({
    ===================================================================== */
 WP.push({
   id:'soorten', nr:'Werkplaats I', naam:'Soorten mengsels', lat:'Mixtiones',
+  doelen:[
+    'Ik kan aan een monster waarnemen of het een oplossing, een suspensie of een emulsie is.',
+    'Ik kan beschrijven hoe de deeltjes, korrels of druppeltjes in een oplossing, een suspensie en een emulsie liggen.',
+    'Ik kan opzoeken en benoemen of een stof goed, slecht of niet oplosbaar is in een vloeistof.',
+    'Ik kan uitleggen wat een verzadigde oplossing is en wat je waarneemt als je daar nog meer van de stof aan toevoegt.',
+    'Ik kan bij een soort mengsel de scheidingsmethoden noemen die daarbij passen.',
+  ],
+  loepKop:'Loep: deeltjes, korrels en druppeltjes',
   uitleg: () => `
     <div class="kader berust"><b>Eerst waarnemen, dan kiezen.</b> Voordat je een mengsel scheidt, bepaal je wat voor mengsel het is. Dat neem je waar aan het monster: is het <i>helder</i> (er gaat licht recht doorheen) of <i>troebel</i>, en wat gebeurt er als het een tijd blijft staan?</div>
     <h3>Oplossing</h3>
@@ -1075,6 +1091,11 @@ WP.push({
     <p>Kleine korrels van een vaste stof zweven in een vloeistof. Een suspensie is <b>troebel</b>. Na een tijd zakken de korrels naar de bodem als ze een grotere dichtheid hebben dan de vloeistof.</p>
     <h3>Emulsie</h3>
     <p>Kleine druppeltjes van een vloeistof zweven in een andere vloeistof waarmee ze niet mengen. Een emulsie is <b>troebel</b>. Na een tijd ontstaan er twee lagen, tenzij er een <i>emulgator</i> in zit.</p>
+    <h3>Oplosbaar of niet</h3>
+    <p>Niet elke stof lost op in elke vloeistof. In de 🗄 voorraadkast staat bij elke stof of die in water <b>goed oplosbaar</b>, <b>slecht oplosbaar</b> of <b>niet oplosbaar</b> is. Goed oplosbaar wil zeggen dat er veel van de stof in oplost, slecht oplosbaar dat er maar weinig in oplost.</p>
+    <h3>Verzadigde oplossing</h3>
+    <p>Je roert steeds meer keukenzout door een bekerglas met water. In het begin lost alles op. Op een gegeven moment lost er niets meer op: wat je er dan nog bij doet, blijft als korrels op de bodem liggen. De oplossing is dan <b>verzadigd</b>.</p>
+    <p>In een verzadigde oplossing zit de grootste hoeveelheid van de stof die bij die temperatuur kan oplossen. Bij een hogere temperatuur lost van de meeste vaste stoffen meer op.</p>
     <div class="kader"><b>Welke methode past?</b><br>
       Suspensie: bezinken en decanteren, centrifugeren, filtreren.<br>
       Emulsie: laten ontmengen en de lagen scheiden, centrifugeren.<br>
@@ -1187,6 +1208,7 @@ WP.push({
    ===================================================================== */
 WP.push({
   id:'bezinken', nr:'Werkplaats II', naam:'Bezinken, decanteren, centrifugeren', lat:'Sedimentatio',
+  loepKop:'Loep: korrels in de vloeistof',
   uitleg: () => `
     <div class="kader berust"><b>Berust op:</b> verschil in <b>dichtheid</b>. Korrels met een grotere dichtheid dan de vloeistof zakken naar de bodem.</div>
     <h3>Bezinken en decanteren</h3>
@@ -1355,8 +1377,9 @@ WP.push({
    ===================================================================== */
 WP.push({
   id:'filtreren', nr:'Werkplaats III', naam:'Filtreren', lat:'Filtratio',
+  loepKop:'Loep: de poriën van het filter',
   uitleg: () => `
-    <div class="kader berust"><b>Berust op:</b> verschil in <b>deeltjesgrootte</b> (korrelgrootte). Wat groter is dan de openingen in het filter, blijft achter.</div>
+    <div class="kader berust"><b>Berust op:</b> de <b>oplosbaarheid</b> van de stoffen in de vloeistof. Wat oplost, gaat als losse deeltjes met de vloeistof mee door het filter. Wat niet oplost, blijft als korrels op het filter achter.</div>
     <p>Filtreerpapier is opgebouwd uit vezels met daartussen heel kleine openingen: de <b>poriën</b>. Korrels die groter zijn dan de poriën blijven op het filter achter: het <b>residu</b>. Wat door het filter gaat, heet het <b>filtraat</b>.</p>
     <p>De deeltjes van een opgeloste stof zijn veel kleiner dan de poriën. Ze gaan dus gewoon mee door het filter. Ook de druppeltjes van een emulsie zijn meestal te klein om tegen te houden.</p>
     <div class="kader"><b>Past bij:</b> suspensies. <b>Niet</b> bij oplossingen en meestal niet bij emulsies.
@@ -1487,7 +1510,7 @@ WP.push({
     for (const d of this.ld) tekenKorrel(l, d);
   },
   vragen: [
-    { q:'Op welk verschil in stofeigenschap berust filtreren?', opties:['deeltjesgrootte','dichtheid','kookpunt','oplosbaarheid','aanhechtingsvermogen'], goed:[0] },
+    { q:'Welke stofeigenschap bepaalt wat er bij filtreren op het filter achterblijft?', opties:['oplosbaarheid','dichtheid','kookpunt','smeltpunt','aanhechtingsvermogen'], goed:[0], uitleg:'Wat niet oplost, blijft als korrels op het filter liggen.' },
     { q:'Je filtreert een glucose-oplossing. Wat is juist?', opties:['De glucose blijft als residu op het filter achter.','In het filtraat zit nog steeds glucose.','Het filtraat is één stof: water.','Het filter raakt verstopt door de glucose.'], goed:[1], uitleg:'De deeltjes van de opgeloste glucose zijn veel kleiner dan de poriën.' },
     { q:'Je filtreert krijt in suikerwater. Wat is het residu?', opties:['krijt','suiker','water','krijt en suiker'], goed:[0] },
     { q:'Bij welk soort mengsel kun je filtreren gebruiken om de stoffen te scheiden?', opties:['oplossing','suspensie','emulsie','mengsel van twee gassen'], goed:[1] },
@@ -1501,6 +1524,7 @@ const BOVEN = { x0:10, y0:10, x1:250, y1:124 }, ONDER = { x0:10, y0:136, x1:250,
    ===================================================================== */
 WP.push({
   id:'indampen', nr:'Werkplaats IV', naam:'Indampen', lat:'Evaporatio',
+  loepKop:'Loep: verdampen uit de schaal',
   uitleg: () => `
     <div class="kader berust"><b>Berust op:</b> verschil in <b>kookpunt</b>. Het water verdampt; de opgeloste stof heeft een veel hoger kookpunt en blijft achter.</div>
     <p>Je verwarmt een oplossing in een indampschaal. Het water verdampt en verdwijnt als damp in de lucht. De opgeloste vaste stof blijft achter in de schaal: het <b>residu</b>.</p>
@@ -1612,9 +1636,18 @@ WP.push({
    ===================================================================== */
 WP.push({
   id:'destilleren', nr:'Werkplaats V', naam:'Destilleren', lat:'Distillatio',
+  loepKop:'Loep: condenseren in de koeler',
   uitleg: () => `
     <div class="kader berust"><b>Berust op:</b> verschil in <b>kookpunt</b>. De stof met het laagste kookpunt verdampt eerst.</div>
     <p>Je verwarmt het mengsel in een <b>destillatiekolf</b>. De damp gaat via de zijbuis naar de <b>koeler</b> en <b>condenseert</b> daar: de damp wordt weer vloeistof. Die vloeistof heet het <b>destillaat</b>. Wat in de kolf achterblijft, is het <b>residu</b>.</p>
+    <h3>De onderdelen van de opstelling</h3>
+    <ul>
+      <li><b>destillatiekolf</b> — hierin verwarm je het mengsel.</li>
+      <li><b>thermometer</b> — meet de temperatuur van de damp.</li>
+      <li><b>zijbuis</b> — hierdoor gaat de damp van de kolf naar de koeler.</li>
+      <li><b>koeler</b> — hierin condenseert de damp; om de binnenbuis stroomt koelwater.</li>
+      <li><b>opvangglas</b> — hierin vang je het destillaat op.</li>
+    </ul>
     <p>De thermometer zit ter hoogte van de zijbuis: zo meet je de temperatuur van de damp die naar de koeler gaat.</p>
     <p>Het koelwater stroomt onderin de koeler in en bovenin eruit. Zo blijft de koeler helemaal gevuld met koud water.</p>
     <p>Het verschil met indampen: bij destilleren vang je de verdampte stof weer op.</p>
@@ -1723,6 +1756,8 @@ WP.push({
     c.beginPath(); c.moveTo(inX, inY); c.lineTo(inX, 330); c.stroke();
     const uitX = x1 + Math.cos(ang)*30 - Math.sin(ang)*17, uitY = y1 + Math.sin(ang)*30 - Math.cos(ang)*17;
     c.beginPath(); c.moveTo(uitX, uitY); c.lineTo(uitX, 110); c.stroke(); c.restore();
+    label(c, 'zijbuis', 170, 142, {i:true, size:11});
+    label(c, 'koeler', 330, 272, {i:true, size:11});
     label(c, 'koelwater in', inX + 6, 320, {i:true, size:12, align:'left'});
     label(c, 'koelwater uit', uitX + 6, 108, {i:true, size:12, align:'left'});
     if (this.koel){ pijlLijn(c, inX - 8, 300, inX - 8, 280, '#2f4f6b'); pijlLijn(c, uitX - 8, 140, uitX - 8, 120, '#2f4f6b'); }
@@ -1771,6 +1806,7 @@ WP.push({
    ===================================================================== */
 WP.push({
   id:'extraheren', nr:'Werkplaats VI', naam:'Extraheren', lat:'Extractio',
+  loepKop:'Loep: twee vloeistoflagen',
   uitleg: () => `
     <div class="kader berust"><b>Berust op:</b> verschil in <b>oplosbaarheid</b>. Jodium lost veel beter op in wasbenzine dan in water.</div>
     <p>In de scheitrechter zit jodium opgelost in water (geelbruin). Je voegt wasbenzine toe. Wasbenzine mengt niet met water en heeft een kleinere dichtheid: het ligt bovenop.</p>
@@ -1896,6 +1932,7 @@ WP.push({
    ===================================================================== */
 WP.push({
   id:'adsorberen', nr:'Werkplaats VII', naam:'Adsorberen', lat:'Adsorptio',
+  loepKop:'Loep: het oppervlak van de kool',
   uitleg: () => `
     <div class="kader berust"><b>Berust op:</b> verschil in <b>aanhechtingsvermogen</b>. De kleurstof hecht zich goed aan het oppervlak van actieve kool, water bijna niet.</div>
     <p>Je doet actieve kool in gekleurd water en roert. De deeltjes van de kleurstof blijven aan het oppervlak van de koolkorrels plakken: ze worden <b>geadsorbeerd</b>. De kool zelf lost niet op.</p>
@@ -2030,6 +2067,14 @@ const INKT = {
 };
 WP.push({
   id:'chromatografie', nr:'Werkplaats VIII', naam:'Papier&shy;chromatografie', lat:'Chromatographia',
+  doelen:[
+    'Ik kan beschrijven hoe je een chromatogram maakt, en uitleggen waarom je de startlijn met potlood zet en boven de loopvloeistof houdt.',
+    'Ik kan uitleggen op welke verschillen in stofeigenschappen papierchromatografie berust.',
+    'Ik kan uit een chromatogram afleiden of een inkt één stof is of een mengsel van kleurstoffen.',
+    'Ik kan met een chromatogram van bekende kleurstoffen bepalen welke kleurstoffen in een onbekende inkt zitten.',
+    'Ik kan uitleggen waarom je met chromatografie wel kunt onderzoeken welke stoffen in een mengsel zitten, maar de stoffen er niet mee kunt winnen.',
+  ],
+  loepKop:'Loep: kleurstof, papier en loopvloeistof',
   uitleg: () => `
     <div class="kader berust"><b>Berust op:</b> verschil in <b>aanhechtingsvermogen</b> (aan het papier) én in <b>oplosbaarheid</b> (in de loopvloeistof).</div>
     <p>Je zet met <b>potlood</b> een startlijn op een strook papier en zet daarop kleine vlekjes inkt. De strook hangt in een beker met een laagje <b>loopvloeistof</b>, met de startlijn bóven de vloeistof.</p>
@@ -2259,14 +2304,14 @@ const METHODEN = {
   chromatografie: { naam:'papierchromatografie', doe: st => ({ uit:[{ naam:'monster (onveranderd)', st }], noot:'Chromatografie gebruik je om te onderzoeken welke stoffen erin zitten. Je houdt er geen bruikbare hoeveelheid stof aan over.' }) },
 };
 /* waarop elke methode berust (zoals in het boekje) */
-const BERUST = { oplossen:'oplosbaarheid', filtreren:'deeltjesgrootte', bezinken:'dichtheid', centrifugeren:'dichtheid', scheitrechter:'dichtheid',
+const BERUST = { oplossen:'oplosbaarheid', filtreren:'oplosbaarheid', bezinken:'dichtheid', centrifugeren:'dichtheid', scheitrechter:'dichtheid',
   extraheren:'oplosbaarheid', adsorberen:'aanhechtingsvermogen', indampen:'kookpunt', destilleren:'kookpunt', chromatografie:'oplosbaarheid en aanhechtingsvermogen' };
 const EIGENSCHAPPEN = ['dichtheid','deeltjesgrootte','kookpunt','smeltpunt','oplosbaarheid','aanhechtingsvermogen','oplosbaarheid en aanhechtingsvermogen','kleur'];
 const SOORTEN = ['oplossing','suspensie','emulsie','mengsel van vaste stoffen','één stof'];
 const OPDRACHTEN = [
   { id:'v', titel:'Voorbeeld', naam:'Krijt en suiker', st:['krijt','suiker'], soort:'mengsel van vaste stoffen', doel:['krijt','suiker'],
     verhaal:'Een knecht heeft suiker in de pot met krijtpoeder gemorst. De meester wil allebei terug.', waarn:'Een droog, wit poeder met fijne en wat grovere korrels.', voorbeeld:true,
-    plan:[['oplossen',0,'oplosbaarheid'],['filtreren',1,'deeltjesgrootte'],['indampen',0,'kookpunt']] },
+    plan:[['oplossen',0,'oplosbaarheid'],['filtreren',1,'oplosbaarheid'],['indampen',0,'kookpunt']] },
   { id:'o1', titel:'Opdracht 1', naam:'Modderig zeewater', st:['water','zout','klei'], soort:'suspensie', doel:['zout','water'],
     verhaal:'De meester heeft zeewater uit de haven meegenomen, vol fijne modder (klei). Hij wil zout én drinkbaar water hebben.', waarn:'Troebel en grijs. Ook na een dag laten staan is het nog troebel.',
     soortUitleg:'Fijne kleikorrels zweven in de vloeistof: een suspensie. Het vloeibare deel zelf is een oplossing van zout in water.' },
@@ -2368,7 +2413,7 @@ WP.push({
         <li><b>Soort mengsel.</b> Een droog mengsel van twee vaste stoffen. Filtreren of indampen kan nog niet: er zit geen vloeistof in.</li>
         <li><b>Stofeigenschappen.</b> In de voorraadkast staat: suiker lost goed op in water, krijt niet. Dat verschil gebruik je.</li>
         <li><b>Oplossen in water</b> — berust op een verschil in <i>oplosbaarheid</i>. Je krijgt een suspensie: krijtkorrels in een suikeroplossing.</li>
-        <li><b>Filtreren</b> — berust op een verschil in <i>deeltjesgrootte</i>. Het krijt blijft als residu op het filter (bewaren). Je gaat verder met het filtraat: de suikeroplossing.</li>
+        <li><b>Filtreren</b> — berust op de <i>oplosbaarheid</i>: de suiker is opgelost en gaat door het filter, het krijt niet. Het krijt blijft als residu op het filter (bewaren). Je gaat verder met het filtraat: de suikeroplossing.</li>
         <li><b>Indampen</b> — berust op een verschil in <i>kookpunt</i>. Het water verdampt, de suiker blijft als residu over. (Wil je ook het water houden? Dan destilleer je in plaats van indampen.)</li></ol>
         <p style="margin:6px 0 0">Het plan staat hieronder al in de planner. Druk op <b>Voer het plan uit</b> om het te volgen.</p></div>` : ''}
       <div class="opdr-grid">
@@ -2583,7 +2628,7 @@ function volgordeStap(vr, items, opt = {}){
 /* sim: een handeling in de simulatie bovenaan; test() geeft true of een melding */
 function simStap(vr, test, opt = {}){
   return { type:'sim', vr, hint: opt.hint || '', sim:true,
-    check(){ const r = test(actief); if (r === true) return { ok:true, msg: opt.uitleg || 'Gelukt.' }; return { ok:false, msg: typeof r === 'string' ? r : 'Dat is nog niet gelukt. Lees de taak nog eens.' }; },
+    check(){ const r = test(simDeel()); if (r === true) return { ok:true, msg: opt.uitleg || 'Gelukt.' }; return { ok:false, msg: typeof r === 'string' ? r : 'Dat is nog niet gelukt. Lees de taak nog eens.' }; },
     antwoord: () => opt.antwoord || 'Voer de handeling uit in de werkplaats bovenaan.' };
 }
 
@@ -2791,7 +2836,9 @@ function stapGoed(w, p, k){
 }
 function zetOpdrachtInSim(w, p){
   const o = p.serie[p.idx], key = p.sid + ':' + p.idx;
-  if (o.sim && w._simKey !== key){ w._simKey = key; try { o.sim(w); } catch (e){ console.warn(e); } }
+  if (o.wp && w.naarDeel && w.naarDeel(o.wp)) return;   /* het deel wisselt: open() tekent alles opnieuw */
+  const doel = w.deel ? w.deel() : w;
+  if (o.sim && w._simKey !== key){ w._simKey = key; try { o.sim(doel); } catch (e){ console.warn(e); } }
 }
 
 /* ---------- inleveren: code maken ---------- */
@@ -2854,6 +2901,79 @@ function renderInlever(){
    De opdrachten per werkplaats
    ===================================================================== */
 const wpVan = id => WP.find(w => w.id === id);
+
+/* ---------------------------------------------------------------------
+   Eén werkplaats per paragraaf
+   Sommige paragrafen behandelen twee scheidingsmethoden. Die krijgen één
+   werkplaats met twee standen: de leerling schakelt bovenaan de uitleg.
+   De opdrachtenreeks loopt langs alle leerdoelen van de paragraaf; bij een
+   opdracht die bij de andere stand hoort, schakelt de tool zelf.
+   --------------------------------------------------------------------- */
+function combineer(cfg){
+  const delen = cfg.delen.map(id => wpVan(id));
+  if (delen.some(d => !d)) return null;
+  const start = WP.indexOf(delen[0]);
+  const w = {
+    id: cfg.id, nr: cfg.nr || '', naam: cfg.naam, lat: cfg.lat, par: cfg.par,
+    doelen: cfg.doelen, standen: cfg.delen, _d: 0,
+    deel(){ return delen[this._d]; },
+    get loepKop(){ return this.deel().loepKop || cfg.loepKop; },
+    get vragen(){ return cfg.vragen || delen.flatMap(d => d.vragen || []); },
+    get voorbeeldOpdr(){ return delen[0].voorbeeldOpdr; },
+    naarDeel(id){
+      const i = (typeof id === 'number') ? id : cfg.delen.indexOf(id);
+      if (i < 0 || i === this._d) return false;
+      this._d = i; const j = WP.indexOf(this); if (j >= 0) open(j);
+      return true;
+    },
+    uitleg(){
+      const rij = `<p class="wisselkop">Kies de werkplaats:</p><div class="standrij">${cfg.delen.map((id, i) =>
+        `<button class="knop${i === this._d ? ' hoofd' : ''}" data-sd="${i}">${cfg.knoppen[i]}</button>`).join('')}</div>`;
+      return rij + (cfg.intro || '') + this.deel().uitleg();
+    },
+    init(){
+      document.querySelectorAll('.standrij button[data-sd]').forEach(b => b.onclick = () => this.naarDeel(+b.dataset.sd));
+      const d = this.deel(); d.ctx = this.ctx; d.lctx = this.lctx; d._simKey = null; d.init();
+    },
+    update(dt){ const d = this.deel(); if (d.update) d.update(dt); },
+    draw(c){ this.deel().draw(c); },
+    loep(l, dt){ this.deel().loep(l, dt); },
+    /* opdrachten: per deel genereren, taggen met het deel, en daarna ordenen */
+    maakSerie(){
+      const uit = [];
+      cfg.delen.forEach((id, i) => { for (const o of delen[i].maakSerie()) uit.push(merkOpdr(o, id, cfg)); });
+      const basis = uit.filter(o => !o.ster), ster = uit.filter(o => o.ster);
+      return [...basis, ...ster];        /* eerst de basisronde langs alle leerdoelen, dan de verdieping */
+    },
+    maakExit(){
+      if (cfg.exit) return cfg.exit().map(o => merkOpdr(o, o.wp || cfg.delen[0], cfg));
+      const uit = [];
+      cfg.delen.forEach((id, i) => {
+        const d = delen[i], e = d.maakExit ? d.maakExit() : d.maakSerie().filter(o => !o.ster).slice(0, 2);
+        for (const o of e) uit.push(merkOpdr(o, id, cfg));
+      });
+      return uit;
+    },
+  };
+  WP.splice(start, delen.length, w);
+  return w;
+}
+/* leerdoelnummer per opdracht: op titel, zodat de voortgangsmeter later per leerdoel kan tellen */
+function merkOpdr(o, wpId, cfg){
+  const d = cfg.doelVan ? ((typeof cfg.doelVan === 'function') ? cfg.doelVan(o) : cfg.doelVan[o.titel]) : null;
+  const uit = { ...o, wp: wpId };
+  if (d && !uit.doel) uit.doel = d;
+  if (uit.doel) uit.stappen = uit.stappen.map(st => st.doel ? st : Object.assign(st, { doel: uit.doel }));
+  return uit;
+}
+/* voor een werkplaats die niet is samengevoegd: dezelfde leerdoel-tagging */
+function merkEigen(id, doelVan){
+  const w = wpVan(id); if (!w || !w.maakSerie) return;
+  const oud = w.maakSerie.bind(w), oudE = w.maakExit ? w.maakExit.bind(w) : null;
+  const cfg = { doelVan };
+  w.maakSerie = () => oud().map(o => merkOpdr(o, id, cfg));
+  if (oudE) w.maakExit = () => oudE().map(o => merkOpdr(o, id, cfg));
+}
 /* extra stoffen in de voorraadkast (voor de opdrachten) */
 Object.assign(STOFFEN, {
   kaarsvet: { naam:'kaarsvet (paraffine)', fase:'vast', kleur:'wit', smp:'50 tot 60 (traject)', kp:'—', rho:'0,90', opWater:'nee', opWb:'goed' },
@@ -3445,6 +3565,43 @@ Object.assign(wpVan('dichtheid'), {
   },
 });
 
+/* § 1.4 \u2014 oplosbaarheid en verzadigde oplossing */
+const OPLOSKAST = [
+  { k:'zout', w:'goed' }, { k:'suiker', w:'goed' }, { k:'kopersulfaat', w:'goed' }, { k:'kleurstof', w:'goed' }, { k:'alcohol', w:'goed' },
+  { k:'jood', w:'slecht' },
+  { k:'zand', w:'nee' }, { k:'krijt', w:'nee' }, { k:'kool', w:'nee' }, { k:'klei', w:'nee' },
+];
+function oplosbaarOpdracht(){
+  const rijen = schudA([...kiesN(OPLOSKAST.filter(x => x.w === 'goed'), 2), { k:'jood', w:'slecht' }, ...kiesN(OPLOSKAST.filter(x => x.w === 'nee'), 2)]);
+  const LAB = { goed:'goed oplosbaar', slecht:'slecht oplosbaar', nee:'niet oplosbaar' };
+  return { titel:'Oplosbaar of niet', vraag:'Zoek in de \U0001f5c4 voorraadkast op hoe goed deze stoffen oplossen in water.', stappen:[
+    selectsStap('Kies bij elke stof wat erbij hoort.', rijen.map(x => ({ lab: stofNaam(x.k) + ':', opties:['goed oplosbaar','slecht oplosbaar','niet oplosbaar'], goed: LAB[x.w] })),
+      { vast:true, hint:'Kijk in de kolom <i>oplosbaar in water</i>.' }),
+    keuze('Je roert een schepje van een stof die niet oplosbaar is door water. Wat voor mengsel krijg je?', [
+      optie('een suspensie', true),
+      optie('een oplossing', false, 'Een oplossing is helder. Hier blijven de korrels als korrels in de vloeistof zweven.'),
+      optie('een emulsie', false, 'In een emulsie zweven druppeltjes van een vloeistof, geen korrels van een vaste stof.'),
+      optie('\u00e9\u00e9n stof', false, 'Er zitten twee stoffen in het bekerglas.')], { vast:true })] };
+}
+function verzadigdOpdracht(){
+  return { titel:'Verzadigd', vraag:'Een knecht roert steeds meer keukenzout door een bekerglas met water. Na een tijd blijft er zout op de bodem liggen, hoe lang hij ook roert.', stappen:[
+    keuze('Hoe noem je de heldere vloeistof boven het zout op de bodem?', [
+      optie('een verzadigde oplossing', true),
+      optie('een suspensie', false, 'De vloeistof zelf is helder; het zout dat niet oploste ligt op de bodem.'),
+      optie('een emulsie', false, 'Er is maar \u00e9\u00e9n vloeistof.'),
+      optie('een slecht oplosbare oplossing', false, 'Keukenzout is juist goed oplosbaar in water. Er kan alleen niet onbeperkt veel in.')], { vast:true }),
+    keuze('De knecht doet er nog een schepje zout bij en roert lang door. Wat neem je waar?', [
+      optie('Het laagje zout op de bodem wordt dikker.', true),
+      optie('Het zout lost alsnog op, als hij maar lang genoeg roert.', false, 'Bij deze temperatuur kan er geen zout meer bij in het water oplossen.'),
+      optie('De vloeistof wordt troebel en blijft troebel.', false, 'Het zout dat niet oplost zakt uit; de vloeistof erboven blijft helder.'),
+      optie('De vloeistof kleurt wit.', false, 'Opgelost keukenzout geeft geen kleur.')], { vast:true }),
+    keuze('Wat kan de knecht doen om in hetzelfde water t\u00f3ch meer zout op te lossen?', [
+      optie('het water verwarmen', true),
+      optie('het water afkoelen', false, 'Bij een lagere temperatuur lost van de meeste vaste stoffen juist minder op.'),
+      optie('harder roeren', false, 'Door roeren lost het zout sneller op, maar er kan niet m\u00e9\u00e9r in.'),
+      optie('het zout fijner malen', false, 'Fijn gemalen zout lost sneller op, maar er kan niet m\u00e9\u00e9r in.')],
+      { vast:true, uitleg:'Bij een hogere temperatuur lost van de meeste vaste stoffen meer op.' })] };
+}
 Object.assign(wpVan('soorten'), {
   voorbeeldOpdr: { vraag:'<b>Monster.</b> Je schudt fijngemalen koffie door koud water. Het mengsel is troebel en bruin. Na tien minuten ligt het koffiedik op de bodem; de vloeistof erboven is bruin en helder.',
     stappen:[
@@ -3458,6 +3615,8 @@ Object.assign(wpVan('soorten'), {
     gekozen.splice(1 + Math.floor(Math.random() * 3), 0, vierde);
     const letters = schudA(['A','B','C','D','E','F','G','H']);
     const uit = gekozen.map((m, j) => monsterOpdracht(m, letters[j]));
+    uit.push(oplosbaarOpdracht());
+    uit.push(verzadigdOpdracht());
     uit.push({ titel:'Een emulgator', ster:true, vraag:'In de werkplaats bovenaan staat bij monster D slaolie die met water is geschud. Je kunt er een <b>emulgator</b> aan toevoegen.',
       stappen:[
         keuze('Voorspel: wat neem je na 10 minuten waar bij monster D, als er een emulgator in zit?', [
@@ -3604,6 +3763,7 @@ function watBlijftOpdracht(S){
       optie('Het blijft als residu in de schaal.', false, 'Water heeft een veel lager kookpunt dan de opgeloste stof.'),
       optie('Het lost op in de ' + stofNaam(S.k) + '.', false, 'Het is andersom: de stof was opgelost in het water.')])] };
 }
+const ONDERDELEN = ['de destillatiekolf','de thermometer','de zijbuis','de koeler','het opvangglas'];
 const IND_DEST = [
   { t:'De zoutzieder wil uit zeewater alleen het zout.', g:'indampen' },
   { t:'Een schip op zee heeft geen drinkwater meer. De kok wil uit zeewater drinkwater maken.', g:'destilleren' },
@@ -3684,6 +3844,12 @@ Object.assign(wpVan('destilleren'), {
     const a = kies(DEST);
     const uit = [destillaatOpdracht(a)];
     uit.push({ titel:'De opstelling', vraag:'Bekijk de opstelling in de werkplaats bovenaan.', stappen:[
+      selectsStap('Welk onderdeel doet dit?', [
+        { lab:'Hierin wordt het mengsel verwarmd:', opties:ONDERDELEN, goed:'de destillatiekolf' },
+        { lab:'Hierdoor gaat de damp van de kolf naar de koeler:', opties:ONDERDELEN, goed:'de zijbuis' },
+        { lab:'Hierin wordt de damp weer vloeistof:', opties:ONDERDELEN, goed:'de koeler' },
+        { lab:'Hierin komt het destillaat terecht:', opties:ONDERDELEN, goed:'het opvangglas' }],
+        { vast:true, hint:'De namen staan in de uitleg links; op de tekening zijn de zijbuis en de koeler aangewezen.' }),
       selectsStap('Vul aan.', [
         { lab:'Het koelwater stroomt de koeler in:', opties:['onderin','bovenin','maakt niet uit'], goed:'onderin' },
         { lab:'Het koelwater stroomt de koeler uit:', opties:['onderin','bovenin','maakt niet uit'], goed:'bovenin' },
@@ -3845,6 +4011,57 @@ function onbekendOpdracht(ks){
   return { titel:'Onbekende inkt', vraag:'Op plek 1 staat een <b>onbekende inkt X</b>. Op plek 2 tot en met 4 staan bekende kleurstoffen.',
     sim: w => { INKT.X.ks = ks; INKT.X.kleur = mengHex(ks); chromZet(w, ['X', ...refs.map(k => REF[k])]); }, stappen: st };
 }
+/* § 1.8 \u2014 waarop berust het, en wat kun je ermee */
+function chromBerustOpdracht(){
+  return { titel:'Hoe ver komt een kleurstof?', vraag:'Twee kleurstoffen uit dezelfde inkt komen met dezelfde loopvloeistof niet even ver.', stappen:[
+    keuze('Welke kleurstof komt het verst mee omhoog?', [
+      optie('De kleurstof die goed oplost in de loopvloeistof en zich slecht hecht aan het papier.', true),
+      optie('De kleurstof die zich goed hecht aan het papier en slecht oplost in de loopvloeistof.', false, 'Die blijft juist bij de startlijn hangen.'),
+      optie('De kleurstof met de kleinste dichtheid.', false, 'De kleurstoffen worden niet door hun dichtheid meegenomen, maar door de loopvloeistof.'),
+      optie('De kleurstof met het laagste kookpunt.', false, 'Er wordt niet verwarmd: er verdampt niets.')], { vast:true }),
+    keuze('Een vlek blijft vlak boven de startlijn liggen. Wat weet je dan van die kleurstof?', [
+      optie('Die hecht zich sterk aan het papier en lost slecht op in deze loopvloeistof.', true),
+      optie('Die hecht zich slecht aan het papier.', false, 'Dan zou de kleurstof juist ver meegaan met de loopvloeistof.'),
+      optie('Die is geen kleurstof maar een vervuiling.', false, 'Ook een kleurstof die nauwelijks meegaat, geeft gewoon een vlek.'),
+      optie('Die lost goed op in de loopvloeistof.', false, 'Dan zou de kleurstof ver met de loopvloeistof mee omhoog gaan.')], { vast:true }),
+    keuze('Je herhaalt het onderzoek met dezelfde inkt, hetzelfde papier en dezelfde loopvloeistof. Wat neem je waar?', [
+      optie('Dezelfde kleurstof komt weer even ver.', true),
+      optie('De vlekken liggen elke keer op een andere hoogte.', false, 'Bij hetzelfde papier en dezelfde loopvloeistof komt een kleurstof altijd even ver.'),
+      optie('De kleurstoffen komen de tweede keer verder.', false, 'Er verandert niets aan het papier of de loopvloeistof.')],
+      { vast:true, uitleg:'Daarom kun je een kleurstof met chromatografie herkennen: je vergelijkt met bekende kleurstoffen.' })] };
+}
+function chromGebruikOpdracht(){
+  return { titel:'Wat kun je ermee?', vraag:'De meester heeft een flesje groene inkt en wil daar een flinke hoeveelheid van de gele kleurstof uit winnen.', stappen:[
+    keuze('Kan hij die gele kleurstof met papierchromatografie winnen?', [
+      optie('Nee', true), optie('Ja', false, 'Bedenk hoeveel inkt er op een strook papier gaat, en waar de kleurstof na afloop zit.')], { vast:true }),
+    keuze('Wat is de reden?', [
+      optie('Op een strook papier gaat maar een heel klein vlekje inkt, en de kleurstof zit daarna vast in het papier.', true),
+      optie('De gele kleurstof wordt bij het lopen afgebroken.', false, 'Bij scheiden veranderen de stoffen zelf niet.'),
+      optie('Geel komt niet mee omhoog met de loopvloeistof.', false, 'Geel gaat juist ver mee; dat is het probleem niet.'),
+      optie('Papier neemt alle kleurstoffen even sterk op.', false, 'Juist niet: daarom ontstaan er aparte vlekken.')], { vast:true }),
+    keuze('Waarvoor gebruik je papierchromatografie dan wel?', [
+      optie('Om te onderzoeken welke kleurstoffen in een mengsel zitten.', true),
+      optie('Om een mengsel in bruikbare hoeveelheden te scheiden.', false, 'Daarvoor krijg je er veel te weinig stof mee.'),
+      optie('Om een stof zuiverder te maken.', false, 'Je houdt er geen bruikbare hoeveelheid stof aan over.'),
+      optie('Om de massa van een kleurstof te bepalen.', false, 'Chromatografie zegt niets over massa.')], { vast:true })] };
+}
+function chromExitOpdracht(){
+  const K = ['geel','blauw','rood','paars'], front = 8.0;
+  const in_X = kiesN(K, kies([2, 2, 3]));
+  const hoogte = k => KLEURSTOF[k].rf.water * front;
+  const rij = ks => ks.map(k => nl(hoogte(k), 1) + ' cm').join(', ');
+  const tabel = `<table class="otab"><tr><th>kleurstof</th>${K.map(k => `<th>${KLEURSTOF[k].naam}</th>`).join('')}</tr>` +
+    `<tr><td>hoogte van de vlek</td>${K.map(k => `<td>${nl(hoogte(k), 1)} cm</td>`).join('')}</tr></table>`;
+  return { titel:'Een chromatogram beoordelen', wp:'chromatografie',
+    vraag:`Op een strook staan de onbekende inkt <b>X</b> en de vier bekende kleurstoffen op de startlijn. Na afloop ligt het vloeistoffront <b>${nl(front, 1)} cm</b> boven de startlijn. De vlekken van de bekende kleurstoffen liggen op deze hoogten:${tabel}Inkt X geeft vlekken op <b>${rij(in_X)}</b>.`,
+    stappen:[
+      keuze('Uit hoeveel kleurstoffen bestaat inkt X minstens?', [1, 2, 3, 4].map(n => optie(String(n), n === in_X.length, 'Tel het aantal vlekken van inkt X.')), { vast:true }),
+      keuze('Welke kleurstoffen zitten er in inkt X?', K.map(k => optie(KLEURSTOF[k].naam, in_X.includes(k), 'Vergelijk de hoogte van de vlekken van X met de hoogten in de tabel.')), { meer:true, chips:true }),
+      keuze('De meester wil met deze strook een flinke hoeveelheid van \u00e9\u00e9n van die kleurstoffen winnen. Kan dat?', [
+        optie('Nee: er zit maar een heel klein beetje kleurstof op de strook, en die zit vast in het papier.', true),
+        optie('Ja: hij knipt de vlek uit en houdt de kleurstof over.', false, 'Dan heb je een snippertje papier met een spoortje kleurstof: veel te weinig.'),
+        optie('Ja: hij laat de strook nog langer lopen.', false, 'Langer laten lopen levert geen extra kleurstof op.')], { vast:true })] };
+}
 Object.assign(wpVan('chromatografie'), {
   voorbeeldOpdr: { vraag:'Je onderzoekt de <b>groene stift</b>, met water als loopvloeistof. Naast de stift zet je de bekende kleurstoffen geel en blauw.',
     stappen:[
@@ -3866,6 +4083,8 @@ Object.assign(wpVan('chromatografie'), {
         keuze('Hoe doe je het goed?', [optie('Trek de startlijn met potlood, boven het niveau van de loopvloeistof.', true), optie('Gebruik een andere loopvloeistof.', false, 'De loopvloeistof was het probleem niet.'), optie('Zet grotere vlekken.', false, 'Grote vlekken geven juist vage, uitgelopen vlekken.')])] });
     const ksX = kies([['paars', 'blauw', 'geel'], ['paars', 'rood', 'geel']]), ksY = ksX.includes('blauw') ? ['paars', 'rood', 'geel'] : ['paars', 'blauw', 'rood'];
     uit.splice(1, 0, uit.pop());   /* volgorde: onbekend, wat gaat er mis, onbekend */
+    uit.push(chromBerustOpdracht());
+    uit.push(chromGebruikOpdracht());
     uit.push({ titel:'Twee zwarte stiften', ster:true, vraag:'Op een vervalste brief staat zwarte inkt. De meester vergelijkt die inkt (X) met de zwarte stift van een verdachte (Y).',
       sim: w => { INKT.X.ks = ksX; INKT.X.kleur = '#2a2a2a'; INKT.Y.ks = ksY; INKT.Y.kleur = '#2a2a2a'; chromZet(w, ['X', 'Y', '', '']); },
       stappen:[
@@ -3884,6 +4103,28 @@ Object.assign(wpVan('chromatografie'), {
           keuze('Welke kleurstof is dat?', Object.keys(REF).map(k => optie(KLEURSTOF[k].naam, k === boven, 'Vergelijk jouw R<sub>f</sub>-waarde met de tabel.')))] });
     }
     return uit;
+  },
+  maakExit(){
+    return [chromExitOpdracht(),
+      { titel:'De startlijn', vraag:'Een knecht zet de startlijn met een balpen en hangt de strook zo in de beker dat de startlijn onder het niveau van de loopvloeistof ligt.', stappen:[
+        keuze('Noem de eerste fout en het gevolg daarvan.', [
+          optie('De startlijn is met balpen gezet: die inkt loopt zelf ook mee en vermengt zich met de vlekken.', true),
+          optie('De startlijn is met balpen gezet: daardoor hecht het papier de kleurstoffen sterker.', false, 'De balpeninkt verandert niets aan het papier; de inkt loopt zelf mee.'),
+          optie('De startlijn is met balpen gezet: daardoor lost de loopvloeistof niet goed op.', false, 'Een loopvloeistof lost niet op: die trekt omhoog door het papier.')], { vast:true }),
+        keuze('Noem de tweede fout en het gevolg daarvan.', [
+          optie('De startlijn ligt onder de loopvloeistof: de vlekken lossen op in de vloeistof in de beker.', true),
+          optie('De startlijn ligt onder de loopvloeistof: de loopvloeistof trekt dan niet omhoog.', false, 'De loopvloeistof trekt wel omhoog; de vlekken zijn alleen al weggelost.'),
+          optie('De startlijn ligt onder de loopvloeistof: de vlekken komen dan te ver omhoog.', false, 'De vlekken komen helemaal niet omhoog: ze lossen op in de beker.')], { vast:true })] },
+      { titel:'Waarop berust het?', vraag:'Twee kleurstoffen uit dezelfde inkt komen met water als loopvloeistof niet even ver omhoog.', stappen:[
+        keuze('Op welke verschillen in stofeigenschappen berust dat?', [
+          optie('op het aanhechtingsvermogen aan het papier én op de oplosbaarheid in de loopvloeistof', true),
+          optie('alleen op de oplosbaarheid in de loopvloeistof', false, 'Dan zou het papier er niet toe doen. Met ander papier krijg je toch een ander chromatogram.'),
+          optie('alleen op het aanhechtingsvermogen aan het papier', false, 'Dan zou de loopvloeistof er niet toe doen. Met een andere loopvloeistof krijg je toch een ander chromatogram.'),
+          optie('op het verschil in dichtheid van de kleurstoffen', false, 'De kleurstoffen gaan niet omhoog door hun dichtheid, maar doordat de loopvloeistof ze meeneemt.')], { vast:true }),
+        keuze('Je herhaalt het onderzoek met dezelfde inkt en hetzelfde papier, maar met ethanol in plaats van water. Wat neem je waar?', [
+          optie('De vlekken liggen op andere hoogten dan met water.', true),
+          optie('De vlekken liggen op dezelfde hoogten als met water.', false, 'De kleurstoffen lossen niet in elke loopvloeistof even goed op.'),
+          optie('Er ontstaan geen vlekken meer.', false, 'Ook met ethanol trekt de loopvloeistof omhoog en neemt kleurstoffen mee.')], { vast:true })] }];
   },
 });
 
@@ -3913,6 +4154,131 @@ document.getElementById('kastknop').onclick = () => document.getElementById('kas
 document.getElementById('inleverknop').onclick = () => { renderInlever(); document.getElementById('inlever').classList.toggle('open'); };
 renderKast();
 (function(){ const p = new URLSearchParams(location.search); if (p.get('niveau') === '4V') document.querySelector('.niveau button[data-n="4V"]').click(); })();
+/* =====================================================================
+   Eén werkplaats per paragraaf: 1.5, 1.6 en 1.7 behandelen elk twee
+   scheidingsmethoden en krijgen daarom twee standen binnen één werkplaats.
+   ===================================================================== */
+function romeExit(){
+  const paren = []; for (const K of KORRELS) for (const V of VLOEI){ if (K.k === 'kaarsvet' && V.k === 'olie') continue; paren.push([K, V]); }
+  const drijf = kies(paren.filter(([K, V]) => K.rho < V.rho));
+  return [
+    Object.assign(zinktOpdracht(...drijf), { wp:'bezinken' }),
+    Object.assign(residuOpdracht(kies(FILTMENGSELS)), { wp:'filtreren' }),
+    { wp:'filtreren', titel:'Waarom werkt het niet?', vraag:'Een knecht wil het <b>kopersulfaat</b> uit een heldere, blauwe kopersulfaatoplossing halen door te filtreren. Na het filtreren is het filtraat nog net zo blauw en ligt er niets op het filter.', stappen:[
+      keuze('Welke uitleg op deeltjesniveau past bij deze waarneming?', [
+        optie('De deeltjes van het opgeloste kopersulfaat zijn net zo klein als de waterdeeltjes: ze gaan samen met het water door de pori\u00ebn.', true),
+        optie('De korrels kopersulfaat zijn kleiner dan de pori\u00ebn, maar groter dan de waterdeeltjes.', false, 'In een oplossing zijn er geen korrels meer: het kopersulfaat is opgelost in losse deeltjes.'),
+        optie('Het filtreerpapier houdt alleen stoffen tegen die een kleur hebben.', false, 'Kleur zegt niets over de grootte van de deeltjes.'),
+        optie('Het kopersulfaat is tijdens het filtreren verdampt.', false, 'Bij kamertemperatuur verdampt kopersulfaat niet.')], { vast:true }),
+      keuze('Welke methode moet hij gebruiken om het kopersulfaat te krijgen?', [
+        optie('indampen', true),
+        optie('bezinken en decanteren', false, 'In een oplossing zakt niets uit: er zijn geen korrels.'),
+        optie('centrifugeren', false, 'Ook met grote kracht zakken opgeloste deeltjes niet uit.'),
+        optie('nog een keer filtreren, met een fijner filter', false, 'Geen enkel filter houdt losse, opgeloste deeltjes tegen.')], { vast:true })] },
+  ];
+}
+function montpellierExit(){
+  return [
+    Object.assign(destillaatOpdracht(kies(DEST)), { wp:'destilleren' }),
+    Object.assign(indDestOpdracht(kies(IND_DEST)), { wp:'indampen' }),
+    { wp:'destilleren', titel:'De opstelling nakijken', vraag:'Een knecht heeft de destillatieopstelling klaargezet.', stappen:[
+      selectsStap('Welk onderdeel doet dit?', [
+        { lab:'Hierdoor gaat de damp van de kolf naar de koeler:', opties:ONDERDELEN, goed:'de zijbuis' },
+        { lab:'Hierin wordt de damp weer vloeistof:', opties:ONDERDELEN, goed:'de koeler' },
+        { lab:'Hierin komt het destillaat terecht:', opties:ONDERDELEN, goed:'het opvangglas' }], { vast:true }),
+      keuze('De knecht heeft het koelwater er bovenin in laten stromen en onderin eruit. Waarom is dat niet goed?', [
+        optie('De koeler loopt dan niet helemaal vol met koud water, waardoor een deel van de damp niet condenseert.', true),
+        optie('Het koelwater wordt dan te koud.', false, 'De temperatuur van het koelwater verandert hier niet door.'),
+        optie('De damp loopt dan de verkeerde kant op door de koeler.', false, 'De damp gaat altijd van de zijbuis naar het opvangglas.'),
+        optie('Het destillaat komt dan in het koelwater terecht.', false, 'Het koelwater en het destillaat blijven altijd gescheiden: ze zitten in aparte ruimten.')], { vast:true }),
+      keuze('Hij zet eerst de brander aan en pas een paar minuten later het koelwater. Wat is daarvan het gevolg?', [
+        optie('De eerste damp ontsnapt ongekoeld: die vang je niet op als destillaat.', true),
+        optie('Het residu in de kolf gaat spatten.', false, 'Dat speelt bij indampen, als de schaal droogkookt.'),
+        optie('De thermometer gaat kapot.', false, 'De thermometer meet gewoon de temperatuur van de damp.'),
+        optie('Er gebeurt niets bijzonders.', false, 'Bedenk wat er met de damp gebeurt als de koeler nog niet koud is.')], { vast:true })] },
+  ];
+}
+function parijsExit(){
+  return [
+    Object.assign(extrOpdracht(kies(EXTR)), { wp:'extraheren' }),
+    { wp:'extraheren', titel:'Nog een keer extraheren', vraag:'Na één keer extraheren met wasbenzine is de waterlaag nog lichtgeel: er zit nog jodium in. De meester tapt de waterlaag af en extraheert die nog een keer met schone wasbenzine.', stappen:[
+      keuze('Waarom haalt hij er zo meer jodium uit dan met één keer extraheren?', [
+        optie('Van het jodium dat nog in het water zat, gaat opnieuw het grootste deel naar de schone wasbenzine.', true),
+        optie('De tweede keer lost jodium beter op in wasbenzine dan de eerste keer.', false, 'De oplosbaarheid van jodium in wasbenzine verandert niet.'),
+        optie('Door het schudden wordt het jodium in kleinere deeltjes verdeeld.', false, 'Bij scheiden veranderen de deeltjes van de stoffen zelf niet.'),
+        optie('Het water verdampt bij de tweede keer gedeeltelijk.', false, 'Er wordt niet verwarmd; er verdampt niets.')], { vast:true }),
+      keuze('Wat doet hij daarna met de twee extracten?', [
+        optie('Die voegt hij samen: in allebei zit jodium opgelost in wasbenzine.', true),
+        optie('Die houdt hij apart: het tweede extract is een andere stof.', false, 'In allebei zit dezelfde stof: jodium in wasbenzine.'),
+        optie('Het tweede extract gooit hij weg: daar zit bijna niets in.', false, 'Juist dat kleine beetje wilde hij er nog uit halen.'),
+        optie('Die filtreert hij samen.', false, 'Het jodium is opgelost: filtreren haalt er niets uit.')], { vast:true })] },
+    { wp:'adsorberen', titel:'Na het adsorberen', vraag:'De meester roert actieve kool door water met rode kleurstof. Daarna is het water bijna kleurloos, maar wel zwart van de kool.', stappen:[
+      keuze('Waar is de kleurstof gebleven?', [
+        optie('Die hecht zich aan het oppervlak van de koolkorrels.', true),
+        optie('Die is in de koolkorrels opgelost.', false, 'De kleurstof blijft aan de buitenkant van de korrels plakken; dat heet adsorberen.'),
+        optie('Die is verdampt.', false, 'Er is niet verwarmd, en de kleurstof verdampt bij kamertemperatuur niet.'),
+        optie('Die is in kleine stukjes uiteengevallen.', false, 'Bij scheiden veranderen de stoffen zelf niet.')], { vast:true }),
+      keuze('Welke stap moet er nog volgen om helder, (bijna) kleurloos water te krijgen?', [
+        optie('filtreren', true),
+        optie('indampen', false, 'Dan verdampt juist het water dat je wilt houden.'),
+        optie('destilleren', false, 'Dat kan, maar het kan veel eenvoudiger: de kool is niet opgelost.'),
+        optie('nog meer kool toevoegen', false, 'Dan wordt het water alleen maar zwarter.')], { vast:true }),
+      keuze('Wat is na dat filtreren het residu?', [
+        optie('de kool met de kleurstof eraan', true),
+        optie('alleen de kool', false, 'De kleurstof zit aan het oppervlak van de kool vastgehecht en gaat mee.'),
+        optie('alleen de kleurstof', false, 'De kleurstof zit vast aan de kool; de kool blijft op het filter.'),
+        optie('niets', false, 'De koolkorrels lossen niet op: die blijven op het filter liggen.')], { vast:true })] },
+  ];
+}
+
+combineer({
+  id:'rome', naam:'Bezinken en filtreren', lat:'Sedimentatio et filtratio', par:'\u00a7 1.5',
+  delen:['bezinken','filtreren'], knoppen:['Bezinken, decanteren, centrifugeren','Filtreren'],
+  doelen:[
+    'Ik kan met de dichtheden voorspellen of korrels in een vloeistof naar de bodem zakken of blijven drijven.',
+    'Ik kan beschrijven wat bezinken, decanteren en centrifugeren zijn, en uitleggen wanneer centrifugeren nodig is.',
+    'Ik kan uitleggen waarom korrels van een stof die niet oplost op het filter achterblijven.',
+    'Ik kan van een mengsel aangeven wat het residu is en welke stoffen er in het filtraat zitten.',
+    'Ik kan uitleggen waarom je de stoffen in een oplossing niet kunt scheiden door te filtreren.'],
+  doelVan:{ 'Zakt het of drijft het?':1, 'Haast met modderwater':2, 'Te vroeg afgeschonken':2, 'Dichtheid uitrekenen':1,
+    'Residu en filtraat':4, 'Kan filtreren dit scheiden?':5, 'Door de loep':3, 'Waarom werkt het niet?':5 },
+  exit: romeExit,
+});
+
+combineer({
+  id:'montpellier', naam:'Indampen en destilleren', lat:'Evaporatio et distillatio', par:'\u00a7 1.6',
+  delen:['indampen','destilleren'], knoppen:['Indampen','Destilleren'],
+  doelen:[
+    'Ik kan de onderdelen van een destillatieopstelling benoemen en van elk onderdeel zeggen wat het doet.',
+    'Ik kan uitleggen waarop indampen en destilleren berusten, en wat het verschil tussen die twee is.',
+    'Ik kan voorspellen welke stof bij indampen in de schaal achterblijft en welke stof bij destilleren als eerste overkomt.',
+    'Ik kan de brander veilig aansteken, op de ruisende vlam zetten en op het juiste moment uitzetten.',
+    'Ik kan kiezen welke van de twee methoden de eenvoudigste is die werkt, en die keuze onderbouwen.'],
+  doelVan:{ 'Wat blijft er over?':3, 'Indampen of destilleren?':5, 'De brander aansteken':4, 'Indampen in de werkplaats':4,
+    'Massapercentage':3, 'Suiker indampen':4, 'Destillaat en residu':3, 'De opstelling':1,
+    'Destilleren in de werkplaats':1, 'Wat komt eerst?':3, 'Ethanol apart opvangen (4V)':3, 'De opstelling nakijken':1 },
+  exit: montpellierExit,
+});
+
+combineer({
+  id:'parijs', naam:'Extraheren en adsorberen', lat:'Extractio et adsorptio', par:'\u00a7 1.7',
+  delen:['extraheren','adsorberen'], knoppen:['Extraheren','Adsorberen'],
+  doelen:[
+    'Ik kan uitleggen waarop extraheren berust, en benoemen wat het extractiemiddel en het extract zijn.',
+    'Ik kan bij een mengsel een geschikt extractiemiddel kiezen en die keuze met de oplosbaarheden onderbouwen.',
+    'Ik kan uitleggen waarom je met twee keer extraheren meer van de stof overhaalt dan met \u00e9\u00e9n keer.',
+    'Ik kan uitleggen waarop adsorberen berust en waarom je na het adsorberen altijd nog filtreert.',
+    'Ik kan het verschil tussen adsorberen en absorberen uitleggen.'],
+  doelVan:{ 'Kies een extractiemiddel':2, 'Extraheren in de keuken':1, 'Extraheren in de werkplaats':1, 'Twee keer extraheren':3,
+    'Welke methode is dit?':4, 'Ontkleuren, stap voor stap':4, 'Ontkleuren in de werkplaats':4, 'Ad of ab?':5,
+    'Na het adsorberen':4 },
+  exit: parijsExit,
+});
+
+/* werkplaatsen die niet zijn samengevoegd: dezelfde leerdoel-tagging */
+merkEigen('soorten', o => o.titel === 'Oplosbaar of niet' ? 3 : o.titel === 'Verzadigd' ? 4 : o.titel === 'Een emulgator' ? 2 : 1);
+merkEigen('chromatografie', { 'Onbekende inkt':4, 'Wat gaat er mis?':1, 'Twee zwarte stiften':4, 'R<sub>f</sub>-waarde (4V)':4 });
+
 WP.forEach(w => { if (STEDEN[w.id]){ w.nr = STEDEN[w.id][1]; w.par = STEDEN[w.id][1]; } });
 open(0);
 requestAnimationFrame(lus);
