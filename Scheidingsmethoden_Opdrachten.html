@@ -26,6 +26,7 @@
   .niveau{display:flex;border:1px solid var(--rand);border-radius:20px;overflow:hidden;}
   .niveau button{border:0;background:transparent;padding:6px 14px;font-family:var(--serif);font-size:.95rem;color:var(--inkt2);cursor:pointer;}
   .niveau button.aan{background:var(--bloed);color:#f6ecd6;}
+  .niveau[hidden]{display:none;}
   .knop{font-family:var(--serif);font-size:.95rem;background:var(--perkament2);border:1px solid var(--rand);color:var(--inkt);border-radius:5px;padding:6px 12px;cursor:pointer;}
   .knop:hover{background:var(--perkament3);}
   .knop.hoofd{background:var(--bloed);border-color:var(--bloed);color:#f6ecd6;}
@@ -206,10 +207,10 @@
 <header>
   <div class="titel">
     <h1>Solve et Coagula <small>— de werkplaats van de alchemist</small></h1>
-    <p>Scheidingsmethoden: van mengsel naar losse stoffen</p>
+    <p>Deel I van de kroniek: stoffen, eigenschappen en scheiden</p>
   </div>
   <div class="hknoppen">
-    <div class="niveau" role="group" aria-label="Niveau">
+    <div class="niveau" role="group" aria-label="Niveau" hidden>
       <button data-n="3V" class="aan">3V</button><button data-n="4V">4V</button>
     </div>
     <button class="knop" id="kastknop">🗄 Voorraadkast</button>
@@ -232,7 +233,7 @@
 </details>
 <nav class="kaart" id="kaart"></nav>
 <main id="hoofd"></main>
-<footer>Solve et Coagula · scheidingsmethoden · 3V en 4V · alle simulaties zijn vereenvoudigde modellen · L.H. Beun</footer>
+<footer>Solve et Coagula · deel I · 3 vwo · alle simulaties zijn vereenvoudigde modellen · L.H. Beun</footer>
 </div>
 <aside class="kast" id="kast"></aside>
 <aside class="inlever" id="inlever"></aside>
@@ -262,14 +263,20 @@ const STOFFEN = {
   jood:       { naam:'jodium', fase:'vast', kleur:'grijszwart', smp:'114', kp:'184', rho:'4,93', opWater:'slecht (geelbruin)', opWb:'goed (paars)' },
   kleurstof:  { naam:'rode kleurstof', fase:'vast', kleur:'rood', smp:'ontleedt', kp:'—', rho:'1,4', opWater:'goed (rood)', opWb:'nee' },
   kool:       { naam:'actieve kool', fase:'vast', kleur:'zwart', smp:'—', kp:'—', rho:'ca. 2', opWater:'nee', opWb:'nee' },
+  ijzer:      { naam:'ijzer', fase:'vast', kleur:'grijs', smp:'1538', kp:'2861', rho:'7,87', opWater:'nee', opWb:'nee', mag:'ja' },
+  koper:      { naam:'koper', fase:'vast', kleur:'roodbruin', smp:'1085', kp:'2562', rho:'8,96', opWater:'nee', opWb:'nee' },
+  goud:       { naam:'goud', fase:'vast', kleur:'geel, glanzend', smp:'1064', kp:'2856', rho:'19,3', opWater:'nee', opWb:'nee' },
+  glas:       { naam:'glas', fase:'vast', kleur:'kleurloos', smp:'500 tot 800 (traject)', kp:'—', rho:'2,5', opWater:'nee', opWb:'nee' },
+  kaarsvet:   { naam:'kaarsvet', fase:'vast', kleur:'wit', smp:'50 tot 60 (traject)', kp:'—', rho:'0,92', opWater:'nee', opWb:'goed' },
+  kurk:       { naam:'kurk', fase:'vast', kleur:'lichtbruin', smp:'—', kp:'—', rho:'0,24', opWater:'nee', opWb:'nee' },
 };
 function renderKast(){
-  const rijen = Object.values(STOFFEN).map(s => `<tr><td><b>${s.naam}</b></td><td>${s.fase}</td><td>${s.kleur}</td><td>${s.smp}</td><td>${s.kp}</td><td>${s.rho}</td><td>${s.opWater}</td><td>${s.opWb}</td></tr>`).join('');
+  const rijen = Object.values(STOFFEN).map(s => `<tr><td><b>${s.naam}</b></td><td>${s.fase}</td><td>${s.kleur}</td><td>${s.smp}</td><td>${s.kp}</td><td>${s.rho}</td><td>${s.opWater}</td><td>${s.opWb}</td><td>${s.mag || 'nee'}</td></tr>`).join('');
   document.getElementById('kast').innerHTML = `
     <button class="knop sluit" id="kastdicht">Sluiten ✕</button>
     <h2>De voorraadkast van de meester</h2>
     <p style="margin:0;font-style:italic;color:var(--inkt2)">Fase bij kamertemperatuur; temperaturen in °C; dichtheid in g/cm³.</p>
-    <table><tr><th>stof</th><th>fase</th><th>kleur</th><th>smeltpunt</th><th>kookpunt</th><th>dichtheid</th><th>oplosbaar in water</th><th>oplosbaar in wasbenzine</th></tr>${rijen}</table>
+    <table><tr><th>stof</th><th>fase</th><th>kleur</th><th>smeltpunt</th><th>kookpunt</th><th>dichtheid</th><th>oplosbaar in water</th><th>oplosbaar in wasbenzine</th><th>magnetisch</th></tr>${rijen}</table>
     <p class="meester">Wasbenzine is zelf een mengsel: daarom heeft het geen kookpunt maar een kooktraject. En je kunt een stof alleen aan zijn eigenschappen herkennen binnen een bekende set stoffen, zoals deze kast: er zijn veel meer stoffen met dezelfde eigenschappen.</p>`;
   document.getElementById('kastdicht').onclick = () => document.getElementById('kast').classList.remove('open');
 }
@@ -495,7 +502,7 @@ function markeerKlaar(wpId, host){
 /* ---------- raamwerk ---------- */
 const WP = [];          // werkplaatsen worden hieronder toegevoegd
 /* koppeling met de route in het boekje Solve et Coagula */
-const STEDEN = { soorten:['Praag','§ 1.5'], bezinken:['Rome','§ 1.6'], filtreren:['Rome','§ 1.6'], indampen:['Montpellier','§ 1.6'], destilleren:['Montpellier','§ 1.6'], extraheren:['Parijs','§ 1.7'], adsorberen:['Parijs','§ 1.7'], chromatografie:['Milaan','§ 1.7'], plan:['Amsterdam','verwerking'] };
+const STEDEN = { stoffen:['Amsterdam','§ 1.1'], fasen:['Venetië','§ 1.2'], dichtheid:['Florence','§ 1.3'], soorten:['Praag','§ 1.4'], bezinken:['Rome','§ 1.5'], filtreren:['Rome','§ 1.5'], indampen:['Montpellier','§ 1.6'], destilleren:['Montpellier','§ 1.6'], extraheren:['Parijs','§ 1.7'], adsorberen:['Parijs','§ 1.7'], chromatografie:['Milaan','§ 1.8'], plan:['Amsterdam','Meesterproef'] };
 const stadTekst = (id) => STEDEN[id] ? STEDEN[id].join(' · ') : '';
 const klaar = new Set();
 let actief = null, vorigeT = 0, tijd = 0;
@@ -504,8 +511,14 @@ function renderKaart(){
     `<button data-i="${i}" class="${actief===w?'aan':''} ${klaar.has(w.id)?'klaar':''}"><span class="nr">${w.nr} · ${STEDEN[w.id] ? STEDEN[w.id][0] : ''}</span>${w.naam}<span class="lat">${w.lat}</span></button>`).join('');
   document.querySelectorAll('#kaart button').forEach(b => b.onclick = () => open(+b.dataset.i));
 }
+const DOELEN_ALG = (() => { const d = document.querySelector('details.doelen ol'); return d ? d.outerHTML : ''; })();
+function toonDoelen(w){
+  const dl = document.querySelector('details.doelen'); if (!dl) return;
+  dl.innerHTML = `<summary>Leerdoelen${w.par ? ' \u00b7 ' + w.par : ''}</summary>` +
+    (w.doelen ? '<ol>' + w.doelen.map(d => `<li>${d}</li>`).join('') + '</ol>' : DOELEN_ALG);
+}
 function open(i){
-  const w = WP[i]; actief = w; w._simKey = null;
+  const w = WP[i]; actief = w; w._simKey = null; toonDoelen(w);
   const h = document.getElementById('hoofd');
   if (w.eigen){ h.innerHTML = '<div id="eigenhost"></div><div class="paneel" id="paneel"></div>'; w.eigen(document.getElementById('eigenhost')); renderPaneel(w); renderKaart(); return; }
   h.innerHTML = `
@@ -513,7 +526,7 @@ function open(i){
     <div class="wp-grid">
       <div class="uitleg">${w.uitleg()}</div>
       <div class="sim"><canvas id="sim"></canvas><div class="ctrl" id="ctrl"></div><div class="status" id="status"></div></div>
-      <div class="loep"><h3>🔍 Loep: deeltjesniveau</h3><div class="legenda" id="legenda"></div><canvas id="loep"></canvas><p id="loeptekst"></p></div>
+      <div class="loep"><h3>🔍 ${w.loepKop || 'Loep: deeltjesniveau'}</h3><div class="legenda" id="legenda"></div><canvas id="loep"></canvas><p id="loeptekst"></p></div>
     </div>
     <div class="paneel" id="paneel"></div>`;
   w.ctx = maakCanvas(document.getElementById('sim'), 600, 400);
@@ -538,6 +551,516 @@ function lus(t){
 }
 function ctrlHTML(html){ const el = document.getElementById('ctrl'); el.innerHTML = html; return el; }
 const $ = (s) => document.querySelector(s);
+
+/* =====================================================================
+   Werkplaats — § 1.1 Amsterdam · Wat is zuiver?
+   Werkbank: monsters onderzoeken. Brander: veilig aansteken en regelen.
+   ===================================================================== */
+const GHS = {
+  ontvlambaar: ['ontvlambaar', '<path d="M50 26c6 12-4 16 0 24 3 6 10 4 11-4 6 9 5 20-3 26-9 7-23 5-28-5-5-9-1-19 6-25 8-7 12-11 14-16z" fill="#1a1a1a"/>'],
+  giftig: ['giftig', '<path d="M50 24c-11 0-19 8-19 18 0 6 3 10 6 13v5h26v-5c3-3 6-7 6-13 0-10-8-18-19-18z" fill="#1a1a1a"/><circle cx="43" cy="42" r="4.5" fill="#fff"/><circle cx="57" cy="42" r="4.5" fill="#fff"/><path d="M50 48l-3 6h6z" fill="#fff"/><path d="M34 66l32 10M66 66l-32 10" stroke="#1a1a1a" stroke-width="5" stroke-linecap="round"/>'],
+  schadelijk: ['schadelijk of irriterend', '<path d="M45 24h10l-2 32h-6z" fill="#1a1a1a"/><circle cx="50" cy="68" r="6" fill="#1a1a1a"/>'],
+  bijtend: ['bijtend', '<path d="M24 28h14v14c0 5 4 9 9 9h5v6H32c-5 0-8-4-8-9z" fill="#1a1a1a"/><path d="M76 28H62v14c0 5-4 9-9 9h-5v6h20c5 0 8-4 8-9z" fill="#1a1a1a"/><path d="M33 60l5 12M67 60l-5 12" stroke="#1a1a1a" stroke-width="4" stroke-linecap="round"/><path d="M26 72h22l-11 10zM52 72h22l-11 10z" fill="#1a1a1a"/>'],
+  milieu: ['gevaarlijk voor het milieu', '<path d="M22 72h24v4H22z" fill="#1a1a1a"/><path d="M30 70c0-14 4-25 10-31l3 3c-6 7-8 17-8 28z" fill="#1a1a1a"/><path d="M40 40c6-4 12-4 16 1-6 2-12 2-16-1z" fill="#1a1a1a"/><path d="M56 62c10-7 20-3 20-3s-7 11-17 9c-2 4-7 7-7 7l-2-5s4-4 6-8z" fill="#1a1a1a"/>'],
+};
+const ghsSVG = (code, h = 72) => `<svg viewBox="0 0 100 100" width="${h}" height="${h}" xmlns="http://www.w3.org/2000/svg"><rect x="17" y="17" width="66" height="66" rx="5" transform="rotate(45 50 50)" fill="#fff" stroke="#c81d25" stroke-width="7"/>${GHS[code][1]}</svg>`;
+
+const M11 = [
+  { k:'A', stof:'keukenzout', kleur:'#f0eee6', kleurW:'wit', glans:'de korrels glanzen een beetje',
+    smpW:'801 °C', smpT:'het poeder blijft gewoon liggen: het smelt pas bij 801 °C',
+    water:'lost goed op; de oplossing is helder en kleurloos', mag:false, een:true, korrelK:['#f3f1e9'] },
+  { k:'B', stof:'suiker', kleur:'#f4f1e6', kleurW:'wit', glans:'de korrels glanzen een beetje',
+    smpW:'ontleedt bij ongeveer 186 °C', smpT:'het poeder wordt bruin en gaat ruiken: het smelt niet, het ontleedt',
+    water:'lost goed op; de oplossing is helder en kleurloos', mag:false, een:true, korrelK:['#f5f2e8'] },
+  { k:'C', stof:'zand', kleur:'#c9a061', kleurW:'geelbruin', glans:'dof',
+    smpW:'1713 °C', smpT:'er gebeurt niets: de brander wordt lang niet heet genoeg',
+    water:'lost niet op; het mengsel is troebel en de korrels zakken naar de bodem', mag:false, een:true, korrelK:['#c9a061'] },
+  { k:'D', stof:'zand en keukenzout door elkaar', kleur:'#d8bd91', kleurW:'geelbruin met witte korrels', glans:'deels glanzend, deels dof',
+    smpW:'geen vast smeltpunt', smpT:'een deel van het poeder blijft liggen; er is geen temperatuur waarbij alles tegelijk smelt',
+    water:'een deel lost op; op de bodem blijven korrels liggen', mag:false, een:false, korrelK:['#c9a061','#f3f1e9'] },
+  { k:'E', stof:'ijzer', kleur:'#8d9199', kleurW:'grijs', glans:'de korrels glanzen',
+    smpW:'1538 °C', smpT:'er gebeurt niets: de brander wordt lang niet heet genoeg',
+    water:'lost niet op; de korrels zakken naar de bodem', mag:true, een:true, korrelK:['#8d9199'] },
+];
+const MASSA11 = { A:12.4, B:9.8, C:15.1, D:13.7, E:21.6 };
+
+function potje(c, x, y, w, h, kleur, vul = 0.6){
+  c.save();
+  c.fillStyle = 'rgba(255,255,255,.32)'; c.strokeStyle = 'rgba(70,50,30,.85)'; c.lineWidth = 2; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(x, y + 8); c.lineTo(x, y + h - 6); c.quadraticCurveTo(x, y + h, x + 6, y + h);
+  c.lineTo(x + w - 6, y + h); c.quadraticCurveTo(x + w, y + h, x + w, y + h - 6); c.lineTo(x + w, y + 8); c.closePath();
+  c.fill(); c.stroke();
+  const hh = (h - 12) * vul;
+  c.save(); c.beginPath(); c.rect(x + 2, y + h - hh - 2, w - 4, hh); c.clip();
+  c.fillStyle = kleur; c.fillRect(x + 2, y + h - hh - 2, w - 4, hh);
+  c.fillStyle = 'rgba(0,0,0,.07)'; c.fillRect(x + 2, y + h - hh - 2, w - 4, 5);
+  c.restore();
+  c.fillStyle = '#7a6a52'; c.fillRect(x - 3, y, w + 6, 9);
+  c.restore();
+}
+function korrelVlek(c, x, y, r, kleuren, seed){
+  const rr = zaad(seed);
+  for (let i = 0; i < 90; i++){
+    const a = rr() * Math.PI * 2, d = Math.sqrt(rr()) * r;
+    c.fillStyle = kleuren[Math.floor(rr() * kleuren.length)];
+    c.strokeStyle = 'rgba(60,45,25,.45)'; c.lineWidth = .5;
+    const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * 0.5;
+    c.fillRect(px, py, 3.4, 2.8); c.strokeRect(px, py, 3.4, 2.8);
+  }
+}
+
+WP.push({
+  id:'stoffen', nr:'Werkplaats I', naam:'Wat is zuiver?', lat:'Materia pura',
+  par:'§ 1.1', loepKop:'Loep: de korrels van dichtbij',
+  doelen:[
+    'Ik kan uitleggen of een monster één stof is of een mengsel.',
+    'Ik kan een stofeigenschap onderscheiden van een eigenschap van het monster.',
+    'Ik kan een stof herkennen door een aantal stofeigenschappen te vergelijken.',
+    'Ik kan gevarenpictogrammen, H-zinnen en P-zinnen lezen.',
+    'Ik kan de brander veilig aansteken en de juiste vlam instellen.'],
+  uitleg: () => `
+    <div class="kader berust"><b>Eerst waarnemen, dan concluderen.</b> Je onderzoekt een monster met je zintuigen en met meetinstrumenten. Pas als je genoeg hebt waargenomen, kun je zeggen welke stof je voor je hebt.</div>
+    <h3>Stofeigenschap of eigenschap van het monster</h3>
+    <p>Een <b>stofeigenschap</b> is voor elk monster van die stof hetzelfde: kleur, glans, geur, smeltpunt, kookpunt, dichtheid, oplosbaarheid in water, magnetisch. De <b>massa</b> en het <b>volume</b> van je monster horen bij dat ene monster: schep je meer op, dan worden ze groter. Dat zijn dus geen stofeigenschappen.</p>
+    <h3>Één stof of een mengsel</h3>
+    <p>Bij <b>één stof</b> vind je bij elk onderzoek steeds dezelfde uitkomst: één smeltpunt, alles lost op of niets lost op. Bij een <b>mengsel</b> gedraagt het ene deel zich anders dan het andere.</p>
+    <div class="kader"><b>Kleur bedriegt.</b> Twee witte poeders kunnen heel verschillende stoffen zijn. Eén stofeigenschap is bijna nooit genoeg om een stof te herkennen: je hebt er meerdere nodig.</div>
+    <h3>Veilig werken</h3>
+    <p>Op een etiket staan <b>gevarenpictogrammen</b>, <b>H-zinnen</b> (het gevaar) en <b>P-zinnen</b> (wat je moet doen). Let op: een stof die schadelijk of irriterend is, is daarmee nog niet giftig.</p>
+    <p class="meester">De meester ruikt nooit rechtstreeks aan een pot: hij waaiert de damp met zijn hand naar zich toe.</p>`,
+  init(){
+    this.stand = 'bank'; this.sel = 0; this.test = 'kleur'; this.f = 0;
+    this.gas = false; this.lucht = 0; this.vlam = false; this.volgorde = []; this.waarschuwing = '';
+    this.gedaan = new Set();
+    this.bouwCtrl(); this.maakLoep(); this.stat();
+    this.ctx.canvas.onclick = (e) => {
+      if (this.stand !== 'bank') return;
+      const b = this.ctx.canvas.getBoundingClientRect(); const x = (e.clientX - b.left) / b.width * 600, y = (e.clientY - b.top) / b.height * 400;
+      if (y > 150) return;
+      const i = Math.floor((x - 14) / 116); if (i >= 0 && i < 5){ this.sel = i; this.f = 0; this.maakLoep(); this.stat(); }
+    };
+  },
+  bouwCtrl(){
+    const bank = this.stand === 'bank';
+    ctrlHTML(`<div style="display:flex;gap:6px;width:100%">
+        <button class="knop${bank ? ' hoofd' : ''}" id="sbank">Werkbank</button>
+        <button class="knop${bank ? '' : ' hoofd'}" id="sbrander">Brander</button>
+      </div>` + (bank
+      ? `<div style="display:flex;gap:5px;flex-wrap:wrap;width:100%">
+          ${[['kleur','kleur en glans'],['massa','massa bepalen'],['smelt','verhitten'],['water','in water doen'],['magneet','magneet erbij']].map(([k, t]) =>
+            `<button class="knop klein t11${this.test === k ? ' hoofd' : ''}" data-t="${k}">${t}</button>`).join('')}
+        </div>`
+      : `<div style="display:flex;gap:5px;flex-wrap:wrap;width:100%">
+          <button class="knop klein" id="bgas">gaskraan: ${this.gas ? 'open' : 'dicht'}</button>
+          <button class="knop klein" id="blucht">luchtregelaar: ${this.lucht ? 'open' : 'dicht'}</button>
+          <button class="knop klein" id="bvonk">aansteker erbij houden</button>
+          <button class="knop klein" id="buit">alles uit</button>
+        </div>`));
+    document.getElementById('sbank').onclick = () => { this.stand = 'bank'; this.bouwCtrl(); this.maakLoep(); this.stat(); };
+    document.getElementById('sbrander').onclick = () => { this.stand = 'brander'; this.bouwCtrl(); this.maakLoep(); this.stat(); };
+    if (bank) document.querySelectorAll('.t11').forEach(b => b.onclick = () => { this.test = b.dataset.t; this.f = 0; this.gedaan.add(this.test + M11[this.sel].k); this.bouwCtrl(); this.stat(); });
+    else {
+      document.getElementById('bgas').onclick = () => { this.gas = !this.gas; this.volgorde.push(this.gas ? 'gas-open' : 'gas-dicht'); if (!this.gas) this.vlam = false; if (this.gas && this.vonk) this.vlam = true; this.bouwCtrl(); this.stat(); };
+      document.getElementById('blucht').onclick = () => { this.lucht = this.lucht ? 0 : 1; this.volgorde.push(this.lucht ? 'lucht-open' : 'lucht-dicht'); this.bouwCtrl(); this.stat(); };
+      document.getElementById('bvonk').onclick = () => { this.vonk = 1; this.volgorde.push('vonk'); if (this.gas) this.vlam = true; this.bouwCtrl(); this.stat(); if (!this.gas) status('Je houdt de aansteker bij de buis. Draai nu de gaskraan open.'); };
+      document.getElementById('buit').onclick = () => { this.gas = false; this.lucht = 0; this.vlam = false; this.vonk = 0; this.volgorde = []; this.bouwCtrl(); this.stat(); };
+    }
+  },
+  stat(){
+    if (this.stand === 'brander'){
+      let t;
+      if (this.vlam) t = this.lucht ? 'De brander brandt met een <b>ruisende vlam</b>: blauw, bijna onzichtbaar en heet. Hiermee verhit je.' : 'De brander brandt met een <b>gele vlam</b>: zacht, goed zichtbaar en niet zo heet. Dit is de stand waarin je de brander laat staan als je hem even niet gebruikt.';
+      else if (this.gas) t = '<b>Let op:</b> de gaskraan staat open, maar er is geen vlam. Er stroomt gas het lokaal in. Draai de kraan dicht.';
+      else t = 'De brander staat uit. Open de gaskraan pas als je de aansteker al bij de buis houdt.';
+      status(t);
+      const lk = document.querySelector('.loep h3'); if (lk) lk.innerHTML = '🔍 Loep: de luchtregelaar';
+      loepTekst(this.vlam ? (this.lucht ? 'Door de luchtregelaar open te zetten komt er lucht bij het gas voordat het verbrandt. De vlam wordt daardoor veel heter.' : 'Bij een dichte luchtregelaar verbrandt het gas onvolledig. Er ontstaat roet, en dat gloeit geel op.') : 'Steek de brander aan om de vlam te bekijken.');
+      return;
+    }
+    const lk = document.querySelector('.loep h3'); if (lk) lk.innerHTML = '🔍 Loep: de korrels van dichtbij';
+    const m = M11[this.sel];
+    this.gedaan.add(this.test + m.k);
+    const w = { kleur:`het poeder is ${m.kleurW}, ${m.glans}`, massa:`de balans wijst ${nl(MASSA11[m.k], 2)} g aan`, smelt:m.smpT,
+      water:m.water, magneet:m.mag ? 'de korrels springen naar de magneet' : 'er gebeurt niets: de korrels blijven liggen' }[this.test];
+    status(`Monster <b>${m.k}</b> — waarneming: ${w}. <span style="opacity:.7">Klik op een pot om een ander monster te onderzoeken.</span>`);
+  },
+  maakLoep(){
+    if (this.stand === 'brander') return;
+    const m = M11[this.sel];
+    loepTekst(m.een
+      ? `Alle korrels zien er hetzelfde uit. Je hebt één soort korrels voor je, en bij elk onderzoek vind je één uitkomst: dit is <b>één stof</b>.`
+      : `Je neemt twee soorten korrels waar: witte en geelbruine. Het ene deel lost op in water, het andere niet: dit is een <b>mengsel</b>.`,
+      m.een ? [[m.stof, m.korrelK[0]]] : [['keukenzout', '#f3f1e9'], ['zand', '#c9a061']]);
+  },
+  update(dt){ this.f = clamp(this.f + dt * 0.9, 0, 1); },
+  draw(c){
+    if (this.stand === 'brander'){
+      label(c, 'De brander', 300, 26, { size:16, kleur:'#7a1f2b' });
+      c.save(); c.translate(300, 378); c.scale(2.3, 2.3); c.translate(-300, -378);
+      const top = brander(c, 300, 378, this.vlam, this.lucht, tijd);
+      if (this.gas && !this.vlam){ c.save(); c.globalAlpha = .35 + .15 * Math.sin(tijd * 4); c.fillStyle = '#9ab'; for (let i = 0; i < 14; i++){ const y = top - ((tijd * 40 + i * 12) % 110); c.beginPath(); c.arc(300 + 9 * Math.sin(y * .06 + i), y, 3, 0, 7); c.fill(); } c.restore(); }
+      c.restore();
+      const topS = 378 - (378 - top) * 2.3;
+      if (this.gas && !this.vlam) label(c, 'er stroomt gas, maar er is geen vlam', 300, topS - 54, { size:14, i:true, kleur:'#7a1f2b' });
+      if (this.vlam) label(c, this.lucht ? 'ruisende vlam' : 'gele vlam', 300, topS - 54, { size:15, i:true, kleur:'#7a1f2b' });
+      label(c, 'gaskraan', 128, 352, { size:13 });
+      label(c, 'luchtregelaar', 466, 302, { size:13 });
+      pijlLijn(c, 176, 356, 226, 370); pijlLijn(c, 424, 304, 320, 318);
+      return;
+    }
+    M11.forEach((m, i) => {
+      const x = 22 + i * 116, y = 52, w = 88, h = 86;
+      if (i === this.sel){ c.save(); c.fillStyle = 'rgba(168,130,47,.18)'; c.fillRect(x - 10, y - 26, w + 20, h + 52); c.restore(); }
+      potje(c, x, y, w, h, m.kleur);
+      if (!m.een){ c.save(); c.beginPath(); c.rect(x + 2, y + 32, w - 4, h - 34); c.clip(); korrelVlek(c, x + w / 2, y + 62, 40, m.korrelK, 5); c.restore(); }
+      label(c, 'Monster ' + m.k, x + w / 2, y - 14, { size:15 });
+    });
+    const m = M11[this.sel], cx = 300, f = this.f;
+    label(c, `Onderzoek aan monster ${m.k}`, cx, 178, { size:15, kleur:'#7a1f2b' });
+    if (this.test === 'kleur'){
+      c.save(); c.fillStyle = '#e7e4dc'; c.strokeStyle = 'rgba(70,50,30,.45)'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(cx, 260, 72, 27, 0, 0, 7); c.fill(); c.stroke(); c.restore();
+      korrelVlek(c, cx, 256, 56, m.korrelK, 11 + this.sel);
+      label(c, 'een schepje op het horlogeglas', cx, 312, { size:13, i:true });
+    }
+    if (this.test === 'massa'){
+      c.save(); c.fillStyle = '#d7d2c6'; c.strokeStyle = '#8a7f6a'; c.lineWidth = 2;
+      c.beginPath(); c.roundRect(cx - 95, 240, 190, 60, 6); c.fill(); c.stroke();
+      c.fillStyle = '#20302a'; c.beginPath(); c.roundRect(cx - 60, 254, 120, 32, 4); c.fill(); c.restore();
+      label(c, nl(MASSA11[m.k], 2) + ' g', cx, 271, { size:22, kleur:'#8ef0b0', sans:true });
+      c.save(); c.fillStyle = '#b9b2a2'; c.fillRect(cx - 42, 224, 84, 16); c.restore();
+      korrelVlek(c, cx, 226, 34, m.korrelK, 21 + this.sel);
+      label(c, 'de massa van dít monster', cx, 318, { size:13, i:true });
+    }
+    if (this.test === 'smelt'){
+      const topB = brander(c, cx, 352, true, 1, tijd);
+      c.save(); c.strokeStyle = 'rgba(70,50,30,.85)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(cx - 16, 212); c.lineTo(cx - 16, 268); c.quadraticCurveTo(cx - 16, 282, cx, 282); c.quadraticCurveTo(cx + 16, 282, cx + 16, 268); c.lineTo(cx + 16, 212); c.stroke(); c.restore();
+      korrelVlek(c, cx, 268, 12, m.korrelK, 31 + this.sel);
+      if (m.k === 'B' && f > .4){ c.save(); c.globalAlpha = Math.min(1, (f - .4) * 3); c.fillStyle = '#8a5a22'; c.beginPath(); c.ellipse(cx, 270, 13, 7, 0, 0, 7); c.fill(); c.restore(); }
+      label(c, m.smpW, cx, 196, { size:14, i:true, kleur:'#7a1f2b' });
+    }
+    if (this.test === 'water'){
+      const b = beker(c, cx - 58, 206, 116, 104);
+      vloeistof(c, b, 76, m.k === 'C' ? 'rgba(195,185,160,.65)' : 'rgba(190,220,235,.5)');
+      if (m.k === 'C' || m.k === 'D' || m.k === 'E'){ c.save(); c.fillStyle = m.k === 'E' ? '#8d9199' : '#b48a4a'; c.fillRect(b.x + 3, b.bodem - 9, b.w - 6, 7); c.restore(); }
+      korrelVlek(c, cx, b.bodem - 13, 42, m.korrelK.slice(0, m.k === 'D' ? 1 : 1), 41 + this.sel);
+      label(c, m.k === 'A' || m.k === 'B' ? 'alles lost op' : m.k === 'D' ? 'een deel lost op' : 'er lost niets op', cx, 326, { size:13, i:true });
+    }
+    if (this.test === 'magneet'){
+      c.save(); c.fillStyle = '#b03a3a'; c.fillRect(cx - 26, 206, 20, 44); c.fillStyle = '#6a6a6a'; c.fillRect(cx + 6, 206, 20, 44);
+      c.fillStyle = '#b03a3a'; c.fillRect(cx - 26, 206, 52, 12); c.restore();
+      korrelVlek(c, cx, 300, 52, m.korrelK, 51 + this.sel);
+      if (m.mag){ c.save(); c.fillStyle = m.korrelK[0]; for (let i = 0; i < 16; i++){ const u = (i / 16 + tijd * .3) % 1; c.fillRect(cx - 40 + i * 5, 296 - u * 40, 3, 3); } c.restore(); }
+      label(c, m.mag ? 'de korrels springen omhoog' : 'er gebeurt niets', cx, 330, { size:13, i:true });
+    }
+  },
+  loep(l, dt){
+    if (this.stand === 'brander'){
+      l.save(); l.fillStyle = '#8a8a8a'; l.fillRect(104, 14, 52, 200);
+      l.fillStyle = '#6e6e6e'; l.fillRect(98, 96, 64, 46);
+      l.fillStyle = this.lucht ? '#2a2a2a' : '#6e6e6e'; l.strokeStyle = '#3a3a3a'; l.lineWidth = 1.5;
+      for (const y of [104, 126]){ l.beginPath(); l.roundRect(106, y, 18, 14, 3); l.fill(); l.stroke(); l.beginPath(); l.roundRect(136, y, 18, 14, 3); l.fill(); l.stroke(); }
+      if (this.lucht){ l.strokeStyle = '#24506b'; l.fillStyle = '#24506b';
+        for (const y of [111, 133]){ pijlLijn(l, 66, y, 102, y, '#24506b'); pijlLijn(l, 194, y, 158, y, '#24506b'); } }
+      if (this.gas){ l.fillStyle = 'rgba(190,150,60,.75)'; for (let i = 0; i < 9; i++){ const yy = 212 - ((tijd * 60 + i * 24) % 200); l.beginPath(); l.arc(130 + 7 * Math.sin(yy * .05 + i), yy, 3.4, 0, 7); l.fill(); } }
+      l.restore();
+      label(l, this.lucht ? 'lucht komt erbij' : 'luchtregelaar dicht', 130, 232, { size:13, i:true });
+      return;
+    }
+    const m = M11[this.sel];
+    const rr = zaad(7 + this.sel);
+    for (let i = 0; i < 150; i++){
+      const a = rr() * Math.PI * 2, d = Math.sqrt(rr()) * 112;
+      const x = 130 + Math.cos(a) * d, y = 130 + Math.sin(a) * d;
+      const k = m.korrelK[Math.floor(rr() * m.korrelK.length)];
+      l.save(); l.translate(x, y); l.rotate(rr() * 3);
+      l.fillStyle = k; l.strokeStyle = 'rgba(60,40,20,.6)'; l.lineWidth = 1;
+      const w = 7 + rr() * 7, h = 6 + rr() * 6;
+      l.beginPath(); l.moveTo(-w / 2, -h / 2); l.lineTo(w / 2, -h / 3); l.lineTo(w / 2.4, h / 2); l.lineTo(-w / 2.2, h / 2.6); l.closePath();
+      l.fill(); l.stroke(); l.restore();
+    }
+  },
+  vragen: [],
+});
+
+/* =====================================================================
+   Werkplaats — § 1.2 Venetië · Vuur, glas en smelten
+   Verwarmen en afkoelen, met een temperatuurdiagram dat zich opbouwt.
+   ===================================================================== */
+const S12 = {
+  water: { naam:'water', kleur:'rgba(150,200,230,.6)', vastK:'#cfe4f2', min:-20, max:140, een:true,
+    seg:[{ dq:20, a:-20, b:0, f:'vast' }, { dq:55, a:0, b:0, f:'smelten' }, { dq:100, a:0, b:100, f:'vloeibaar' }, { dq:250, a:100, b:100, f:'koken' }, { dq:35, a:100, b:140, f:'gas' }] },
+  jodium: { naam:'jodium', kleur:'rgba(125,60,152,.55)', vastK:'#5a3b6b', min:20, max:220, een:true,
+    seg:[{ dq:70, a:20, b:114, f:'vast' }, { dq:35, a:114, b:114, f:'smelten' }, { dq:50, a:114, b:184, f:'vloeibaar' }, { dq:120, a:184, b:184, f:'koken' }, { dq:25, a:184, b:220, f:'gas' }] },
+  wasbenzine: { naam:'wasbenzine', kleur:'rgba(225,215,185,.6)', vastK:'#e8e1cf', min:20, max:140, een:false,
+    seg:[{ dq:55, a:20, b:60, f:'vloeibaar' }, { dq:150, a:60, b:100, f:'kooktraject' }, { dq:30, a:100, b:140, f:'gas' }] },
+  glas: { naam:'glas', kleur:'rgba(190,215,205,.55)', vastK:'#bcd3cb', min:20, max:1000, een:false,
+    seg:[{ dq:120, a:20, b:500, f:'vast' }, { dq:160, a:500, b:800, f:'smelttraject' }, { dq:60, a:800, b:1000, f:'vloeibaar' }] },
+};
+const FASE12 = { vast:'vast', smelten:'vast en vloeibaar', vloeibaar:'vloeibaar', koken:'vloeibaar en gas', gas:'gas', kooktraject:'vloeibaar en gas', smelttraject:'vast en vloeibaar' };
+const totQ = st => st.seg.reduce((s, x) => s + x.dq, 0);
+function tVan(st, q){
+  let r = clamp(q, 0, totQ(st));
+  for (const sg of st.seg){ if (r <= sg.dq) return { T: sg.a + (sg.b - sg.a) * (sg.dq ? r / sg.dq : 0), f: sg.f, deel: sg.dq ? r / sg.dq : 0 }; r -= sg.dq; }
+  const l = st.seg[st.seg.length - 1]; return { T:l.b, f:l.f, deel:1 };
+}
+
+WP.push({
+  id:'fasen', nr:'Werkplaats II', naam:'Vuur, glas en smelten', lat:'Tres status',
+  par:'§ 1.2', loepKop:'Loep: deeltjesniveau',
+  doelen:[
+    'Ik kan per fase aangeven of een stof een eigen vorm en een eigen volume heeft, en hoe de deeltjes zich gedragen.',
+    'Ik kan de zes faseovergangen benoemen en aangeven of de stof daarbij warmte opneemt of afstaat.',
+    'Ik kan een temperatuurdiagram lezen en het smeltpunt en kookpunt aflezen.',
+    'Ik kan uitleggen dat één stof een smeltpunt heeft en een mengsel een smelttraject.',
+    'Ik kan omrekenen tussen graden Celsius en kelvin.'],
+  uitleg: () => `
+    <div class="kader berust"><b>Dezelfde stof, een andere fase.</b> Bij een faseovergang verandert de stof niet: alleen de manier waarop de deeltjes bij elkaar zitten verandert.</div>
+    <h3>De drie fasen</h3>
+    <p><b>Vast:</b> de deeltjes zitten op een vaste plek in een <b>rooster</b> en trillen daar. De stof heeft een eigen vorm en een eigen volume.<br>
+    <b>Vloeibaar:</b> de deeltjes raken elkaar nog, maar schuiven langs elkaar. De stof heeft wel een eigen volume, maar geen eigen vorm.<br>
+    <b>Gas:</b> de deeltjes zitten ver uit elkaar en bewegen snel. De stof heeft geen eigen vorm en geen eigen volume: een gas vult de hele ruimte.</p>
+    <h3>Het temperatuurdiagram</h3>
+    <p>Verwarm je een stof gelijkmatig, dan stijgt de temperatuur. Tijdens een faseovergang blijft de temperatuur <b>gelijk</b>: alle warmte die je toevoert wordt gebruikt om de deeltjes uit het rooster los te maken, en niet om ze sneller te laten bewegen.</p>
+    <div class="kader"><b>Punt of traject.</b> Eén stof heeft een <b>smeltpunt</b> en een <b>kookpunt</b>: één temperatuur, een vlak stuk in het diagram. Een mengsel heeft een <b>smelttraject</b> en een <b>kooktraject</b>: de temperatuur loopt tijdens de overgang langzaam op.</div>
+    <h3>Celsius en kelvin</h3>
+    <p>T (in K) = T (in °C) + 273. Een temperatuur in kelvin is nooit negatief: bij 0 K staan alle deeltjes stil.</p>
+    <p class="meester">De glasblazers van Murano werkten met glas dat zacht werd en steeds stroperiger: het had geen smeltpunt. Dat is precies wat je bij een mengsel waarneemt.</p>`,
+  init(){
+    this.stof = 'water'; this.q = 0; this.loopt = 0; this.spoor = []; this.tijd = 0;
+    this.gezien = {}; this.bouwCtrl(); this.maakLoep(); this.stat();
+  },
+  bouwCtrl(){
+    ctrlHTML(`<div style="display:flex;gap:5px;flex-wrap:wrap;width:100%">
+        ${Object.keys(S12).map(k => `<button class="knop klein s12${this.stof === k ? ' hoofd' : ''}" data-s="${k}">${S12[k].naam}</button>`).join('')}
+      </div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;width:100%">
+        <button class="knop klein${this.loopt > 0 ? ' hoofd' : ''}" id="verw">▶ verwarmen</button>
+        <button class="knop klein${this.loopt === 0 ? ' hoofd' : ''}" id="paus">⏸ pauze</button>
+        <button class="knop klein${this.loopt < 0 ? ' hoofd' : ''}" id="afk">◀ afkoelen</button>
+        <button class="knop klein" id="opn">↺ opnieuw</button>
+      </div>`);
+    document.querySelectorAll('.s12').forEach(b => b.onclick = () => { this.stof = b.dataset.s; this.q = 0; this.spoor = []; this.tijd = 0; this.loopt = 0; this.bouwCtrl(); this.maakLoep(); this.stat(); });
+    document.getElementById('verw').onclick = () => { this.loopt = 1; this.bouwCtrl(); };
+    document.getElementById('paus').onclick = () => { this.loopt = 0; this.bouwCtrl(); };
+    document.getElementById('afk').onclick = () => { this.loopt = -1; this.bouwCtrl(); };
+    document.getElementById('opn').onclick = () => { this.q = 0; this.spoor = []; this.tijd = 0; this.loopt = 0; this.bouwCtrl(); this.maakLoep(); this.stat(); };
+  },
+  nu(){ return tVan(S12[this.stof], this.q); },
+  stat(){
+    const st = S12[this.stof], n = this.nu();
+    const extra = n.f === 'smelten' ? ' — het smelten is bezig; de temperatuur blijft gelijk'
+      : n.f === 'koken' ? ' — het koken is bezig; de temperatuur blijft gelijk'
+      : n.f === 'smelttraject' ? ' — het glas wordt langzaam zachter; de temperatuur loopt door'
+      : n.f === 'kooktraject' ? ' — er verdampt steeds een ander deel; de temperatuur loopt door' : '';
+    status(`<b>${st.naam}</b> — ${nl(n.T, 0)} °C (${nl(n.T + 273, 0)} K), fase: <b>${FASE12[n.f]}</b>${extra}.`);
+  },
+  maakLoep(){
+    const G = { x0:16, y0:16, x1:244, y1:244 };
+    this.lz = zwerm(70, 'deel', 7.5, G, 30);
+    this.lg = G;
+  },
+  update(dt){
+    if (this.loopt){
+      const st = S12[this.stof], q0 = this.q;
+      this.q = clamp(this.q + this.loopt * totQ(st) * dt / 26, 0, totQ(st));
+      if (this.q !== q0){ this.tijd += dt; this.spoor.push([this.tijd, this.nu().T]); if (this.spoor.length > 2600) this.spoor.shift(); this.stat(); }
+      const n = this.nu(); this.gezien[this.stof] = Math.max(this.gezien[this.stof] || 0, this.q / totQ(st));
+    }
+    const n = this.nu(), G = this.lg;
+    const vast = n.f === 'vast' ? 1 : (n.f === 'smelten' || n.f === 'smelttraject') ? 1 - n.deel : 0;
+    const gas = n.f === 'gas' ? 1 : (n.f === 'koken' || n.f === 'kooktraject') ? n.deel : 0;
+    this.lz.forEach((p, i) => {
+      const u = i / this.lz.length;
+      p.isVast = u < vast; p.isGas = u > 1 - gas;
+      if (p.isVast){ const kol = 7, rij = Math.ceil(this.lz.length / kol);
+        p.rx = 44 + (i % kol) * 28; p.ry = 50 + Math.floor(i / kol) * 26;
+        p.x = p.rx + Math.sin(tijd * 9 + i) * (1.1 + n.T / 400); p.y = p.ry + Math.cos(tijd * 11 + i) * (1.1 + n.T / 400); p.vast = true; }
+      else { p.vast = false; p.max = p.isGas ? 2.6 : 1; p.g = G; }
+    });
+    beweeg(this.lz.filter(p => !p.vast), dt, { snel:n.f === 'gas' || n.f === 'koken' || n.f === 'kooktraject' ? 56 : 24 });
+    pak(this.lz.filter(p => !p.vast && !p.isGas));
+  },
+  draw(c){
+    const st = S12[this.stof], n = this.nu();
+    /* buis met het monster */
+    const bx = 60, by = 70, bw = 72, bh = 220;
+    c.save(); c.strokeStyle = 'rgba(70,50,30,.85)'; c.lineWidth = 2.2;
+    c.beginPath(); c.moveTo(bx, by); c.lineTo(bx, by + bh - 14); c.quadraticCurveTo(bx, by + bh, bx + 14, by + bh);
+    c.lineTo(bx + bw - 14, by + bh); c.quadraticCurveTo(bx + bw, by + bh, bx + bw, by + bh - 14); c.lineTo(bx + bw, by); c.stroke(); c.restore();
+    const vast = n.f === 'vast' ? 1 : (n.f === 'smelten' || n.f === 'smelttraject') ? 1 - n.deel : 0;
+    const gas = n.f === 'gas' ? 1 : (n.f === 'koken' || n.f === 'kooktraject') ? n.deel : 0;
+    const hoog = 120 * (1 - gas);
+    c.save(); c.beginPath(); c.rect(bx + 2, by, bw - 4, bh - 2); c.clip();
+    if (hoog > 2){ c.fillStyle = st.kleur; c.fillRect(bx + 3, by + bh - 4 - hoog, bw - 6, hoog); }
+    if (vast > 0.02){ c.fillStyle = st.vastK; const hv = (bh - 20) * 0.5 * vast; c.fillRect(bx + 7, by + bh - 6 - hv, bw - 14, hv); }
+    if (gas > 0.02){ c.save(); c.globalAlpha = .45 * gas; c.fillStyle = st.kleur; for (let i = 0; i < 18; i++){ const yy = by + 10 + ((tijd * 26 + i * 15) % (bh - 40)); c.beginPath(); c.arc(bx + 12 + (i * 37) % (bw - 24), yy, 4, 0, 7); c.fill(); } c.restore(); }
+    c.restore();
+    label(c, st.naam, bx + bw / 2, by - 14, { size:14 });
+    /* thermometer */
+    const tx = 160, ty0 = 90, ty1 = 290;
+    const u = clamp((n.T - st.min) / (st.max - st.min), 0, 1);
+    c.save(); c.strokeStyle = 'rgba(70,50,30,.8)'; c.lineWidth = 1.6; c.fillStyle = '#fff';
+    c.beginPath(); c.roundRect(tx - 7, ty0, 14, ty1 - ty0, 7); c.fill(); c.stroke();
+    c.fillStyle = '#b03a3a'; c.beginPath(); c.roundRect(tx - 4, ty1 - (ty1 - ty0) * u, 8, (ty1 - ty0) * u, 4); c.fill();
+    c.beginPath(); c.arc(tx, ty1 + 8, 10, 0, 7); c.fill(); c.stroke(); c.restore();
+    label(c, nl(n.T, 0) + ' °C', tx, ty0 - 16, { size:14, kleur:'#7a1f2b' });
+    /* diagram */
+    const gx = 230, gy = 64, gw = 340, gh = 250;
+    c.save();
+    c.fillStyle = '#f6efdc'; c.fillRect(gx, gy, gw, gh);
+    c.strokeStyle = 'rgba(168,130,47,.3)'; c.lineWidth = .6;
+    for (let i = 1; i < 10; i++){ c.beginPath(); c.moveTo(gx + gw * i / 10, gy); c.lineTo(gx + gw * i / 10, gy + gh); c.stroke(); }
+    for (let i = 1; i < 8; i++){ c.beginPath(); c.moveTo(gx, gy + gh * i / 8); c.lineTo(gx + gw, gy + gh * i / 8); c.stroke(); }
+    c.strokeStyle = '#5a4530'; c.lineWidth = 1.4;
+    c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx, gy + gh); c.lineTo(gx + gw, gy + gh); c.stroke();
+    const TT = 26, yv = T => gy + gh - gh * clamp((T - st.min) / (st.max - st.min), 0, 1), xv = t => gx + gw * clamp(t / TT, 0, 1);
+    for (let i = 0; i <= 4; i++){ const T = st.min + (st.max - st.min) * i / 4; label(c, nl(T, 0), gx - 16, yv(T), { size:11, align:'right' }); c.beginPath(); c.moveTo(gx - 4, yv(T)); c.lineTo(gx, yv(T)); c.stroke(); }
+    label(c, 'T (°C)', gx - 6, gy - 14, { size:12, i:true, align:'right' });
+    label(c, 'tijd', gx + gw / 2, gy + gh + 18, { size:12, i:true });
+    if (this.spoor.length > 1){ c.strokeStyle = '#7a1f2b'; c.lineWidth = 2.2; c.beginPath();
+      this.spoor.forEach(([t, T], i) => { const X = xv(t), Y = yv(T); i ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.stroke();
+      const l = this.spoor[this.spoor.length - 1]; bol(c, xv(l[0]), yv(l[1]), 4, '#7a1f2b', null); }
+    c.restore();
+    label(c, 'Temperatuurdiagram', gx + gw / 2, gy - 16, { size:14, kleur:'#7a1f2b' });
+  },
+  loep(l, dt){
+    const n = this.nu();
+    for (const p of this.lz) bol(l, p.x, p.y, p.r, p.isGas ? '#b8cfe0' : p.isVast ? '#8fb6d4' : '#6fa8d6', 'rgba(40,70,100,.45)');
+    loepTekst(n.f === 'vast' ? 'De deeltjes zitten op een vaste plek in een <b>rooster</b> en trillen daar. Hoe hoger de temperatuur, hoe heftiger ze trillen.'
+      : n.f === 'smelten' || n.f === 'smelttraject' ? 'De warmte die je toevoert maakt deeltjes los uit het rooster. Daar gaat alle warmte naartoe, en dus gaan de deeltjes niet sneller bewegen.'
+      : n.f === 'vloeibaar' ? 'De deeltjes raken elkaar nog wel, maar ze zitten niet meer op een vaste plek: ze schuiven langs elkaar.'
+      : n.f === 'koken' || n.f === 'kooktraject' ? 'Deeltjes laten elkaar helemaal los en gaan de ruimte boven de vloeistof in. Daar gaat de warmte naartoe.'
+      : 'De deeltjes zitten ver uit elkaar en bewegen snel. Daardoor vult een gas de hele ruimte.', [['deeltje', '#6fa8d6']]);
+  },
+  vragen: [],
+});
+
+/* =====================================================================
+   Werkplaats — § 1.3 Florence · De ring op de Ponte Vecchio
+   Balans, maatcilinder en een bak met vloeistof.
+   ===================================================================== */
+const V13 = [
+  { id:'ringA', naam:'de ring van de koopman', m:9.65, V:0.50, kleur:'#d9b44a', vorm:'ring' },
+  { id:'ringB', naam:'een tweede ring', m:4.48, V:0.50, kleur:'#c89a52', vorm:'ring' },
+  { id:'blokje', naam:'een grijs blokje', m:31.5, V:4.0, kleur:'#8d9199', vorm:'blok' },
+  { id:'kaars', naam:'een stukje kaarsvet', m:2.76, V:3.0, kleur:'#efe6cf', vorm:'blok' },
+  { id:'kurk', naam:'een dobbelsteentje kurk', m:1.20, V:5.0, kleur:'#c9a06a', vorm:'blok' },
+];
+const VL13 = [
+  { id:'water', naam:'water', rho:1.00, kleur:'rgba(150,200,230,.55)' },
+  { id:'alcohol', naam:'ethanol (alcohol)', rho:0.79, kleur:'rgba(190,225,195,.5)' },
+  { id:'olie', naam:'slaolie', rho:0.92, kleur:'rgba(235,215,120,.5)' },
+  { id:'wasbenzine', naam:'wasbenzine', rho:0.70, kleur:'rgba(230,224,205,.55)' },
+];
+const CIL0 = 20.0;
+
+WP.push({
+  id:'dichtheid', nr:'Werkplaats III', naam:'De ring op de Ponte Vecchio', lat:'Densitas',
+  par:'§ 1.3', loepKop:'Loep: deeltjesniveau',
+  doelen:[
+    'Ik kan het volume van een voorwerp bepalen met een maatcilinder.',
+    'Ik kan de dichtheid berekenen, en daarmee ook de massa of het volume.',
+    'Ik kan met de dichtheid een stof herkennen.',
+    'Ik kan voorspellen of een voorwerp drijft, zweeft of zinkt.',
+    'Ik kan met het deeltjesmodel uitleggen waarom een gas een heel kleine dichtheid heeft.'],
+  uitleg: () => `
+    <div class="kader berust"><b>Dichtheid</b> is de massa van 1 cm³ van een stof. Je berekent hem met ${breuk('m', 'V')}: de massa gedeeld door het volume. De dichtheid is een stofeigenschap: hij is voor elk monster van die stof hetzelfde.</div>
+    <h3>Het volume bepalen</h3>
+    <p>Van een vloeistof lees je het volume af in een maatcilinder. Van een voorwerp bepaal je het volume door het onder te dompelen: het water stijgt, en die stijging is het volume van het voorwerp.</p>
+    <h3>Rekenen</h3>
+    <p>Uit ${breuk('m', 'V')} volgen ook de andere twee: de massa is dichtheid × volume, en het volume is ${breuk('m', 'dichtheid')}.</p>
+    <div class="kader"><b>Eenheden.</b> 1 g/cm³ is hetzelfde als 1 g/mL en als 1 kg/L. Reken je om van g/cm³ naar kg/m³, dan vermenigvuldig je met 10³. Je komt de schrijfwijze g/cm³ tegen, en ook g&nbsp;cm⁻³: dat betekent precies hetzelfde.</p></div>
+    <h3>Drijven, zweven of zinken</h3>
+    <p>Een voorwerp met een <b>kleinere</b> dichtheid dan de vloeistof drijft. Is de dichtheid <b>groter</b>, dan zinkt het. Zijn ze <b>gelijk</b>, dan zweeft het.</p>
+    <p class="meester">De goudsmeden op de Ponte Vecchio wogen een ring en dompelden hem onder. Wie de dichtheid kent, weet of er goud in zit.</p>`,
+  init(){
+    this.vw = 0; this.vl = 0; this.erin = false; this.inBak = false; this.y = 0;
+    this.gemeten = new Set();
+    this.bouwCtrl(); this.stat();
+    const G = { x0:20, y0:20, x1:240, y1:124 };
+    this.lvast = []; for (let i = 0; i < 48; i++) this.lvast.push({ x:30 + (i % 8) * 26, y:34 + Math.floor(i / 8) * 26 });
+    this.lgas = zwerm(9, 'damp', 7, { x0:24, y0:146, x1:236, y1:236 }, 70);
+  },
+  bouwCtrl(){
+    ctrlHTML(`<div style="display:flex;gap:5px;flex-wrap:wrap;width:100%">
+        ${V13.map((v, i) => `<button class="knop klein v13${this.vw === i ? ' hoofd' : ''}" data-i="${i}">${v.naam}</button>`).join('')}
+      </div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;width:100%">
+        <button class="knop klein${this.erin ? ' hoofd' : ''}" id="dompel">${this.erin ? 'uit de maatcilinder halen' : 'in de maatcilinder doen'}</button>
+        <span style="align-self:center">vloeistof in de bak:</span>
+        ${VL13.map((v, i) => `<button class="knop klein l13${this.vl === i ? ' hoofd' : ''}" data-i="${i}">${v.naam}</button>`).join('')}
+      </div>`);
+    document.querySelectorAll('.v13').forEach(b => b.onclick = () => { this.vw = +b.dataset.i; this.y = 0; this.bouwCtrl(); this.stat(); });
+    document.querySelectorAll('.l13').forEach(b => b.onclick = () => { this.vl = +b.dataset.i; this.y = 0; this.bouwCtrl(); this.stat(); });
+    document.getElementById('dompel').onclick = () => { this.erin = !this.erin; if (this.erin) this.gemeten.add(V13[this.vw].id); this.bouwCtrl(); this.stat(); };
+  },
+  rho(){ const v = V13[this.vw]; return v.m / v.V; },
+  gedrag(){ const r = this.rho(), rv = VL13[this.vl].rho; return Math.abs(r - rv) < 0.015 ? 'zweeft' : r < rv ? 'drijft' : 'zinkt'; },
+  stat(){
+    const v = V13[this.vw], vl = VL13[this.vl];
+    status(`<b>${v.naam}</b> — balans: ${nl(v.m, 2)} g · maatcilinder: ${this.erin ? nl(CIL0 + v.V, 1) + ' mL (met het voorwerp erin)' : nl(CIL0, 1) + ' mL (alleen ' + 'water)'} · in ${vl.naam}: het voorwerp <b>${this.gedrag()}</b>.`);
+    loepTekst(`Boven: de deeltjes in een vaste stof, dicht op elkaar in een <b>rooster</b>. Onder: dezelfde ruimte gevuld met een gas. In een gas zitten de deeltjes veel verder uit elkaar, dus zit er in hetzelfde volume veel minder massa. Daardoor heeft een gas een heel kleine dichtheid.`,
+      [['vaste stof', '#8d9199'], ['gas', '#9cc4e4']]);
+  },
+  update(dt){
+    const g = this.gedrag(), doel = g === 'drijft' ? 4 : g === 'zweeft' ? 46 : 90;
+    this.y += (doel - this.y) * Math.min(1, dt * 3);
+    beweeg(this.lgas, dt, { snel:70 });
+  },
+  draw(c){
+    const v = V13[this.vw], vl = VL13[this.vl];
+    /* balans */
+    c.save(); c.fillStyle = '#d7d2c6'; c.strokeStyle = '#8a7f6a'; c.lineWidth = 2;
+    c.beginPath(); c.roundRect(24, 236, 150, 58, 6); c.fill(); c.stroke();
+    c.fillStyle = '#20302a'; c.beginPath(); c.roundRect(50, 250, 98, 30, 4); c.fill();
+    c.fillStyle = '#b9b2a2'; c.fillRect(62, 220, 74, 14); c.restore();
+    label(c, nl(v.m, 2) + ' g', 99, 266, { size:19, kleur:'#8ef0b0', sans:true });
+    this.voorwerp(c, 99, 212, 1);
+    label(c, 'balans', 99, 310, { size:13, i:true });
+    /* maatcilinder */
+    const mx = 252, my = 110, mw = 56, mh = 190;
+    c.save(); c.strokeStyle = 'rgba(70,50,30,.85)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(mx, my); c.lineTo(mx, my + mh - 10); c.quadraticCurveTo(mx, my + mh, mx + 10, my + mh);
+    c.lineTo(mx + mw - 10, my + mh); c.quadraticCurveTo(mx + mw, my + mh, mx + mw, my + mh - 10); c.lineTo(mx + mw, my); c.stroke();
+    const mlPx = 5.4, bodem = my + mh - 4;
+    const niv = bodem - (CIL0 + (this.erin ? v.V : 0)) * mlPx;
+    c.fillStyle = 'rgba(150,200,230,.55)'; c.fillRect(mx + 2, niv, mw - 4, bodem - niv);
+    c.strokeStyle = 'rgba(60,90,110,.5)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(mx + 2, niv); c.lineTo(mx + mw - 2, niv); c.stroke();
+    c.strokeStyle = 'rgba(70,50,30,.55)'; c.lineWidth = 1;
+    for (let ml = 16; ml <= 30; ml += 2){ const y = bodem - ml * mlPx; c.beginPath(); c.moveTo(mx + mw - 14, y); c.lineTo(mx + mw, y); c.stroke(); label(c, String(ml), mx + mw + 14, y, { size:10 }); }
+    c.restore();
+    if (this.erin) this.voorwerp(c, mx + mw / 2, bodem - 14, .9);
+    label(c, 'maatcilinder', mx + mw / 2, my - 16, { size:13, i:true });
+    label(c, nl(CIL0 + (this.erin ? v.V : 0), 1) + ' mL', mx + mw / 2, my + mh + 20, { size:14, kleur:'#7a1f2b' });
+    /* bak met vloeistof */
+    const b = beker(c, 400, 150, 150, 140);
+    vloeistof(c, b, 104, vl.kleur);
+    const top = b.bodem - 104;
+    this.voorwerp(c, b.x + b.w / 2, top + 12 + this.y, 1.15);
+    label(c, vl.naam, b.x + b.w / 2, 134, { size:13, i:true });
+    label(c, nl(vl.rho, 2) + ' g/cm³', b.x + b.w / 2, 310, { size:13 });
+    label(c, 'het voorwerp ' + this.gedrag(), b.x + b.w / 2, 330, { size:14, kleur:'#7a1f2b' });
+    label(c, v.naam, 300, 30, { size:16, kleur:'#7a1f2b' });
+  },
+  voorwerp(c, x, y, s){
+    const v = V13[this.vw];
+    c.save(); c.translate(x, y); c.scale(s, s);
+    c.fillStyle = v.kleur; c.strokeStyle = 'rgba(60,45,25,.7)'; c.lineWidth = 1.4;
+    if (v.vorm === 'ring'){ c.beginPath(); c.arc(0, -8, 11, 0, 7); c.lineWidth = 5.5; c.strokeStyle = v.kleur; c.stroke(); c.lineWidth = 1.2; c.strokeStyle = 'rgba(60,45,25,.5)'; c.beginPath(); c.arc(0, -8, 13.6, 0, 7); c.stroke(); c.beginPath(); c.arc(0, -8, 8.4, 0, 7); c.stroke(); }
+    else { const w = 11 + v.V * 2.4, h = 9 + v.V * 1.8; c.beginPath(); c.rect(-w / 2, -h, w, h); c.fill(); c.stroke(); }
+    c.restore();
+  },
+  loep(l, dt){
+    l.save(); l.strokeStyle = 'rgba(120,95,60,.5)'; l.setLineDash([5, 4]); l.lineWidth = 1.2;
+    l.beginPath(); l.moveTo(10, 136); l.lineTo(250, 136); l.stroke(); l.restore();
+    for (const p of this.lvast) bol(l, p.x + Math.sin(tijd * 7 + p.x) * 1.1, p.y + Math.cos(tijd * 8 + p.y) * 1.1, 10, '#8d9199');
+    for (const p of this.lgas) bol(l, p.x, p.y, p.r, '#9cc4e4');
+    label(l, 'vaste stof', 130, 18, { size:12, i:true });
+    label(l, 'gas', 130, 244, { size:12, i:true });
+  },
+  vragen: [],
+});
 
 /* =====================================================================
    Werkplaats 0 — Soorten mengsels (Mixtiones)
@@ -2416,6 +2939,512 @@ function monsterOpdracht(m, nr){
 }
 function genMonster(uitsluiten = []){ const m = kies(MONSTERS.filter(x => !uitsluiten.includes(x.id))); return monsterOpdracht(m, 'X' + (1 + Math.floor(Math.random() * 9))); }
 
+/* ---------------------------------------------------------------------
+   § 1.1 — opdrachten
+   --------------------------------------------------------------------- */
+const PICTO_OPTIES = ['ontvlambaar', 'giftig', 'schadelijk of irriterend', 'bijtend', 'gevaarlijk voor het milieu', 'explosief', 'oxiderend'];
+const HZIN = [
+  { z:'H225 — Licht ontvlambare vloeistof en damp.', g:'ontvlambaar' },
+  { z:'H301 — Giftig bij inslikken.', g:'giftig' },
+  { z:'H315 — Veroorzaakt huidirritatie.', g:'schadelijk of irriterend' },
+  { z:'H314 — Veroorzaakt ernstige brandwonden en oogletsel.', g:'bijtend' },
+  { z:'H410 — Zeer giftig voor in het water levende organismen, met langdurige gevolgen.', g:'gevaarlijk voor het milieu' },
+];
+const PZIN = [
+  { z:'P210 — Verwijderd houden van open vuur.', g:'ontvlambaar' },
+  { z:'P280 — Beschermende handschoenen en oogbescherming dragen.', g:'bijtend' },
+  { z:'P273 — Voorkom lozing in het milieu.', g:'gevaarlijk voor het milieu' },
+  { z:'P264 — Na het werken je handen grondig wassen.', g:'schadelijk of irriterend' },
+];
+const PICTOCODE = { 'ontvlambaar':'ontvlambaar', 'giftig':'giftig', 'schadelijk of irriterend':'schadelijk', 'bijtend':'bijtend', 'gevaarlijk voor het milieu':'milieu' };
+
+/* onbekende monsters voor leerdoel 3 (herkennen met meerdere eigenschappen) */
+const ONBEKEND11 = [
+  { stof:'suiker', w:['het poeder is wit', 'het lost goed op in water', 'bij verhitten wordt het bruin en gaat het ruiken'], af:['keukenzout','krijt','zand'] },
+  { stof:'keukenzout', w:['het poeder is wit', 'het lost goed op in water', 'het smelt pas bij 801 °C'], af:['suiker','krijt','kopersulfaat'] },
+  { stof:'krijt', w:['het poeder is wit', 'het lost niet op in water', 'het is niet magnetisch'], af:['suiker','keukenzout','ijzer'] },
+  { stof:'jodium', w:['de stof is grijszwart', 'hij lost slecht op in water, met een geelbruine kleur', 'in wasbenzine lost hij goed op, met een paarse kleur'], af:['actieve kool','ijzer','zand'] },
+  { stof:'ethanol (alcohol)', w:['de stof is bij kamertemperatuur een kleurloze vloeistof', 'hij mengt goed met water', 'hij kookt bij 78 °C'], af:['water','wasbenzine','slaolie'] },
+];
+function herken11(o, ster){
+  const opties = schudA([o.stof, ...o.af]);
+  return { titel:'Welke stof is dit?', ster:!!ster,
+    vraag:`De meester vindt een pot zonder etiket. Hij noteert deze waarnemingen:<ul style="margin:4px 0 0;padding-left:18px">${o.w.map(t => '<li>' + t + '</li>').join('')}</ul>`,
+    stappen:[
+      Object.assign(keuze('Welke stof uit de voorraadkast is dit?', opties.map(n => optie(n, n === o.stof, n === o.stof ? '' : 'Loop de waarnemingen één voor één na en vergelijk ze met de 🗄 voorraadkast. Bij deze stof klopt er minstens één niet.')),
+        { vast:true, hint:'Open de 🗄 voorraadkast bovenaan en zoek de stof waarbij alle drie de waarnemingen kloppen.' }), { doel:3 }),
+      Object.assign(keuze('Waarom is de eerste waarneming alléén niet genoeg om de stof te herkennen?', [
+        optie('Meer stoffen hebben die eigenschap: je kunt ze er niet mee uit elkaar houden.', true),
+        optie('Omdat kleur geen stofeigenschap is.', false, 'Kleur is wel degelijk een stofeigenschap. Het probleem zit ergens anders: zoek in de voorraadkast hoeveel stoffen deze eigenschap hebben.'),
+        optie('Omdat je de kleur niet nauwkeurig kunt meten.', false, 'Ook als je de waarneming heel precies doet, blijft er een probleem: hoeveel stoffen uit de kast passen erbij?'),
+        optie('Omdat de meester zijn bril niet op had.', false, 'Het ligt niet aan de waarnemer. Kijk nog eens hoeveel stoffen uit de kast bij deze ene waarneming passen.')],
+        { hint:'Zoek in de voorraadkast hoeveel stoffen er bij die ene waarneming passen.' }), { doel:3 }),
+    ] };
+}
+
+Object.assign(wpVan('stoffen'), {
+  voorbeeldOpdr:{
+    vraag:'<b>Monster.</b> In een pot zit een wit poeder. Het lost goed op in water; de oplossing is helder en kleurloos. Bij verhitten blijft het poeder gewoon liggen.',
+    stappen:[
+      '<b>Wat weet je nu?</b> Wit, goed oplosbaar in water en het smelt niet bij de temperatuur van de brander. Drie stofeigenschappen dus. In de voorraadkast passen keukenzout én suiker bij de eerste twee waarnemingen: wit en goed oplosbaar.',
+      '<b>De derde waarneming beslist.</b> Suiker ontleedt al bij ongeveer 186 °C: het poeder zou bruin worden en gaan ruiken. Keukenzout smelt pas bij 801 °C, en zo heet wordt de brander niet. Het poeder blijft dus gewoon liggen: dit past bij keukenzout.',
+      '<b>Eén stof of een mengsel?</b> Bij elk onderzoek vind je één uitkomst: alles lost op, en er blijft niets achter. Er is geen deel dat zich anders gedraagt. Dit monster is dus één stof.',
+      '<b>Let op.</b> Met alleen de kleur was je er niet gekomen: wit zijn er veel. Je hebt meerdere stofeigenschappen nodig om een stof te herkennen.'] },
+  maakSerie(){
+    const uit = [];
+    /* 1. Uit de les: twee witte poeders */
+    uit.push({ titel:'Uit de les: twee witte poeders', vraag:'In de werkplaats bovenaan staan de monsters <b>A</b> en <b>B</b>. Allebei zijn het witte poeders, en allebei lossen ze goed op in water.',
+      stappen:[
+        Object.assign(keuze('Met welk onderzoek kun je aantonen dat A en B tóch verschillende stoffen zijn?', [
+          optie('Allebei verhitten en waarnemen wat er gebeurt.', true),
+          optie('Van allebei de massa bepalen.', false, 'De massa hangt af van hoeveel je opschept. Dat zegt niets over wélke stof het is.'),
+          optie('Allebei nog eens goed waarnemen op kleur.', false, 'Dat heb je al gedaan: allebei wit. Daarmee kom je niet verder.'),
+          optie('Bij allebei een magneet houden.', false, 'Dat kan, maar geen van beide poeders is magnetisch. Je vindt dan bij allebei dezelfde uitkomst, dus je komt er niet verder mee.')],
+          { hint:'Je zoekt een stofeigenschap waarop de twee monsters verschillen.' }), { doel:1 }),
+        Object.assign(simStap('Verhit monster A en daarna monster B in de werkplaats bovenaan.',
+          w => w.stand !== 'bank' ? 'Ga eerst naar de stand Werkbank.' : (w.gedaan.has('smeltA') && w.gedaan.has('smeltB')) ? true : 'Kies een monster, klik op "verhitten", en doe dat bij allebei de monsters.',
+          { uitleg:'Je hebt nu bij allebei waargenomen wat er bij verhitten gebeurt.' }), { doel:1 }),
+        Object.assign(keuze('Wat neem je waar?', [
+          optie('Monster B wordt bruin en gaat ruiken; monster A blijft gewoon liggen.', true),
+          optie('Allebei de monsters smelten tot een heldere vloeistof.', false, 'Dat neem je niet waar. Verhit ze nog eens en let goed op de kleur.'),
+          optie('Monster A wordt bruin; monster B blijft liggen.', false, 'Je hebt de monsters verwisseld. Kijk nog eens welk monster van kleur verandert.'),
+          optie('Er gebeurt bij allebei niets.', false, 'Bij één van de twee gebeurt er wel iets. Verhit ze allebei nog eens.')]), { doel:1 }),
+        Object.assign(keuze('Wat is de conclusie?', [
+          optie('A en B zijn verschillende stoffen: ze hebben niet dezelfde stofeigenschappen.', true),
+          optie('A en B zijn dezelfde stof: ze zijn allebei wit.', false, 'Kleur is maar één stofeigenschap. Bij het verhitten gedragen ze zich verschillend, dus kunnen het niet dezelfde stoffen zijn.'),
+          optie('B is een mengsel.', false, 'Dat kun je hier niet uit afleiden. Je hebt alleen waargenomen dat B zich anders gedraagt dan A.'),
+          optie('A is een mengsel.', false, 'Dat kun je hier niet uit afleiden. Bij A vind je juist bij elk onderzoek één uitkomst.')],
+          { uitleg:'Twee stoffen met dezelfde kleur kunnen heel verschillende stoffen zijn.' }), { doel:1 }),
+      ] });
+    /* 2. Stofeigenschap of eigenschap van het monster */
+    const items = schudA([
+      { lab:'de kleur van het poeder', goed:'stofeigenschap' },
+      { lab:'de massa van het monster op de balans', goed:'eigenschap van dit monster' },
+      { lab:'het smeltpunt', goed:'stofeigenschap' },
+      { lab:'het volume van het schepje poeder', goed:'eigenschap van dit monster' },
+      { lab:'oplosbaarheid in water', goed:'stofeigenschap' },
+      { lab:'magnetisch zijn', goed:'stofeigenschap' },
+    ]).slice(0, 5);
+    uit.push({ titel:'Stofeigenschap of niet?', vraag:'Je onderzoekt een monster van een stof. Sommige dingen die je bepaalt horen bij de <b>stof</b>, andere alleen bij <b>dit monster</b>.',
+      stappen:[Object.assign(selectsStap('Kies bij elk onderzoek wat je bepaalt.',
+        items.map(it => ({ lab:it.lab + ':', opties:['stofeigenschap', 'eigenschap van dit monster'], goed:it.goed,
+          fb:{ 'stofeigenschap':'Schep je twee keer zoveel op, dan verandert deze waarde. Hij hoort dus bij dit monster, niet bij de stof.',
+               'eigenschap van dit monster':'Deze waarde is bij elk monster van deze stof hetzelfde, hoeveel je ook opschept. Dat is juist een stofeigenschap.' } })),
+        { vast:true, hint:'Vraag je bij elk onderzoek af: verandert de uitkomst als ik twee keer zoveel opschep?' }), { doel:2 })] });
+    /* 3. Eén stof of een mengsel */
+    uit.push({ titel:'Eén stof of een mengsel?', vraag:'Onderzoek <b>monster D</b> in de werkplaats bovenaan.',
+      stappen:[
+        Object.assign(simStap('Doe monster D in water en bekijk het daarna door de loep.',
+          w => w.stand !== 'bank' ? 'Ga eerst naar de stand Werkbank.' : w.sel !== 3 ? 'Klik eerst op de pot van monster D.' : w.gedaan.has('waterD') ? true : 'Klik op "in water doen".'), { doel:1 }),
+        Object.assign(keuze('Is monster D één stof of een mengsel? Kies het antwoord met de juiste reden.', [
+          optie('Een mengsel: een deel lost op en een deel blijft liggen.', true),
+          optie('Een mengsel: het poeder is geelbruin.', false, 'De kleur zegt het niet. Let op wat er in het water gebeurt: gedraagt alles zich hetzelfde?'),
+          optie('Eén stof: alle korrels zitten in dezelfde pot.', false, 'In één pot kan ook een mengsel zitten. Let op of alle korrels zich hetzelfde gedragen.'),
+          optie('Eén stof: er lost iets op in water.', false, 'Oplossen op zich zegt het niet. Let op dat een deel juist níet oplost.')],
+          { hint:'Bij één stof vind je bij elk onderzoek één uitkomst.' }), { doel:1 }),
+        Object.assign(keuze('Door de loep zie je de korrels. Wat past bij een mengsel?', [
+          optie('Er zijn twee soorten korrels waar te nemen: witte en geelbruine.', true),
+          optie('De korrels hebben allemaal een andere vorm.', false, 'Ook bij één stof hebben de korrels niet precies dezelfde vorm: ze zijn gebroken. Let op de kleur en op hoe ze zich gedragen.'),
+          optie('De korrels liggen door elkaar heen.', false, 'Dat zegt niets: ook de korrels van één stof liggen door elkaar. Let op of ze er hetzelfde uitzien.'),
+          optie('Sommige korrels zijn groter dan andere.', false, 'Ook bij één stof zijn de korrels niet allemaal even groot.')],
+          { uitleg:'Bij een mengsel kun je de delen aan hun eigenschappen uit elkaar houden.' }), { doel:1 }),
+      ] });
+    /* 4. Pictogrammen */
+    const pics = kiesN(['ontvlambaar', 'giftig', 'schadelijk of irriterend', 'bijtend', 'gevaarlijk voor het milieu'], 4);
+    uit.push({ titel:'Het etiket lezen', vraag:'Op de potten in de kast van de meester staan gevarenpictogrammen.',
+      stappen:[
+        Object.assign(selectsStap('Kies bij elk pictogram de betekenis.',
+          pics.map(p => ({ lab:ghsSVG(PICTOCODE[p], 56), opties:PICTO_OPTIES, goed:p })),
+          { hint:'Let op het symbool in de ruit: een vlam, een doodshoofd, een uitroepteken, twee druppels die iets aantasten, of een dode boom en een dode vis.' }), { doel:4 }),
+        Object.assign(keuze('Op een pot staan twee pictogrammen: <b>schadelijk of irriterend</b> en <b>gevaarlijk voor het milieu</b>. Leg uit of de stof giftig is.', [
+          optie('Dat kun je hier niet uit afleiden: voor "giftig" staat een ander pictogram op het etiket.', true),
+          optie('Ja: schadelijk betekent hetzelfde als giftig.', false, 'Schadelijk of irriterend is een lichter gevaar dan giftig. Voor giftig bestaat een eigen pictogram, met een doodshoofd.'),
+          optie('Ja: twee pictogrammen samen betekenen altijd giftig.', false, 'Pictogrammen tel je niet bij elkaar op. Elk pictogram staat op zichzelf.'),
+          optie('Nee: een stof die slecht is voor het milieu is nooit giftig voor mensen.', false, 'Dat gaat te ver. Er staat hier alleen geen pictogram voor giftig op; over giftigheid zegt dit etiket dus niets.')],
+          { hint:'Welk pictogram zou er op de pot moeten staan als de stof giftig was?' }), { doel:4 }),
+      ] });
+    /* 5. H- en P-zinnen */
+    const hz = kiesN(HZIN, 3), pz = kies(PZIN);
+    uit.push({ titel:'H-zinnen en P-zinnen', vraag:'Een <b>H-zin</b> noemt het gevaar, een <b>P-zin</b> zegt wat je moet doen.',
+      stappen:[
+        Object.assign(selectsStap('Kies bij elke H-zin het pictogram dat erbij hoort.',
+          hz.map(h => ({ lab:h.z, opties:PICTO_OPTIES, goed:h.g })), { hint:'Lees waar de zin over gaat: brand, inslikken, de huid, ernstige brandwonden, of het water.' }), { doel:4 }),
+        Object.assign(keuze(`Bij welk gevaar hoort deze P-zin?<br><b>${pz.z}</b>`,
+          PICTO_OPTIES.map(p => optie(p, p === pz.g, p === pz.g ? '' : 'Lees nog eens wat je volgens de zin moet doen, en bedenk welk gevaar je daarmee voorkomt.')),
+          { hint:'Een P-zin zegt wat je moet doen. Welk gevaar voorkom je daarmee?' }), { doel:4 }),
+      ] });
+    /* 6. De brander */
+    uit.push({ titel:'De brander aansteken', vraag:'Ga naar de stand <b>Brander</b> in de werkplaats bovenaan.',
+      stappen:[
+        Object.assign(volgordeStap('Zet de handelingen in de goede volgorde.', [
+          'Zet de luchtregelaar dicht.',
+          'Houd de aansteker bij de buis.',
+          'Draai de gaskraan open.',
+          'Zet de luchtregelaar open.'],
+          { hint:'Er mag nooit gas stromen zonder dat er meteen een vlam is.',
+            uitleg:'Zo brandt er meteen een vlam zodra het gas er is, en stroomt er geen gas het lokaal in.' }), { doel:5 }),
+        Object.assign(simStap('Steek de brander aan en zet hem op de ruisende vlam.',
+          w => w.stand !== 'brander' ? 'Ga eerst naar de stand Brander.' : !w.vlam ? 'Er brandt nog geen vlam.' : !w.lucht ? 'De brander brandt, maar met een gele vlam. Zet de luchtregelaar open.' : true), { doel:5 }),
+        Object.assign(keuze('Je wilt een buis met een stof verhitten. Welke vlam gebruik je, en waarom?', [
+          optie('De ruisende vlam: die is veel heter.', true),
+          optie('De gele vlam: die is goed zichtbaar.', false, 'Goed zichtbaar is hij zeker, en daarom laat je de brander zó staan als je hem even niet gebruikt. Maar om te verhitten is hij niet heet genoeg.'),
+          optie('De gele vlam: die geeft meer warmte af.', false, 'Dat is net andersom. Bij een dichte luchtregelaar verbrandt het gas onvolledig; de vlam is dan minder heet.'),
+          optie('Dat maakt niet uit.', false, 'Het maakt wel uit: de twee vlammen verschillen flink in temperatuur.')],
+          { uitleg:'Bij een open luchtregelaar komt er lucht bij het gas voordat het verbrandt.' }), { doel:5 }),
+      ] });
+    /* ★ stof herkennen */
+    uit.push(herken11(kies(ONBEKEND11), true));
+    return uit;
+  },
+  maakExit(){
+    const o = kies(ONBEKEND11), h = kies(HZIN);
+    return [
+      herken11(o),
+      { titel:'Een etiket beoordelen', vraag:`Op een fles staat deze H-zin:<br><b>${h.z}</b>`,
+        stappen:[
+          Object.assign(keuze('Welk pictogram hoort hierbij?', PICTO_OPTIES.map(p => optie(p, p === h.g)), {}), { doel:4 }),
+          Object.assign(keuze('Op dezelfde fles staat géén pictogram voor giftig. Wat mag je daaruit afleiden?', [
+            optie('Dat de fabrikant dit gevaar niet op het etiket heeft gezet, dus dat je er hier niets over kunt zeggen op grond van de pictogrammen.', true),
+            optie('Dat de stof zeker ongevaarlijk is om in te slikken.', false),
+            optie('Dat de stof wel giftig is, maar dat het niet op het etiket past.', false),
+            optie('Dat de H-zin dan ook niet klopt.', false)], {}), { doel:4 }),
+        ] },
+      { titel:'Aan de brander', vraag:'Je wilt een buis verhitten. Je draait de gaskraan open en pas daarna zoek je de aansteker.',
+        stappen:[
+          Object.assign(keuze('Waarom is dit niet veilig?', [
+            optie('Er stroomt gas het lokaal in zonder dat het verbrandt.', true),
+            optie('De buis wordt dan te heet.', false),
+            optie('De gaskraan gaat er kapot van.', false),
+            optie('De luchtregelaar kan dan niet meer open.', false)], {}), { doel:5 }),
+          Object.assign(keuze('De brander brandt, maar de vlam is geel en de stof in de buis wordt nauwelijks warm. Wat doe je?', [
+            optie('Ik zet de luchtregelaar open.', true),
+            optie('Ik draai de gaskraan verder open.', false),
+            optie('Ik houd de buis dichter bij de voet van de brander.', false),
+            optie('Ik blaas de vlam uit en steek hem opnieuw aan.', false)], {}), { doel:5 }),
+        ] },
+    ];
+  },
+});
+
+/* ---------------------------------------------------------------------
+   § 1.2 — opdrachten
+   --------------------------------------------------------------------- */
+const OVERG = [
+  { n:'smelten', van:'s', naar:'l', w:'neemt warmte op' },
+  { n:'stollen', van:'l', naar:'s', w:'staat warmte af' },
+  { n:'verdampen', van:'l', naar:'g', w:'neemt warmte op' },
+  { n:'condenseren', van:'g', naar:'l', w:'staat warmte af' },
+  { n:'sublimeren', van:'s', naar:'g', w:'neemt warmte op' },
+  { n:'rijpen', van:'g', naar:'s', w:'staat warmte af' },
+];
+const FASENAAM = { s:'vast', l:'vloeibaar', g:'gas' };
+const OVERGNAMEN = OVERG.map(o => o.n);
+const SITUATIES = [
+  { t:'Op een koude ochtend zit er ijs op de ruiten van de koets.', g:'rijpen' },
+  { t:'De was droogt aan de lijn, terwijl het buiten maar 12 °C is.', g:'verdampen' },
+  { t:'Tegen de koude muur van de kelder lopen druppels water naar beneden.', g:'condenseren' },
+  { t:'Het lood in de smeltkroes wordt vloeibaar.', g:'smelten' },
+  { t:'Het gesmolten glas wordt hard als het afkoelt.', g:'stollen' },
+  { t:'Een blokje droogijs wordt kleiner en kleiner, zonder dat er een plasje ontstaat.', g:'sublimeren' },
+];
+const DIAG12 = [
+  { naam:'P', T:78, een:true, soort:'kookpunt', min:20, max:120, stof:'ethanol (alcohol)' },
+  { naam:'Q', T:114, een:true, soort:'smeltpunt', min:20, max:200, stof:'jodium' },
+  { naam:'R', t1:60, t2:100, een:false, soort:'kooktraject', min:20, max:140, stof:'wasbenzine' },
+  { naam:'S', T:0, een:true, soort:'smeltpunt', min:-30, max:60, stof:'water' },
+];
+function diagOpdr12(d, ster){
+  const stappen = [];
+  if (d.een){
+    stappen.push(Object.assign(keuze(`Is monster ${d.naam} één stof of een mengsel? Kies het antwoord met de juiste reden.`, [
+      optie('Eén stof: de temperatuur blijft tijdens de faseovergang op één waarde staan.', true),
+      optie('Een mengsel: de temperatuur verandert tijdens het verwarmen.', false, 'Buiten de faseovergang stijgt de temperatuur bij elke stof. Let op wat er tíjdens de faseovergang gebeurt.'),
+      optie('Eén stof: het monster wordt warmer als je het verwarmt.', false, 'Dat geldt ook voor een mengsel. Let op het vlakke stuk in het diagram.'),
+      optie('Een mengsel: er is maar één vlak stuk te zien.', false, 'Juist het vlakke stuk wijst op één stof. Bij een mengsel loopt de temperatuur tijdens de overgang langzaam op.')],
+      { hint:'Kijk naar het stuk waar de temperatuur niet verandert.' }), { doel:4 }));
+    stappen.push(Object.assign(getalStap(`Bij welke temperatuur ligt het ${d.soort} van monster ${d.naam}? Geef je antwoord in <b>kelvin</b>.`, d.T + 273,
+      { tol:1, dec:0, eenheid:'K', hint:'T (in K) = T (in °C) + 273.',
+        extra: x => Math.abs(x - d.T) < 2 ? 'Dat is de temperatuur in graden Celsius. Reken hem nog om naar kelvin.' : (x < 0 ? 'Een temperatuur in kelvin is nooit negatief.' : null) }), { doel:5 }));
+  } else {
+    stappen.push(Object.assign(keuze(`Is monster ${d.naam} één stof of een mengsel? Kies het antwoord met de juiste reden.`, [
+      optie('Een mengsel: tijdens de faseovergang loopt de temperatuur langzaam op.', true),
+      optie('Eén stof: de temperatuur loopt netjes op.', false, 'Bij één stof zou de temperatuur tijdens de faseovergang juist op één waarde blijven staan.'),
+      optie('Een mengsel: het monster is troebel.', false, 'Over de kleur zegt het diagram niets. Let op het verloop tijdens de faseovergang.'),
+      optie('Eén stof: er is een kookpunt af te lezen.', false, 'Er is geen enkele temperatuur waarbij alles tegelijk kookt. Dat is juist een traject.')],
+      { hint:'Blijft de temperatuur tijdens de overgang op één waarde staan, of loopt hij op?' }), { doel:4 }));
+    stappen.push(Object.assign(keuze(`Hoe noem je het stuk tussen ${d.t1} °C en ${d.t2} °C?`,
+      ['kooktraject', 'kookpunt', 'smelttraject', 'smeltpunt'].map(t => optie(t, t === d.soort,
+        t.includes('smelt') ? 'Bij deze overgang gaat de stof van vloeibaar naar gas, niet van vast naar vloeibaar.' : 'Een punt is één temperatuur. Hier loopt de temperatuur op.')),
+      { vast:true }), { doel:4 }));
+  }
+  return { titel:`Diagram van monster ${d.naam}`, ster:!!ster,
+    vraag:`Je verwarmt monster <b>${d.naam}</b> gelijkmatig en meet elke minuut de temperatuur.` +
+      (d.een ? ` De temperatuur stijgt van ${d.min} °C tot ${d.T} °C, blijft daar een aantal minuten staan, en stijgt daarna verder tot ${d.max} °C.`
+             : ` De temperatuur stijgt van ${d.min} °C tot ${d.t1} °C. Daarna stijgt hij een aantal minuten heel langzaam door tot ${d.t2} °C, en vervolgens weer sneller tot ${d.max} °C.`),
+    stappen };
+}
+
+Object.assign(wpVan('fasen'), {
+  voorbeeldOpdr:{
+    vraag:'<b>Diagram.</b> Je verwarmt een monster gelijkmatig. De temperatuur stijgt van −20 °C tot 0 °C, blijft daar vijf minuten staan, stijgt dan door tot 100 °C, blijft daar lang staan, en stijgt daarna verder.',
+    stappen:[
+      '<b>Twee vlakke stukken.</b> Er zijn twee temperaturen waarbij de warmte die je toevoert niet tot een hogere temperatuur leidt: 0 °C en 100 °C. Daar is een faseovergang bezig.',
+      '<b>Welke overgangen?</b> Je verwarmt, dus de stof neemt warmte op. Het eerste vlakke stuk is het <b>smelten</b> (vast → vloeibaar), het tweede het <b>verdampen</b> (vloeibaar → gas). Het smeltpunt is dus 0 °C en het kookpunt 100 °C.',
+      '<b>Eén stof of een mengsel?</b> Allebei de overgangen gebeuren bij één temperatuur: dit monster is één stof. Bij een mengsel zou de temperatuur tijdens de overgang oplopen.',
+      '<b>Waarom blijft de temperatuur gelijk?</b> Alle warmte die je toevoert wordt gebruikt om de deeltjes uit hun rooster los te maken. Zolang dat bezig is, gaan de deeltjes niet sneller bewegen, en dus loopt de temperatuur niet op.',
+      '<b>In kelvin.</b> 0 °C is 0 + 273 = 273 K en 100 °C is 100 + 273 = 373 K.'] },
+  maakSerie(){
+    const uit = [];
+    /* 1. Uit de les: de drie fasen */
+    uit.push({ titel:'Uit de les: de drie fasen', vraag:'Je bekijkt een stof in de drie fasen.',
+      stappen:[
+        Object.assign(selectsStap('Heeft de stof in deze fase een eigen vorm en een eigen volume?',
+          [{ lab:'vast:', opties:['eigen vorm en eigen volume', 'alleen een eigen volume', 'geen van beide'], goed:'eigen vorm en eigen volume' },
+           { lab:'vloeibaar:', opties:['eigen vorm en eigen volume', 'alleen een eigen volume', 'geen van beide'], goed:'alleen een eigen volume',
+             fb:{ 'eigen vorm en eigen volume':'Giet je een vloeistof over in een ander glas, dan neemt ze de vorm van dat glas aan. Een eigen vorm heeft ze dus niet.', 'geen van beide':'De hoeveelheid vloeistof verandert niet als je overgiet: het volume blijft gelijk.' } },
+           { lab:'gas:', opties:['eigen vorm en eigen volume', 'alleen een eigen volume', 'geen van beide'], goed:'geen van beide',
+             fb:{ 'alleen een eigen volume':'Een gas vult de hele ruimte waarin het zit. Doe je het in een grotere fles, dan wordt het volume groter.' } }],
+          { vast:true, hint:'Denk aan wat er gebeurt als je de stof in een ander vat doet.' }), { doel:1 }),
+        Object.assign(selectsStap('Hoe gedragen de deeltjes zich in elke fase?',
+          [{ lab:'vast:', opties:['op een vaste plek in een rooster, trillend', 'dicht bij elkaar, langs elkaar schuivend', 'ver uit elkaar, snel bewegend'], goed:'op een vaste plek in een rooster, trillend' },
+           { lab:'vloeibaar:', opties:['op een vaste plek in een rooster, trillend', 'dicht bij elkaar, langs elkaar schuivend', 'ver uit elkaar, snel bewegend'], goed:'dicht bij elkaar, langs elkaar schuivend' },
+           { lab:'gas:', opties:['op een vaste plek in een rooster, trillend', 'dicht bij elkaar, langs elkaar schuivend', 'ver uit elkaar, snel bewegend'], goed:'ver uit elkaar, snel bewegend' }],
+          { vast:true, hint:'Bekijk de loep in de werkplaats bovenaan terwijl je verwarmt.' }), { doel:1 }),
+      ] });
+    /* 2. De zes faseovergangen */
+    const zes = kiesN(OVERG, 4);
+    uit.push({ titel:'De zes faseovergangen', vraag:'Bij elke faseovergang hoort een naam, en de stof neemt daarbij warmte op of staat warmte af.',
+      stappen:[
+        Object.assign(selectsStap('Kies bij elke overgang de juiste naam.',
+          zes.map(o => ({ lab:`${FASENAAM[o.van]} → ${FASENAAM[o.naar]}:`, opties:OVERGNAMEN, goed:o.n })),
+          { hint:'Van vast naar gas en terug zijn de twee minder bekende: sublimeren en rijpen.' }), { doel:2 }),
+        Object.assign(selectsStap('Neemt de stof bij deze overgangen warmte op of staat ze warmte af?',
+          zes.map(o => ({ lab:o.n + ':', opties:['neemt warmte op', 'staat warmte af'], goed:o.w,
+            fb:{ 'neemt warmte op':'Hiervoor moet je de stof juist afkoelen: de stof staat warmte af.', 'staat warmte af':'Hiervoor moet je de stof juist verwarmen: de stof neemt warmte op.' } })),
+          { vast:true, hint:'Moet je verwarmen of afkoelen om deze overgang voor elkaar te krijgen?' }), { doel:2 }),
+      ] });
+    /* 3. Notatie en situaties */
+    const sit = kiesN(SITUATIES, 3);
+    uit.push({ titel:'Een faseovergang benoemen', vraag:'Een faseovergang noteer je met de naam van de stof en de fase-aanduidingen, bijvoorbeeld ijzer(l) → ijzer(s).',
+      stappen:[
+        Object.assign(keuze('Welke faseovergang staat er in de notatie ijzer(l) → ijzer(s)?',
+          OVERGNAMEN.map(n => optie(n, n === 'stollen', n === 'smelten' ? 'Dat is net andersom: dan zou er ijzer(s) → ijzer(l) staan.' : 'Kijk naar de letters: (l) is vloeibaar en (s) is vast.')),
+          { vast:true, hint:'(s) is vast, (l) is vloeibaar en (g) is gas.' }), { doel:2 }),
+        Object.assign(selectsStap('Welke faseovergang neem je in deze situaties waar?',
+          sit.map(x => ({ lab:x.t, opties:OVERGNAMEN, goed:x.g })),
+          { hint:'Bepaal eerst de beginfase en de eindfase.' }), { doel:2 }),
+      ] });
+    /* 4. Het diagram aflezen in de werkplaats */
+    uit.push({ titel:'Het diagram van water', vraag:'Verwarm <b>water</b> in de werkplaats bovenaan en volg het diagram.',
+      stappen:[
+        Object.assign(simStap('Kies water en verwarm het tot alles gas is.',
+          w => w.stof !== 'water' ? 'Kies eerst water.' : (w.gezien.water || 0) > .97 ? true : 'Klik op ▶ verwarmen en wacht tot het hele diagram is opgebouwd.'), { doel:3 }),
+        Object.assign(getalStap('Lees het smeltpunt van water af.', 0, { tol:2, dec:0, eenheid:'°C', hint:'Het smeltpunt is de temperatuur van het eerste vlakke stuk.' }), { doel:3 }),
+        Object.assign(getalStap('Lees het kookpunt van water af.', 100, { tol:3, dec:0, eenheid:'°C', hint:'Het kookpunt is de temperatuur van het tweede vlakke stuk.' }), { doel:3 }),
+        Object.assign(keuze('Waarom blijft de temperatuur tijdens het smelten gelijk, terwijl je wel warmte blijft toevoeren?', [
+          optie('Alle warmte wordt gebruikt om de deeltjes uit hun rooster los te maken, dus gaan ze niet sneller bewegen.', true),
+          optie('Het water neemt op dat moment geen warmte meer op.', false, 'Het water neemt wel degelijk warmte op; je blijft verwarmen. De vraag is waar die warmte naartoe gaat.'),
+          optie('De thermometer kan die temperatuur niet meten.', false, 'De meting klopt gewoon. Er is een reden waarom de temperatuur echt niet stijgt.'),
+          optie('Het water is op dat moment geen water meer.', false, 'Bij een faseovergang blijft de stof dezelfde stof: alleen de manier waarop de deeltjes bij elkaar zitten verandert.')],
+          { hint:'Bekijk de loep tijdens het smelten: wat gebeurt er met de deeltjes?' }), { doel:3 }),
+      ] });
+    /* 5. Punt of traject */
+    const m = kies(['wasbenzine', 'glas']);
+    uit.push({ titel:'Punt of traject', vraag:`Onderzoek <b>${S12[m].naam}</b> in de werkplaats bovenaan.`,
+      stappen:[
+        Object.assign(simStap(`Kies ${S12[m].naam} en verwarm het monster helemaal.`,
+          w => w.stof !== m ? `Kies eerst ${S12[m].naam}.` : (w.gezien[m] || 0) > .97 ? true : 'Klik op ▶ verwarmen en wacht tot het hele diagram is opgebouwd.'), { doel:4 }),
+        Object.assign(keuze(`Wat neem je in het diagram van ${S12[m].naam} waar?`, [
+          optie('Tijdens de faseovergang blijft de temperatuur niet op één waarde staan, maar loopt hij langzaam op.', true),
+          optie('Er is één vlak stuk, net als bij water.', false, 'Vergelijk het diagram nog eens met dat van water: bij water staat de lijn tijdens de overgang echt horizontaal.'),
+          optie('De temperatuur daalt tijdens de faseovergang.', false, 'Dat neem je niet waar; je verwarmt het monster. Let op de helling van de lijn.'),
+          optie('Er is helemaal geen faseovergang.', false, 'Er is er wel één: kijk waar de lijn opeens veel minder steil loopt.')],
+          { hint:'Let op de helling van de lijn tijdens de faseovergang.' }), { doel:4 }),
+        Object.assign(keuze(`Wat kun je hieruit afleiden over ${S12[m].naam}?`, [
+          optie('Het is een mengsel: het heeft geen vast ' + (m === 'glas' ? 'smeltpunt' : 'kookpunt') + ', maar een ' + (m === 'glas' ? 'smelttraject' : 'kooktraject') + '.', true),
+          optie('Het is één stof met een heel breed ' + (m === 'glas' ? 'smeltpunt' : 'kookpunt') + '.', false, 'Eén stof heeft één temperatuur waarbij de overgang gebeurt. "Breed" bestaat daar niet; dan spreek je van een traject, en dat hoort bij een mengsel.'),
+          optie('Het is één stof die langzaam ontleedt.', false, 'Bij ontleden ontstaan er andere stoffen. Hier blijft de stof dezelfde; alleen de fase verandert.'),
+          optie('Het is een mengsel, want je kunt het verwarmen.', false, 'Elke stof kun je verwarmen. De reden zit in het verloop van de temperatuur tijdens de overgang.')],
+          { uitleg:'Eén stof heeft een punt, een mengsel een traject.' }), { doel:4 }),
+      ] });
+    /* 6. Fase bij een temperatuur + kelvin */
+    const kstof = kies([{ n:'jodium', smp:114, kp:184 }, { n:'water', smp:0, kp:100 }, { n:'ethanol (alcohol)', smp:-114, kp:78 }]);
+    const temps = schudA([kstof.smp - 40, (kstof.smp + kstof.kp) / 2, kstof.kp + 50]).map(x => Math.round(x / 2) * 2);
+    uit.push({ titel:'Welke fase bij welke temperatuur?', vraag:`<b>${kstof.n}</b> heeft een smeltpunt van ${kstof.smp} °C en een kookpunt van ${kstof.kp} °C.`,
+      stappen:[
+        Object.assign(selectsStap('In welke fase is de stof bij deze temperaturen?',
+          temps.map(T => ({ lab:T + ' °C:', opties:['vast', 'vloeibaar', 'gas'], goed:T < kstof.smp ? 'vast' : T < kstof.kp ? 'vloeibaar' : 'gas' })),
+          { vast:true, hint:'Ligt de temperatuur onder het smeltpunt, tussen smeltpunt en kookpunt, of erboven?' }), { doel:1 }),
+        Object.assign(getalStap(`Reken het kookpunt van ${kstof.n} om naar kelvin.`, kstof.kp + 273,
+          { tol:1, dec:0, eenheid:'K', hint:'T (in K) = T (in °C) + 273.',
+            extra: x => Math.abs(x - (kstof.kp - 273)) < 2 ? 'Je hebt 273 afgetrokken in plaats van opgeteld.' : null }), { doel:5 }),
+        Object.assign(getalStap('Een oven staat op 525 K. Hoeveel graden Celsius is dat?', 252,
+          { tol:1, dec:0, eenheid:'°C', hint:'Van kelvin naar graden Celsius trek je 273 af.' }), { doel:5 }),
+      ] });
+    /* ster */
+    uit.push(diagOpdr12(kies(DIAG12), true));
+    return uit;
+  },
+  maakExit(){
+    const d = kies(DIAG12), o = kies(OVERG), sit = kies(SITUATIES);
+    return [
+      diagOpdr12(d),
+      { titel:'Faseovergangen', vraag:'Twee korte vragen over faseovergangen.',
+        stappen:[
+          Object.assign(keuze(sit.t + '<br>Welke faseovergang neem je hier waar?', OVERGNAMEN.map(n => optie(n, n === sit.g)), { vast:true }), { doel:2 }),
+          Object.assign(selectsStap(`Bij de overgang ${FASENAAM[o.van]} → ${FASENAAM[o.naar]}:`,
+            [{ lab:'de naam is:', opties:OVERGNAMEN, goed:o.n }, { lab:'de stof:', opties:['neemt warmte op', 'staat warmte af'], goed:o.w }], {}), { doel:2 }),
+        ] },
+      { titel:'Van kelvin naar fase', vraag:'Een stof heeft een smeltpunt van 353 K en een kookpunt van 491 K.',
+        stappen:[
+          Object.assign(getalStap('Hoeveel graden Celsius is het smeltpunt?', 80, { tol:1, dec:0, eenheid:'°C' }), { doel:5 }),
+          Object.assign(keuze('In welke fase is deze stof bij 150 °C?', [
+            optie('vloeibaar', true), optie('vast', false), optie('gas', false), optie('vast en vloeibaar tegelijk', false)], { vast:true }), { doel:1 }),
+        ] },
+    ];
+  },
+});
+
+/* ---------------------------------------------------------------------
+   § 1.3 — opdrachten
+   --------------------------------------------------------------------- */
+const RHOKAST = [['goud', 19.3], ['ijzer', 7.87], ['koper', 8.96], ['jodium', 4.93], ['krijt', 2.7], ['zand', 2.6], ['keukenzout', 2.16], ['suiker', 1.59], ['water', 1.00], ['slaolie', 0.92], ['kaarsvet', 0.92], ['ethanol (alcohol)', 0.79], ['wasbenzine', 0.70], ['kurk', 0.24]];
+const rekenRho = (m, V) => `dichtheid = ${breuk('m', 'V')} = ${breuk(nl(m, 2) + ' g', nl(V, 2) + ' cm³')} = ${nl(m / V, 2)} g/cm³`;
+
+Object.assign(wpVan('dichtheid'), {
+  voorbeeldOpdr:{
+    vraag:'<b>De ring.</b> Een goudsmid weegt een ring: 9,65 g. Daarna doet hij de ring in een maatcilinder met 20,0 mL water. Het water stijgt tot 20,5 mL.',
+    stappen:[
+      '<b>Het volume van de ring.</b> Het water stijgt van 20,0 mL naar 20,5 mL. Die stijging is het volume van de ring: 20,5 mL − 20,0 mL = 0,5 mL, en dat is 0,5 cm³.',
+      '<b>De dichtheid.</b> ' + rekenRho(9.65, 0.50),
+      '<b>Welke stof?</b> In de voorraadkast heeft goud een dichtheid van 19,3 g/cm³. Dat komt overeen: de ring kan van goud zijn.',
+      '<b>Let op.</b> "Kan van goud zijn" is niet hetzelfde als "is van goud". Er bestaan veel meer stoffen dan die in de kast staan, en een mengsel van metalen kan ook op 19,3 g/cm³ uitkomen. Met meer stofeigenschappen weet je het zekerder.'] },
+  maakSerie(){
+    const uit = [];
+    /* 1. Uit de les: volume en dichtheid van de ring */
+    uit.push({ titel:'Uit de les: de ring van de koopman', vraag:'Onderzoek <b>de ring van de koopman</b> in de werkplaats bovenaan.',
+      stappen:[
+        Object.assign(simStap('Doe de ring in de maatcilinder.',
+          w => w.vw !== 0 ? 'Kies eerst de ring van de koopman.' : w.erin ? true : 'Klik op "in de maatcilinder doen".'), { doel:1 }),
+        Object.assign(getalStap('Hoe groot is het volume van de ring?', 0.50, { tol:0.03, dec:2, eenheid:'cm³',
+          hint:'Trek het volume zonder de ring af van het volume met de ring erin.',
+          extra: x => Math.abs(x - 20.5) < .2 ? 'Dat is het volume van het water mét de ring erin. Hoeveel is het water gestegen?' : null,
+          antwoord:'20,5 mL − 20,0 mL = 0,5 mL = 0,50 cm³' }), { doel:1 }),
+        Object.assign(getalStap('Bereken de dichtheid van de ring.', 19.3, { tol:0.4, dec:1, eenheid:'g/cm³',
+          hint:'dichtheid = ' + breuk('m', 'V') + ', met de massa van de balans en het volume dat je net bepaald hebt.',
+          antwoord:rekenRho(9.65, 0.50) }), { doel:2 }),
+        Object.assign(keuze('Wat kun je hieruit afleiden?', [
+          optie('De ring kan van goud zijn: goud heeft dezelfde dichtheid.', true),
+          optie('De ring is zeker van goud.', false, 'Dat gaat te ver. Er bestaan veel meer stoffen dan die in de voorraadkast staan, en ook een mengsel van metalen kan op deze dichtheid uitkomen.'),
+          optie('De ring is zeker niet van goud.', false, 'De dichtheid komt juist precies overeen met die van goud. Zoek goud op in de 🗄 voorraadkast.'),
+          optie('Daar kun je niets over zeggen: dichtheid is geen stofeigenschap.', false, 'Dichtheid is wel degelijk een stofeigenschap: hij is voor elk monster van die stof hetzelfde.')],
+          { hint:'Zoek de dichtheid van goud op in de 🗄 voorraadkast.' }), { doel:3 }),
+      ] });
+    /* 2. Een tweede voorwerp herkennen */
+    const i2 = kies([1, 2]), v2 = V13[i2];
+    uit.push({ titel:'Welke stof is dit?', vraag:`Onderzoek <b>${v2.naam}</b> in de werkplaats bovenaan.`,
+      stappen:[
+        Object.assign(simStap('Bepaal de massa en het volume in de werkplaats.',
+          w => w.vw !== i2 ? `Kies eerst ${v2.naam}.` : w.erin ? true : 'Doe het voorwerp in de maatcilinder.'), { doel:1 }),
+        Object.assign(getalStap('Bereken de dichtheid.', v2.m / v2.V, { tol:0.2, dec:2, eenheid:'g/cm³',
+          hint:'dichtheid = ' + breuk('m', 'V'), antwoord:rekenRho(v2.m, v2.V) }), { doel:2 }),
+        Object.assign(keuze('Welke stof uit de voorraadkast past hierbij?',
+          schudA(['goud', 'koper', 'ijzer', 'jodium']).map(n => optie(n, Math.abs((RHOKAST.find(r => r[0] === n)[1]) - v2.m / v2.V) < 0.2,
+            'Zoek deze stof op in de 🗄 voorraadkast en vergelijk zijn dichtheid met wat je hebt berekend.')),
+          { vast:true, hint:'Open de 🗄 voorraadkast en zoek de stof met deze dichtheid.' }), { doel:3 }),
+      ] });
+    /* 3. Eenheden */
+    uit.push({ titel:'Eenheden van dichtheid', vraag:'Dezelfde dichtheid kun je op verschillende manieren opschrijven.',
+      stappen:[
+        Object.assign(selectsStap('Is dit gelijk aan 2,16 g/cm³?',
+          [{ lab:'2,16 g/mL:', opties:['ja, precies hetzelfde', 'nee, dat is iets anders'], goed:'ja, precies hetzelfde', fb:{ 'nee, dat is iets anders':'1 mL is per afspraak precies 1 cm³. De twee eenheden zijn dus hetzelfde.' } },
+           { lab:'2,16 kg/L:', opties:['ja, precies hetzelfde', 'nee, dat is iets anders'], goed:'ja, precies hetzelfde', fb:{ 'nee, dat is iets anders':'Je maakt de massa 1000× groter (g → kg) en het volume ook (cm³ → L). Die twee vallen tegen elkaar weg.' } },
+           { lab:'2,16 g cm⁻³:', opties:['ja, precies hetzelfde', 'nee, dat is iets anders'], goed:'ja, precies hetzelfde', fb:{ 'nee, dat is iets anders':'Dit is alleen een andere schrijfwijze voor g/cm³. Je komt hem in tabellen tegen.' } },
+           { lab:'2,16 g/L:', opties:['ja, precies hetzelfde', 'nee, dat is iets anders'], goed:'nee, dat is iets anders', fb:{ 'ja, precies hetzelfde':'Hier maak je alleen het volume 1000× groter, en de massa niet. Dan krijg je een heel andere waarde.' } }],
+          { vast:true, hint:'Kijk of de massa én het volume met dezelfde factor veranderen.' }), { doel:2 }),
+        Object.assign(getalStap('Een blokje van een stof met een dichtheid van 2,16 g/cm³ heeft een volume van 25,0 cm³. Bereken de massa.', 54.0,
+          { tol:0.6, dec:1, eenheid:'g', hint:'massa = dichtheid × volume',
+            antwoord:'massa = 2,16 g/cm³ × 25,0 cm³ = 54,0 g' }), { doel:2 }),
+      ] });
+    /* 4. Volume terugrekenen */
+    const mm = kies([[11.1, 'goud', 19.3], [78.7, 'ijzer', 7.87], [17.9, 'koper', 8.96]]);
+    uit.push({ titel:'Terugrekenen', vraag:`Je hebt ${nl(mm[0], 1)} g ${mm[1]}.`,
+      stappen:[
+        Object.assign(getalStap(`Bereken het volume van dit stuk ${mm[1]}.`, mm[0] / mm[2],
+          { tol:0.08, dec:2, eenheid:'cm³', hint:'Uit dichtheid = ' + breuk('m', 'V') + ' volgt: V = ' + breuk('m', 'dichtheid'),
+            antwoord:`V = ${breuk('m', 'dichtheid')} = ${breuk(nl(mm[0], 1) + ' g', nl(mm[2], 2) + ' g/cm³')} = ${nl(mm[0] / mm[2], 2)} cm³` }), { doel:2 }),
+        Object.assign(keuze('Je hebt twee stukken van deze stof: een klein stukje en een groot stuk. Wat geldt voor de dichtheid?', [
+          optie('Die is bij allebei hetzelfde: de dichtheid is een stofeigenschap.', true),
+          optie('Het grote stuk heeft een grotere dichtheid, want het is zwaarder.', false, 'Het grote stuk heeft inderdaad een grotere massa, maar ook een groter volume. In de breuk ' + breuk('m', 'V') + ' vallen die tegen elkaar weg.'),
+          optie('Het kleine stukje heeft een grotere dichtheid, want het is compacter.', false, 'Even compact: het is dezelfde stof. De deeltjes zitten in allebei de stukken even dicht op elkaar.'),
+          optie('Dat hangt af van de vorm van het stuk.', false, 'De vorm doet er niet toe. Een ring en een blokje van dezelfde stof hebben dezelfde dichtheid.')],
+          { uitleg:'Massa en volume horen bij het monster, de dichtheid hoort bij de stof.' }), { doel:3 }),
+      ] });
+    /* 5. Drijven, zweven of zinken */
+    const vlk = kies([0, 2]);
+    uit.push({ titel:'Drijven, zweven of zinken', vraag:`Zet de bak in de werkplaats bovenaan op <b>${VL13[vlk].naam}</b> (dichtheid ${nl(VL13[vlk].rho, 2)} g/cm³).`,
+      stappen:[
+        Object.assign(simStap(`Kies ${VL13[vlk].naam} in de bak en probeer de verschillende voorwerpen uit.`,
+          w => w.vl !== vlk ? `Kies eerst ${VL13[vlk].naam}.` : w.gemeten.size >= 2 ? true : 'Bekijk minstens twee verschillende voorwerpen.'), { doel:4 }),
+        Object.assign(selectsStap(`Wat doen deze voorwerpen in ${VL13[vlk].naam}?`,
+          [0, 3, 4].map(i => ({ lab:V13[i].naam + ` (dichtheid ${nl(V13[i].m / V13[i].V, 2)} g/cm³):`, opties:['drijft', 'zweeft', 'zinkt'],
+            goed: Math.abs(V13[i].m / V13[i].V - VL13[vlk].rho) < 0.015 ? 'zweeft' : (V13[i].m / V13[i].V < VL13[vlk].rho ? 'drijft' : 'zinkt'),
+            fb:{ 'drijft':'Vergelijk de twee dichtheden nog eens: welke is groter?', 'zinkt':'Vergelijk de twee dichtheden nog eens: welke is groter?', 'zweeft':'Zweven gebeurt alleen als de dichtheden precies gelijk zijn.' } })),
+          { vast:true, hint:'Vergelijk de dichtheid van het voorwerp met die van de vloeistof.' }), { doel:4 }),
+      ] });
+    /* ster: gas en deeltjesmodel */
+    uit.push({ titel:'Waarom heeft een gas zo\'n kleine dichtheid?', ster:true,
+      vraag:'Waterdamp heeft bij 100 °C een dichtheid van ongeveer 0,0006 g/cm³. Water heeft een dichtheid van 1,00 g/cm³. Bekijk de loep in de werkplaats bovenaan.',
+      stappen:[
+        Object.assign(keuze('Welke uitleg past bij het verschil?', [
+          optie('In een gas zitten de deeltjes veel verder uit elkaar, dus zit er in hetzelfde volume veel minder massa.', true),
+          optie('De deeltjes in een gas zijn veel lichter geworden.', false, 'Bij een faseovergang blijft de stof dezelfde stof: het zijn nog steeds dezelfde deeltjes, met dezelfde massa.'),
+          optie('De deeltjes in een gas zijn kleiner geworden.', false, 'De deeltjes zelf veranderen niet. Wat verandert is de afstand ertussen.'),
+          optie('In een gas bewegen de deeltjes sneller, en daardoor wegen ze minder.', false, 'Sneller bewegen klopt, maar daar verandert de massa niet door. Let op de afstand tussen de deeltjes.')],
+          { hint:'Vergelijk in de loep hoeveel deeltjes er in hetzelfde stukje ruimte passen.' }), { doel:5 }),
+        Object.assign(keuze('Water zet bij het bevriezen juist uit: ijs drijft op water. Wat kun je hieruit afleiden?', [
+          optie('IJs heeft een kleinere dichtheid dan water.', true),
+          optie('IJs heeft een grotere dichtheid dan water.', false, 'Dan zou het juist zinken. Wat geldt er voor een voorwerp dat drijft?'),
+          optie('IJs en water hebben dezelfde dichtheid.', false, 'Dan zou het ijs zweven: het zou precies tussen de bodem en het oppervlak blijven hangen.'),
+          optie('IJs is een andere stof dan water.', false, 'Het is dezelfde stof in een andere fase. De dichtheid van een stof hangt wel van de fase af.')],
+          { uitleg:'De dichtheid van een stof hangt af van de fase.' }), { doel:4 }),
+      ] });
+    return uit;
+  },
+  maakExit(){
+    const r = kies([['goud', 19.3, 0.80], ['ijzer', 7.87, 2.00], ['koper', 8.96, 1.50], ['keukenzout', 2.16, 5.00]]);
+    const m = +(r[1] * r[2]).toFixed(2), cil = +(20.0 + r[2]).toFixed(1);
+    const vl = kies(VL13);
+    return [
+      { titel:'Een onbekend voorwerp', vraag:`Een voorwerp weegt ${nl(m, 2)} g. Je doet het in een maatcilinder met 20,0 mL water; het water stijgt tot ${nl(cil, 1)} mL.`,
+        stappen:[
+          Object.assign(getalStap('Bereken de dichtheid van het voorwerp.', r[1], { tol:Math.max(0.1, r[1] * .03), dec:2, eenheid:'g/cm³',
+            antwoord:rekenRho(m, r[2]) }), { doel:2 }),
+          Object.assign(keuze('Welke stof uit de voorraadkast past hierbij?',
+            schudA([r[0], ...kiesN(RHOKAST.filter(x => x[0] !== r[0] && x[0] !== 'kaarsvet').map(x => x[0]), 4)]).map(n => optie(n, n === r[0],
+              'Zoek deze stof op in de 🗄 voorraadkast: zijn dichtheid past niet bij wat je hebt berekend.')), { vast:true }), { doel:3 }),
+        ] },
+      { titel:'Rekenen met de dichtheid', vraag:'Een stuk ijzer heeft een volume van 12,0 cm³. IJzer heeft een dichtheid van 7,87 g/cm³.',
+        stappen:[
+          Object.assign(getalStap('Bereken de massa van dit stuk ijzer.', 94.4, { tol:1.2, dec:1, eenheid:'g',
+            antwoord:'massa = 7,87 g/cm³ × 12,0 cm³ = 94,4 g' }), { doel:2 }),
+          Object.assign(getalStap('Van dezelfde stof neem je nu een stuk van 47,2 g. Bereken het volume.', 6.0, { tol:0.3, dec:1, eenheid:'cm³',
+            antwoord:`V = ${breuk('m', 'dichtheid')} = ${breuk('47,2 g', '7,87 g/cm³')} = 6,00 cm³` }), { doel:2 }),
+        ] },
+      { titel:'Drijven of zinken', vraag:`Je legt een blokje van een stof met een dichtheid van 0,85 g/cm³ in ${vl.naam} (dichtheid ${nl(vl.rho, 2)} g/cm³).`,
+        stappen:[
+          Object.assign(keuze('Wat gebeurt er?', ['drijft', 'zweeft', 'zinkt'].map(t => optie(t,
+            Math.abs(0.85 - vl.rho) < 0.015 ? t === 'zweeft' : (0.85 < vl.rho ? t === 'drijft' : t === 'zinkt'))), { vast:true }), { doel:4 }),
+          Object.assign(keuze('Je zaagt het blokje doormidden en legt één helft in dezelfde vloeistof. Wat gebeurt er nu?', [
+            optie('Precies hetzelfde: de dichtheid van de stof verandert niet.', true),
+            optie('Het halve blokje drijft, ook als het hele blokje zonk.', false),
+            optie('Het halve blokje zinkt, ook als het hele blokje dreef.', false),
+            optie('Het halve blokje zweeft.', false)], { vast:true }), { doel:3 }),
+        ] },
+    ];
+  },
+});
+
 Object.assign(wpVan('soorten'), {
   voorbeeldOpdr: { vraag:'<b>Monster.</b> Je schudt fijngemalen koffie door koud water. Het mengsel is troebel en bruin. Na tien minuten ligt het koffiedik op de bodem; de vloeistof erboven is bruin en helder.',
     stappen:[
@@ -2884,6 +3913,7 @@ document.getElementById('kastknop').onclick = () => document.getElementById('kas
 document.getElementById('inleverknop').onclick = () => { renderInlever(); document.getElementById('inlever').classList.toggle('open'); };
 renderKast();
 (function(){ const p = new URLSearchParams(location.search); if (p.get('niveau') === '4V') document.querySelector('.niveau button[data-n="4V"]').click(); })();
+WP.forEach(w => { if (STEDEN[w.id]){ w.nr = STEDEN[w.id][1]; w.par = STEDEN[w.id][1]; } });
 open(0);
 requestAnimationFrame(lus);
 if (new URLSearchParams(location.search).has('testmodus')) window.__sc = { WP, PER, TAB, curP, exitP, renderPaneel, open, maakCode, get actief(){ return actief; }, LOG: () => LOG };
