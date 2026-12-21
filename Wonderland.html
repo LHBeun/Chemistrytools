@@ -23,7 +23,7 @@ button{font-family:inherit}
 
 /* ---------- zijbalk ---------- */
 aside{background:var(--nacht);color:var(--nachttekst);padding:26px 18px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;overflow-y:auto}
-@media (max-height:820px){aside{padding:14px 14px}aside .sub{margin-bottom:10px}aside nav a{padding:5px 10px;margin-bottom:1px;font-size:13.5px}aside .voet{gap:5px;padding-top:8px}aside .voet button{padding:5px 10px}}
+aside .voet .twee{display:grid;grid-template-columns:1fr 1fr;gap:6px}aside .voet .twee button{text-align:center}
 aside h1{font-family:var(--serif);font-size:23px;color:#fff;font-weight:600;line-height:1.2}
 aside .sub{font-size:12.5px;color:#8aa0b3;margin:4px 0 22px}
 aside nav a{display:flex;gap:11px;align-items:center;padding:8px 10px;border-radius:9px;font-size:14px;margin-bottom:3px;color:#b9c7d3;cursor:pointer;user-select:none;line-height:1.3}
@@ -46,6 +46,7 @@ aside .voet button.voortgang{border-color:#6fae84;color:#cfe9d6}
 aside .voet button.lees{border-color:#8aa0b3;color:#e3ecf3;display:none}
 aside .voet button.lees.aan{display:block}
 aside .voet button.lees.bezig{background:#3a5a7a}
+@media (max-height:900px){aside{padding:14px 14px}aside .sub{margin-bottom:8px}aside nav a{padding:4px 10px;margin-bottom:1px;font-size:13.5px}aside nav a small{display:none}aside nav a i{width:22px;height:22px;font-size:11px}aside .voet{gap:5px;padding-top:8px}aside .voet button{padding:5px 10px;font-size:12.5px}aside .voet .klein{font-size:11px}aside .voet .klein span{display:none}}
 
 /* ---------- werkplaats ---------- */
 .wp{display:grid;grid-template-columns:minmax(420px,1fr) minmax(340px,420px);min-height:100vh}
@@ -277,9 +278,8 @@ body.beamer .formule{font-size:25px}
       <button id="voortgangknop" class="voortgang">Mijn voortgang</button>
       <button id="inleverknop" class="inlever">Inleveren: maak je code</button>
       <button id="leesknop" class="lees">🔊 Voorlezen staat aan</button>
-      <button id="beamerknop">Beamerstand</button>
-      <button id="resetknop">Voortgang wissen</button>
-      <div class="klein">Negen lessen door Wonderland. Teken in je schrift; het boekje is voor extra oefening. <a id="docentlink">Docent</a></div>
+      <div class="twee"><button id="beamerknop">Beamerstand</button><button id="resetknop">Voortgang wissen</button></div>
+      <div class="klein"><span>Negen lessen door Wonderland. Teken in je schrift; het boekje is voor extra oefening. </span><a id="docentlink">Docent</a></div>
     </div>
   </aside>
   <main id="main"></main>
@@ -319,8 +319,8 @@ const echt = e => e.length === 10 && e[9] === zegel(e);
 function bewaarLog(){ if (LOG.ev.length > 4000) LOG.ev = LOG.ev.slice(-4000); try { localStorage.setItem(LOGKEY, JSON.stringify(LOG)); } catch (e){} }
 /* gebeurtenis: [tijd s, werkplaats-id, serie, opdracht, stap, soort, invoer, goed 1/0, melding]
    soort: c controleer · h hint · a antwoord getoond · v typfout (telt niet als poging) · p plakken · x activiteit */
-function logEv(w, p, k, soort, invoer, ok, msg){
-  voegToe([Math.round((Date.now() - LOG.t0) / 1000), w.id, p.sid, p.idx, k, soort, invoer == null ? '' : String(invoer).slice(0, 160), ok ? 1 : 0, kaal(msg).slice(0, 160)]);
+function logEv(w, p, k, soort, invoer, ok, msg, idx){
+  voegToe([Math.round((Date.now() - LOG.t0) / 1000), w.id, p.sid, idx == null ? p.idx : idx, k, soort, invoer == null ? '' : String(invoer).slice(0, 160), ok ? 1 : 0, kaal(msg).slice(0, 160)]);
   bewaarLog();
 }
 /* context van een serie: per opdracht [titel, vraag, ster, [stapvragen], leerdoel, [leerdoel per stap]] */
@@ -482,7 +482,7 @@ function controleerItem(it, waarde){
   if (it.type === 'getal'){
     const t = String(waarde || '').trim(); if (!t) return { wacht: true, msg: 'Vul eerst een getal in.' };
     const g = getalHeel(t); if (g == null) return { typ: 'typ alleen het getal, zonder letters of eenheid.', invoer: t };
-    const ok = it.antw.map(String).includes(g);
+    const ok = it.antwH != null ? hashStr(it.hz + '|' + g) === it.antwH : it.antw.map(String).includes(g);
     return { ok, invoer: g, msg: ok ? '' : (gerichteFout(it, g) || it.hint || '') };
   }
   if (it.type === 'naam'){
@@ -491,6 +491,9 @@ function controleerItem(it, waarde){
     const w = normNaam(ruw);
     if (it.geenSpatie && /\S\s+\S/.test(ruw)) return { ok: false, invoer: ruw, msg: 'Bijna: de naam van een ester schrijf je als één woord, zonder spatie.' };
     const antw = it.antw.map(normNaam);
+    /* vormfout: koppeltekens en komma's op de verkeerde plek, maar de naam klopt verder wel */
+    const vorm = w.replace(/(\d)[.\-](\d)/g, '$1,$2').replace(/([a-z])-([a-z])/g, '$1$2').replace(/([a-z])(\d)/g, '$1-$2').replace(/(\d)([a-z])/g, '$1-$2');
+    if (vorm !== w && !antw.includes(w) && (antw.includes(vorm) || antw.some(a => sleutel(a) === sleutel(vorm)))) return { typ: 'schrijf plaatsnummers met een komma ertussen en een koppelteken eromheen, en de zijtak vast aan de stam: <code>2,3-dimethylpentaan</code>, <code>but-2-een</code>.', invoer: ruw };
     if (antw.includes(w)){
       const noot = it.goedMaar && Object.keys(it.goedMaar).find(k => normNaam(k) === w);
       return { ok: true, invoer: ruw, msg: '', noot: noot ? it.goedMaar[noot] : '' };
@@ -540,9 +543,11 @@ function controleerItem(it, waarde){
   }
   return { ok: false, invoer: '', msg: '' };
 }
+/* exit-antwoorden staan alleen als hash in de inhoud; voor de weergave zoeken we het getal terug */
+function getalUitHash(it){ for (let n = 0; n <= 400; n++) if (hashStr(it.hz + '|' + n) === it.antwH) return String(n); return '?'; }
 /* het juiste antwoord, netjes weergegeven */
 function antwoordHTML(it){
-  if (it.type === 'getal') return `<b>${esc(it.antw[0])}</b>`;
+  if (it.type === 'getal') return `<b>${esc(it.antw ? it.antw[0] : getalUitHash(it))}</b>`;
   if (it.type === 'naam') return `<b>${esc(it.antw[0])}</b>`;
   if (it.type === 'formule') return `<b>${mooiFormule(it.antw[0])}</b>`;
   if (it.type === 'kies' && it.enkel) return `<b>${esc(it.antw[0])}</b>`;
@@ -558,10 +563,10 @@ const invoerTekst = (it, w) => it.type === 'vergelijking' ? w.join(',') : it.typ
    ===================================================================== */
 const DOELEN = {
   1: { doelen: ['Ik kan aan de molecuulformule zien of een stof een alkaan, alkeen of alkyn is, en de naam van een onvertakt alkaan geven.',
-        'Ik kan een structuurformule lezen en aanvullen: het aantal H-atomen en de molecuulformule afleiden, ook als de H-atomen niet getekend zijn.',
-        'Ik kan de reactievergelijking van een volledige verbranding kloppend maken.'],
-       labels: [['stofklasse', 'alkaan, alkeen of alkyn aan de formule zien'], ['structuurformule lezen', 'H-atomen tellen, molecuulformule afleiden'], ['verbranding', 'vergelijking kloppend maken']],
-       van: { h1:1, h3:2, h4:1, h6:2, h7:3, h8:2 }, ster: [2, 1], exit: [2, 2, 2, 1] },
+        'Ik kan een structuurformule lezen en aanvullen: het aantal H-atomen afleiden, ook als de H-atomen niet getekend zijn.',
+        'Ik kan de reactievergelijking van een volledige verbranding kloppend maken en uit de verbrandingsproducten de molecuulformule van de brandstof afleiden.'],
+       labels: [['stofklasse', 'alkaan, alkeen of alkyn aan de formule zien'], ['structuurformule lezen', 'H-atomen tellen bij een tekening'], ['verbranding', 'kloppend maken, formule uit de producten']],
+       van: { h1:1, h3:2, h4:1, h6:2, h7:3, h8:3 }, ster: [2, 1], exit: [2, 2, 2, 1] },
   2: { doelen: ['Ik kan een vertakt alkaan systematisch benoemen: langste keten, laagste plaatsnummers, zijtakken alfabetisch.',
         'Ik kan uit een naam met plaatsnummers de juiste structuurformule kiezen, ook bij een dubbele of drievoudige binding.',
         'Ik kan bij het kraken van een alkaan de molecuulformule en de naam van de producten afleiden.'],
@@ -592,14 +597,14 @@ const DOELEN = {
        labels: [['carbonzuur en amine', 'herkennen en benoemen'], ['structuur en isomeren', 'met −COOH of −NH₂'], ['oxidatie tot zuur', 'herkennen en kloppend maken']],
        van: { h1:1, h2:1, h3:1, h4:2, h5:2, h6:2, h7:3, h8:3 }, ster: [2], exit: [2, 1, 1, 2] },
   8: { doelen: ['Ik kan een ester herkennen en systematisch benoemen (alkyl + alkanoaat, als één woord).',
-        'Ik kan bij een estervorming de beginstoffen, de structuur en de molecuulformule van de ester afleiden.',
-        'Ik kan bij de hydrolyse van een ester het alkanol en het zuur afleiden.'],
-       labels: [['esters benoemen', 'alkylalkanoaat'], ['estervorming', 'beginstoffen en ester'], ['hydrolyse', 'ester naar alkanol en zuur']],
-       van: { h1:1, h2:1, h3:1, h4:2, h5:2, h6:2, h7:2, h8:3 }, ster: [2], exit: [2, 3, 2, 2] },
-  9: { doelen: ['Ik kan reactietypen (kraken, additie, substitutie, oxidatie) herkennen aan de reactievergelijking.',
+        'Ik kan bij een ester de beginstoffen (alkanol en zuur) afleiden en andersom, ook bij hydrolyse.',
+        'Ik kan de structuur en de molecuulformule van een ester afleiden en het aantal atomen tellen.'],
+       labels: [['esters benoemen', 'alkylalkanoaat'], ['beginstoffen en ester', 'alkanol + zuur ↔ ester, ook hydrolyse'], ['ester tekenen en tellen', 'structuur, molecuulformule, aantal atomen']],
+       van: { h1:1, h2:1, h3:1, h4:2, h5:3, h6:3, h7:3, h8:2 }, ster: [3], exit: [3, 2, 3, 2] },
+  9: { doelen: ['Ik kan reactietypen (kraken, additie, substitutie, oxidatie) herkennen aan de reactievergelijking en gebruiken om een onbekende stof te identificeren.',
         'Ik kan namen, structuurformules en isomeren van alle stofklassen uit dit hoofdstuk door elkaar herkennen.'],
-       labels: [['reactietypen', 'kraken, additie, substitutie, oxidatie'], ['alles door elkaar', 'namen, structuren, isomeren']],
-       van: { h7:1, h2:2, h4:2, h5:2, h6:2, h8:2 }, ster: [2], exit: [2, 2, 2, 2] },
+       labels: [['reactietypen', 'herkennen en gebruiken'], ['alles door elkaar', 'namen, structuren, isomeren']],
+       van: { h7:1, h2:2, h4:2, h5:2, h6:2, h8:1 }, ster: [2], exit: [2, 2, 2, 2] },
 };
 const STAMMEN = ['meth', 'eth', 'prop', 'but', 'pent', 'hex', 'hept', 'oct', 'non', 'dec'];
 const stammenHTML = () => `<div class="stammen">${STAMMEN.map((s, i) => `<span>${s}-<small>${i + 1} C</small></span>`).join('')}</div>`;
@@ -668,18 +673,20 @@ INHOUD.lessen.forEach(L => {
     L.ster.forEach((g, i) => serie.push({ soort: 'ster', ster: true, item: Object.assign({ type: 'getal', antw: [String(g.antw)], verhaal: g.tekst, vraag: g.vraag, hint: g.hint, fouten: g.hints, formule: g.formule, structuur: g.structuur, skelet: g.skelet, structuren: g.structuren }), titel: g.extra ? '★ De schatkist' : '★ Het gouden slot', vraag: g.vraag, doel: D.ster[i] || 0 }));
     return serie;
   };
-  w.exitSerie = () => L.exit.map((v, i) => ({ soort: 'exit', item: Object.assign({ type: 'getal', antw: [String(v.antw)], verhaal: v.tekst, vraag: v.vraag, hint: v.hint, fouten: v.hints, formule: v.formule, structuur: v.structuur, skelet: v.skelet, structuren: v.structuren }), titel: 'Codevraag ' + (i + 1), vraag: v.vraag, doel: (D.exit || [])[i] || 0 }));
+  w.exitSerie = () => L.exit.map((v, i) => ({ soort: 'exit', item: Object.assign({ type: 'getal', antwH: v.antwH, hz: v.hz, verhaal: v.tekst, vraag: v.vraag, hint: v.hint, fouten: v.hints, formule: v.formule, structuur: v.structuur, skelet: v.skelet, structuren: v.structuren }), titel: 'Codevraag ' + (i + 1), vraag: v.vraag, doel: (D.exit || [])[i] || 0 }));
   WPS.push(w);
 });
 
 /* lopende series bewaren, zodat herladen de voortgang niet wist (en het exit-ticket niet opnieuw kan) */
 const SERKEY = OPSLAG + '-series-v1';
-function bewaarSeries(){ let o = {}; try { o = JSON.parse(localStorage.getItem(SERKEY)) || {}; } catch (e){} for (const [k, p] of Object.entries(PER_WP)) o[k] = { kc: STAAT.klascode || '', nr: p.nr, sid: p.sid, idx: p.idx, st: p.st, fase: p.fase, om: p.om, schat: p.schat, exit: !!p.exit, extra: p.extra || [] }; try { localStorage.setItem(SERKEY, JSON.stringify(o)); } catch (e){} }
-function wisSeries(){ try { localStorage.removeItem(SERKEY); } catch (e){} }
+function bewaarSeries(){ let o = {}; try { o = JSON.parse(localStorage.getItem(SERKEY)) || {}; } catch (e){} for (const [k, p] of Object.entries(PER_WP)) o[k] = { kc: STAAT.klascode || '', nr: p.nr, sid: p.sid, idx: p.idx, st: p.st, fase: p.fase, om: p.om, schat: p.schat, exit: !!p.exit, extra: p.extra || [], refs: p.serie.every(x => x.ref) ? p.serie.map(x => x.ref) : undefined }; try { localStorage.setItem(SERKEY, JSON.stringify(o)); } catch (e){} }
+function wisSeries(behoudExit){ try { if (!behoudExit){ localStorage.removeItem(SERKEY); return; } const o = JSON.parse(localStorage.getItem(SERKEY)) || {}; for (const k of Object.keys(o)) if (!k.endsWith('#E')) delete o[k]; localStorage.setItem(SERKEY, JSON.stringify(o)); } catch (e){} }
 function herstel(key, maak, extra){
   let o; try { o = (JSON.parse(localStorage.getItem(SERKEY)) || {})[key]; } catch (e){ return false; }
   if (!o || !o.sid) return false;
-  const serie = maak();
+  const w = WPS.find(x => x.id === key.replace(/#E$/, ''));
+  const serie = w && w.zelf ? (o.refs ? o.refs.map(zelfItemVanRef).filter(Boolean) : []) : maak();
+  if (w && w.zelf && serie.length !== (o.refs || []).length) return false;
   /* omweg-opdrachten die eraan hingen opnieuw aanhaken */
   for (const ex of (o.extra || [])){ const it = zoekOmwegItem(key, ex); if (it) serie.push(it); }
   if (!o.st || serie.length !== o.st.length) return false;
@@ -733,6 +740,7 @@ function renderNav(){
 function open(i){
   stopLezen();
   STAAT.wp = i; const w = WPS[i];
+  STAAT.voortgang._wp = w.id; bewaar(STAAT.voortgang);
   STAAT.tab = w.zelf ? 'opd' : (STAAT.voortgang[w.id] && STAAT.voortgang[w.id].gezien ? 'opd' : 'verhaal');
   if (!PER_WP[w.id]) nieuweSerie(w);
   $('#main').innerHTML = `<div class="wp"><section class="tekst" id="tekst"></section><section class="zijkol" id="zijkol"></section></div>`;
@@ -786,7 +794,7 @@ function renderAvontuur(w, p){
     const st = p.st[k], vorige = p.serie.slice(0, k).filter(y => !y.om).pop();
     const kop = x.ster && !(vorige && vorige.ster) ? `<span class="fasekop">★</span>` : '';
     const dicht = x.ster && !padKlaar;
-    return kop + `<span class="dot ${k === p.idx || (p.om && p.om.bron === k) ? 'on' : ''} ${st.klaar ? (st.goed ? 'goed' : 'hulp') : ''} ${x.ster ? 'ster' : ''} ${dicht ? 'dicht' : ''}" data-k="${k}" title="${esc(x.titel)}">${x.ster ? '★' : padIdx.indexOf(k) + 1}</span>`;
+    return kop + `<span class="dot ${k === p.idx || (p.om && p.om.bron === k) ? 'on' : ''} ${st.klaar ? (st.direct ? 'goed' : 'hulp') : ''} ${x.ster ? 'ster' : ''} ${dicht ? 'dicht' : ''}" data-k="${k}" title="${esc(x.titel)}">${x.ster ? '★' : padIdx.indexOf(k) + 1}</span>`;
   }).join('') + `<span class="rechts"><button class="btn g klein" id="opnieuw">Opnieuw doorlopen</button></span></div>`;
   if (p.fase === 'voorbeeld'){ h += renderVoorbeeld(w, p); return h; }
   if (o.ster && !padKlaar){ h += `<div class="kaart"><p class="verhaal">${esc(L.ster[0].intro || 'Er glinstert iets…')}</p><p class="meer">Deze ★-opdracht komt open als je door de deur bent.</p></div>`; return h; }
@@ -823,8 +831,8 @@ function invoerHTML(it, s, p){
     const tekst = it.opties.every(x => x.tekst);
     const svgs = it.opties.map(x => x.volledig ? volledigSVG(x.volledig) : x.skelet ? klein(skeletSVG(x.skelet), 1.6) : x.keten ? ketenSVG(x.keten) : null);
     const maxB = Math.max(1, ...svgs.filter(Boolean).map(x => +x.match(/width="([\d.]+)"/)[1]));
-    const f = Math.min(0.75, 360 / maxB), breed = maxB * f > 200;
-    return (it.enkel ? '' : `<p class="meer">Er kunnen er meer goed zijn.</p>`) + `<div class="opties ${tekst ? 'tekst' : ''}" id="opties" ${breed ? 'style="grid-template-columns:repeat(2,minmax(0,1fr))"' : ''}>${it.opties.map((x, i) => `<div class="optie ${tekst ? 'tekstoptie' : ''}" data-label="${esc(x.label)}">${tekst ? esc(x.tekst) : `<b>${esc(x.label)}</b>` + (svgs[i] ? klein(svgs[i], f) : '')}</div>`).join('')}</div>${knoppen}`;
+    const f = Math.min(0.85, 560 / maxB), br = maxB * f, kol = br > 260 ? 'grid-template-columns:1fr' : br > 170 ? 'grid-template-columns:repeat(2,minmax(0,1fr))' : '';
+    return (it.enkel ? '' : `<p class="meer">Er kunnen er meer goed zijn.</p>`) + `<div class="opties ${tekst ? 'tekst' : ''}" id="opties" ${kol ? `style="${kol}"` : ''}>${it.opties.map((x, i) => `<div class="optie ${tekst ? 'tekstoptie' : ''}" data-label="${esc(x.label)}">${tekst ? esc(x.tekst) : `<b>${esc(x.label)}</b>` + (svgs[i] ? klein(svgs[i], f) : '')}</div>`).join('')}</div>${knoppen}`;
   }
   if (it.type === 'indeling'){
     const lang = it.items.some(f => kaal(f).length > 16);
@@ -837,8 +845,8 @@ function toonMag(s, p){ const n = s.pogingen[0] || 0; return !p.exit && n >= 2 &
 /* afgeronde opdracht: eigen (foute) antwoord blijft zichtbaar naast het goede */
 function klaarHTML(o, s, p){
   const it = o.item;
-  if (s.viaOmweg) return '';
   const mijn = mijnHTML(it, s.mijn);
+  if (s.viaOmweg) return mijn ? `<div class="mijnfout"><span class="mflab">Jouw laatste antwoord</span><span class="mfin">${mijn}</span></div>` : '';
   if (s.goed) return `<div class="antw"><span class="mflab goedlab">Jouw antwoord</span> ${mijn}</div>`;
   return `<div class="mijnfout"><span class="mflab">Jouw antwoord</span><span class="mfin">${mijn || '—'}</span></div><div class="antw"><span class="mflab goedlab">Goed antwoord</span> ${antwoordHTML(it)}</div>`;
 }
@@ -879,37 +887,41 @@ function koppelInvoer(w, p, it){
   const ant = $('#ant');
   if (ant){
     ant.oninput = () => { if (it.type === 'getal') ant.value = ant.value.replace(/[^0-9]/g, ''); const lm = $('#leesmee'); if (lm) lm.innerHTML = ant.value.trim() ? 'Zo lees ik het: <b>' + (it.type === 'formule' ? mooiFormule(normFormule(ant.value)) : esc(normNaam(ant.value))) + '</b>' : ''; };
-    ant.onkeydown = e => { if (e.key === 'Enter') controleer(w, p); };
+    ant.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); controleer(w, p); } };
     setTimeout(() => ant.focus({ preventScroll: true }), 30);
   }
   $$('#opties .optie').forEach(o => o.onclick = () => { o.classList.remove('fout'); const u = o.querySelector('.uitleg'); if (u) u.remove(); if (it.enkel) $$('#opties .optie').forEach(x => x !== o && x.classList.remove('aan')); o.classList.toggle('aan'); });
   $$('#indeling .keuzeknop').forEach(b => b.onclick = () => { const rij = b.closest('.indrij'); rij.classList.remove('fout'); const u = rij.querySelector('.rijhint'); if (u) u.remove(); $$(`#indeling .keuzeknop[data-rij="${b.dataset.rij}"]`).forEach(x => x.classList.remove('aan')); b.classList.add('aan'); });
-  $$('#tekst .coef').forEach((c, i, alle) => { c.oninput = () => { c.value = c.value.replace(/[^0-9]/g, ''); }; c.onkeydown = e => { if (e.key === 'Enter') controleer(w, p); }; if (i === 0) setTimeout(() => c.focus({ preventScroll: true }), 30); });
+  $$('#tekst .coef').forEach((c, i, alle) => { c.oninput = () => { c.value = c.value.replace(/[^0-9]/g, ''); }; c.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); controleer(w, p); } }; if (i === 0) setTimeout(() => c.focus({ preventScroll: true }), 30); });
   const ctl = $('#ctl'); if (ctl) ctl.onclick = () => controleer(w, p);
   const hint = $('#hint'); if (hint) hint.onclick = () => { const s = p.st[p.idx]; s.hint = true; zetFb(s, 'hint', it.hint || 'Lees de vraag nog eens goed en teken de structuur in je schrift.'); logEv(w, p, 0, 'h', '', 0, ''); };
-  const toon = $('#toon'); if (toon) toon.onclick = () => { const s = p.st[p.idx]; s.getoond = true; logEv(w, p, 0, 'a', '', 0, ''); zetFb(s, 'hint', 'Antwoord: ' + antwoordHTML(it)); setTimeout(() => rondAf(w, p, false), 1400); };
+  const toon = $('#toon'); if (toon) toon.onclick = () => { const idx = p.idx, s = p.st[idx]; if (s.klaar || s.bezig) return; s.getoond = true; s.bezig = true; zetUit(); logEv(w, p, 0, 'a', '', 0, ''); zetFb(s, 'hint', 'Antwoord: ' + antwoordHTML(it)); setTimeout(() => rondAf(w, p, false, idx), 1400); };
 }
 function zetFb(s, cls, html){ s.fbClass = 'toon ' + cls; s.fbHTML = html; const fb = $('#fb'); if (fb){ fb.className = 'fb ' + s.fbClass; fb.innerHTML = html; } }
+const zetUit = () => $$('#ant, #ctl, #hint, #toon, #tekst .coef').forEach(e => e.disabled = true);
 function controleer(w, p){
-  const o = p.serie[p.idx], s = p.st[p.idx], it = o.item;
-  if (s.klaar) return;
+  const idx = p.idx, o = p.serie[idx], s = p.st[idx], it = o.item;
+  if (s.klaar || s.bezig) return;
   const waarde = waardeVan(it), r = controleerItem(it, waarde);
   if (r.wacht){ zetFb(s, 'typ', r.msg); return; }
   if (r.typ){ logEv(w, p, 0, 'v', r.invoer, false, r.typ); zetFb(s, 'typ', '<b>Typfout:</b> ' + r.typ + ' Pas het aan en klik opnieuw op Controleer.'); return; }
+  /* dezelfde foute invoer nog een keer (dubbelklik): niet opnieuw tellen */
+  if (!r.ok && s.laatste === r.invoer && !p.exit) return;
+  s.laatste = r.invoer;
   logEv(w, p, 0, 'c', r.invoer, r.ok, r.ok ? (r.msg || '') : r.msg);
   s.mijn = r.invoer;
   if (p.exit){
-    if (r.ok){ zetFb(s, 'goed', 'Goed.'); setTimeout(() => rondAf(w, p, true), 600); }
-    else { zetFb(s, 'fout', 'Niet goed. Het juiste antwoord: ' + antwoordHTML(it) + (r.msg ? `<span class="noot">${r.msg}</span>` : '')); $('#ctl').disabled = true; setTimeout(() => rondAf(w, p, false), 2600); }
+    s.bezig = true; zetUit();
+    if (r.ok){ zetFb(s, 'goed', 'Goed.'); setTimeout(() => rondAf(w, p, true, idx), 600); }
+    else { zetFb(s, 'fout', 'Niet goed. Het juiste antwoord: ' + antwoordHTML(it) + (r.msg ? `<span class="noot">${r.msg}</span>` : '')); setTimeout(() => rondAf(w, p, false, idx), 2600); }
     return;
   }
   if (r.ok){
     const goedTekst = (o.soort === 'pad' ? (it.goed || 'Goed!') : o.soort === 'makkelijk' ? 'Goed! Nu terug naar het pad.' : o.soort === 'parallel' ? 'Goed! Je bent weer op het pad.' : o.ster ? 'Klik! Het slot springt open.' : 'Goed!');
     let html = goedTekst + (r.noot ? `<span class="noot">${r.noot}</span>` : '') + (it.zo ? `<details class="zo"><summary>Zo zit het</summary><div>${it.zo}${it.zoH && it.skelet ? structuurHTML({ skelet: it.skelet }, 0.9) : ''}</div></details>` : '');
+    s.direct = !(s.pogingen[0] || 0) && !s.hint;
     zetFb(s, 'goed', html);
-    $$('#tekst .optie, #tekst .keuzeknop').forEach(e => e.classList.add('klaar'));
-    $$('#ant, #ctl, #hint, #toon, #tekst .coef').forEach(e => e.disabled = true);
-    rondAf(w, p, true);
+    rondAf(w, p, true, idx);
     return;
   }
   /* fout */
@@ -923,21 +935,25 @@ function controleer(w, p){
     const K = (r.detail && r.detail.fouteKeuze && r.detail.fouteKeuze[0] && r.detail.fouteKeuze[0].omweg) || (r.detail && r.detail.gemist && r.detail.gemist[0] && r.detail.gemist[0].omweg) || it.omweg || Object.keys(w.les.omwegen)[0];
     if (w.les.omwegen[K]){
       zetFb(s, 'fout', '✗ Nog niet goed. Je neemt een omweg…');
-      $$('#ant, #ctl, #hint, #tekst .coef').forEach(e => e.disabled = true);
+      s.bezig = true; zetUit();
       setTimeout(() => startOmweg(w, p, K), 1200);
       return;
     }
   }
-  zetFb(s, 'fout', `✗ Nog niet goed. ${r.msg && !(uitgelegd && it.type !== 'vergelijking' && r.msg === it.hint) ? r.msg : (uitgelegd ? '' : (it.hint || ''))}`);
+  let tekst = r.msg || '';
+  if (uitgelegd && tekst === it.hint) tekst = '';
+  if (!uitgelegd && (it.type === 'kies' || it.type === 'indeling') && it.hint && !tekst.includes(it.hint)) tekst += ' ' + it.hint;
+  zetFb(s, 'fout', `✗ Nog niet goed. ${tekst}`);
   if (toonMag(s, p) && !$('#toon')) $('#ctl').insertAdjacentHTML('afterend', `<button class="btn g" id="toon">Toon antwoord</button>`), koppelInvoer(w, p, it);
   if ((o.soort === 'makkelijk' || o.soort === 'parallel') && n >= 2 && !$('#nogmaals')) $('#fb').insertAdjacentHTML('afterend', `<div class="rij" style="margin-top:8px"><button class="btn g klein" id="nogmaals">Bekijk de uitleg nog eens</button></div>`), $('#nogmaals').onclick = () => { p.terug = p.fase; p.fase = 'voorbeeld'; renderTekst(); };
 }
-function rondAf(w, p, goed){
-  const s = p.st[p.idx];
-  s.klaar = true; s.goed = !!goed;
+function rondAf(w, p, goed, idx){
+  const s = p.st[idx == null ? p.idx : idx];
+  s.klaar = true; s.goed = !!goed; s.bezig = false;
   bewaarSeries();
   renderTekst();
-  const b = $('#verder'); if (b) b.focus({ preventScroll: true });
+  /* focus pas ná de Enter-toets, anders activeert dezelfde Enter meteen 'Verder' */
+  setTimeout(() => { const b = $('#verder'); if (b) b.focus({ preventScroll: true }); }, 120);
 }
 function volgende(w, p){
   const o = p.serie[p.idx];
@@ -946,13 +962,14 @@ function volgende(w, p){
   else if (o.soort === 'parallel'){
     /* de stap waar de omweg begon is hiermee afgerond (met hulp); het antwoord erop blijft te zien */
     const sb = p.st[o.bron], ib = p.serie[o.bron].item;
-    if (sb && !sb.klaar){ sb.klaar = true; sb.goed = false; sb.viaOmweg = true; sb.fbClass = 'toon hint'; sb.fbHTML = 'Je nam hier de omweg. Het antwoord op deze stap: ' + antwoordHTML(ib) + (ib.zo ? `<details class="zo"><summary>Zo zit het</summary><div>${ib.zo}</div></details>` : ''); }
+    if (sb && !sb.klaar){ sb.klaar = true; sb.goed = false; sb.viaOmweg = true; sb.fbClass = 'toon hint'; sb.fbHTML = 'Je nam hier de omweg en kwam er via de omweg uit. Het antwoord op deze stap: ' + antwoordHTML(ib) + (ib.zo ? `<details class="zo"><summary>Zo zit het</summary><div>${ib.zo}</div></details>` : ''); logEv(w, p, 0, 'c', '', 1, 'afgerond via omweg ' + o.K, o.bron); }
     const j = eersteOpen(o.bron); p.idx = j >= 0 ? j : o.bron; p.fase = 'pad'; p.om = null;
   }
   else { const j = eersteOpen(p.idx); if (j >= 0) p.idx = j; }
   renderTekst(); window.scrollTo(0, 0);
 }
 function startOmweg(w, p, K){
+  p.st[p.idx].bezig = false;
   p.om = { K, bron: p.idx }; p.fase = 'voorbeeld'; p.terug = null;
   logEv(w, p, 0, 'h', '', 0, 'omweg ' + K);
   renderTekst(); window.scrollTo(0, 0);
@@ -992,7 +1009,7 @@ function renderExit(w, p){
     return h;
   }
   if (alles){
-    const e = exitPunten(w), b = e ? e.b : p.st.filter(x => x.goed).length, m = p.serie.length;
+    const b = p.st.filter(x => x.goed).length, m = p.serie.length;
     const verschil = b - p.schat, oordeel = verschil === 0 ? 'Je schatting klopte precies.' : verschil > 0 ? `Je was te voorzichtig: je dacht ${p.schat}, het werd ${b}.` : `Je was te optimistisch: je dacht ${p.schat}, het werd ${b}.`;
     h += `<div class="klaarbanner"><b>Exit-ticket klaar: ${b} van ${m} punten.</b> Klik links op <b>Inleveren: maak je code</b>.<div class="schatuit">Jouw schatting: ${p.schat}. ${oordeel}</div>${exitScoreHTML(w, p)}</div>`;
   }
@@ -1031,7 +1048,7 @@ function renderZij(w, p){
   let h = `<figure class="plaat"><img src="${plaat}" alt="" loading="lazy"><figcaption>${esc(onderschrift)} · tekening van John Tenniel (1865)</figcaption></figure>`;
   if (w.les && STAAT.tab === 'opd' && p){
     const padIdx = p.serie.map((x, k) => x.soort === 'pad' ? k : -1).filter(k => k >= 0);
-    h += `<div><div class="zijkop"><b>Jouw pad</b><span>${padIdx.filter(k => p.st[k].klaar).length} van ${padIdx.length} stappen</span></div><div class="pad" style="margin-top:6px">${padIdx.map((k, i) => `<i class="${p.st[k].klaar ? (p.st[k].goed ? 'goed' : 'hulp') : ''} ${k === p.idx || (p.om && p.om.bron === k) ? 'on' : ''}">${p.st[k].klaar ? '✓' : i + 1}</i>`).join('')}${p.serie.filter(x => x.ster).map(x => `<i class="ster ${p.st[p.serie.indexOf(x)].klaar ? (p.st[p.serie.indexOf(x)].goed ? 'goed' : 'hulp') : ''}">★</i>`).join('')}</div></div>`;
+    h += `<div><div class="zijkop"><b>Jouw pad</b><span>${padIdx.filter(k => p.st[k].klaar).length} van ${padIdx.length} stappen</span></div><div class="pad" style="margin-top:6px">${padIdx.map((k, i) => `<i class="${p.st[k].klaar ? (p.st[k].direct ? 'goed' : 'hulp') : ''} ${k === p.idx || (p.om && p.om.bron === k) ? 'on' : ''}">${p.st[k].klaar ? '✓' : i + 1}</i>`).join('')}${p.serie.filter(x => x.ster).map(x => `<i class="ster ${p.st[p.serie.indexOf(x)].klaar ? (p.st[p.serie.indexOf(x)].direct ? 'goed' : 'hulp') : ''}">★</i>`).join('')}</div></div>`;
   }
   if (w.zelf) h += zelfOverzichtHTML(w);
   h += spiekHTML(w.les ? w.les.nr : 0);
@@ -1041,14 +1058,21 @@ function renderZij(w, p){
 /* =====================================================================
    Zelf oefenen: steeds nieuwe opdrachten uit alle lessen door elkaar
    ===================================================================== */
+/* alleen lessen waar de leerling al aan begonnen is (anders les 1) */
 function oefenPool(){
   const pool = [];
-  INHOUD.lessen.forEach(L => {
-    const D = DOELEN[L.nr];
-    L.hoofdpad.forEach(it => { pool.push({ les: L.nr, item: it, titel: `Les ${L.nr} · ${kaal(it.vraag).slice(0, 60)}` }); if (it.parallel) pool.push({ les: L.nr, item: it.parallel, titel: `Les ${L.nr} · ${kaal(it.parallel.vraag).slice(0, 60)}` }); });
-    Object.values(L.omwegen).forEach(om => { if (om.makkelijk) pool.push({ les: L.nr, item: om.makkelijk, titel: `Les ${L.nr} · ${kaal(om.makkelijk.vraag).slice(0, 60)}` }); });
+  const begonnen = INHOUD.lessen.filter(L => STAAT.voortgang['l' + L.nr] && (STAAT.voortgang['l' + L.nr].gezien || STAAT.voortgang['l' + L.nr].klaar));
+  (begonnen.length ? begonnen : [INHOUD.lessen[0]]).forEach(L => {
+    L.hoofdpad.forEach(it => { pool.push({ les: L.nr, id: it.id, item: it }); if (it.parallel) pool.push({ les: L.nr, id: it.parallel.id, item: it.parallel }); });
+    Object.entries(L.omwegen).forEach(([k, om]) => { if (om.makkelijk) pool.push({ les: L.nr, id: 'o' + k, item: om.makkelijk }); });
   });
   return pool;
+}
+function zelfItemVanRef(ref){
+  const L = INHOUD.lessen[ref.les - 1]; if (!L) return null;
+  const it = L.hoofdpad.find(x => x.id === ref.id) || L.hoofdpad.map(x => x.parallel).find(x => x && x.id === ref.id) || (L.omwegen[ref.id.slice(1)] || {}).makkelijk;
+  if (!it) return null;
+  return { soort: 'zelf', zelf: true, item: it, titel: `Les ${ref.les} · ${kaal(it.vraag).slice(0, 60)}`, vraag: it.vraag, doel: ref.les, ref };
 }
 WPS.push({
   id: 'zelf', zelf: true, titel: 'Zelf oefenen', par: 'Zelf oefenen', geenExit: true,
@@ -1057,7 +1081,8 @@ WPS.push({
     const pool = oefenPool(), perLes = {};
     pool.forEach(x => (perLes[x.les] = perLes[x.les] || []).push(x));
     const lessen = schud(Object.keys(perLes)).slice(0, 8);
-    return lessen.map(l => kies(perLes[l])).sort((a, b) => a.les - b.les).map(x => ({ soort: 'zelf', zelf: true, item: x.item, titel: x.titel, vraag: x.item.vraag, doel: x.les }));
+    const gekozen = lessen.length >= 8 ? lessen.map(l => kies(perLes[l])) : schud(pool).slice(0, 8);
+    return gekozen.sort((a, b) => a.les - b.les).map(x => zelfItemVanRef({ les: x.les, id: x.id }));
   },
 });
 LABELS.zelf = INHOUD.lessen.map(L => ['Les ' + L.nr, L.titel]);
@@ -1065,7 +1090,7 @@ function renderZelf(w, p){
   const o = p.serie[p.idx], s = p.st[p.idx];
   let h = `<div class="kicker">Zelf oefenen</div><h2>Nog een keer door Wonderland</h2>
     <p>Deze werkplaats is niet voor in de les, maar voor jezelf. Je krijgt acht opdrachten uit alle lessen door elkaar, steeds andere. Rechts zie je hoe je er per les voor staat. Inleveren mag, maar hoeft niet.</p>`;
-  h += `<div class="oknop">` + p.serie.map((x, k) => `<span class="dot ${k === p.idx ? 'on' : ''} ${p.st[k].klaar ? (p.st[k].goed ? 'goed' : 'hulp') : ''}" data-k="${k}" title="${esc(x.titel)}">${k + 1}</span>`).join('') + `<span class="rechts"><button class="btn g klein" id="nieuweserie">Nieuwe serie</button></span></div>`;
+  h += `<div class="oknop">` + p.serie.map((x, k) => `<span class="dot ${k === p.idx ? 'on' : ''} ${p.st[k].klaar ? (p.st[k].direct ? 'goed' : 'hulp') : ''}" data-k="${k}" title="${esc(x.titel)}">${k + 1}</span>`).join('') + `<span class="rechts"><button class="btn g klein" id="nieuweserie">Nieuwe serie</button></span></div>`;
   h += `<div class="opdkop">Opdracht ${p.idx + 1} van ${p.serie.length} · uit les ${o.doel}</div>` + kaartHTML(o, s, p, false);
   h += `<details class="typtip"><summary>Zo typ je in deze tool</summary>${TYPTIP}</details>`;
   $('#tekst').innerHTML = h;
@@ -1235,7 +1260,7 @@ function oefenDoel(wpId, nr){
   STAAT.tab = 'opd';
   const j = p.serie.findIndex((o, k) => !o.om && heeftDoel(o, +nr) && !p.st[k].klaar);
   if (j >= 0){ p.idx = j; p.fase = 'pad'; }
-  else { /* alles al gedaan: deze les opnieuw */ verwijderSerie(w.id); nieuweSerie(w); const q = PER_WP[w.id], j2 = q.serie.findIndex(o => heeftDoel(o, +nr)); q.idx = Math.max(0, j2); }
+  else { /* alles al gedaan: deze les opnieuw */ if (!confirm('Je hebt deze les al helemaal doorlopen. Opnieuw beginnen met deze les? Je eerdere antwoorden blijven in het logboek staan.')){ renderTekst(); return; } verwijderSerie(w.id); nieuweSerie(w); const q = PER_WP[w.id], j2 = q.serie.findIndex(o => heeftDoel(o, +nr)); q.idx = Math.max(0, j2); }
   renderTekst(); window.scrollTo(0, 0);
 }
 
@@ -1324,7 +1349,7 @@ function toonInleveren(){
     <p>De code bevat je antwoorden in deze tool, maar geen naam. Kopieer de code en plak hem in het inleverformulier${heeftForms() ? '' : ' van je docent'}.</p>
     <div class="rij"><label>Welke les? <select class="sel" id="ilwp">${opties}</select></label><button class="btn" id="ilmaak">Maak code</button></div>
     <div id="ilcode"></div>
-    <p class="klein" style="margin-top:24px;color:var(--grijs);font-size:13px">Je antwoorden worden alleen op deze laptop bewaard. <button class="btn g klein" id="ilwis">Logboek wissen</button></p></section><section class="zijkol"></section></div>`;
+    <p class="klein" style="margin-top:24px;color:var(--grijs);font-size:13px">Je antwoorden worden alleen op deze laptop bewaard. <button class="btn g klein" id="ilwis">Logboek wissen</button></p></section><section class="zijkol"><figure class="plaat"><img src="${INHOUD.lessen[0].plaat}" alt=""><figcaption>Wonderland · tekening van John Tenniel (1865)</figcaption></figure></section></div>`;
   $('#ilmaak').onclick = async () => {
     const r = await maakCode($('#ilwp').value);
     $('#ilcode').innerHTML = (r.aantal === 0 ? `<div class="leegcode"><b>Let op: je code is leeg.</b> Er staan op deze laptop in deze browser geen antwoorden bij deze les. Heb je in een ander venster gewerkt, in een andere browser of via een andere link? Open de tool dan op precies dezelfde manier als waarin je werkte en maak daar je code. Of kies hierboven de les waarin je hebt gewerkt.</div>` : '') + (r.delen.length > 1 ? `<p><b>Je code bestaat uit ${r.delen.length} delen.</b> Plak elk deel in een eigen vak in Forms.</p>` : '') +
@@ -1402,12 +1427,13 @@ $('#kcin').onkeydown = e => { if (e.key === 'Enter') $('#kcknop').click(); };
 toonKc();
 $('#inleverknop').onclick = toonInleveren;
 $('#voortgangknop').onclick = toonVoortgang;
-$('#resetknop').onclick = () => { if (confirm('Alle voortgang in de lessen wissen? Je logboek (voor de inlevercode) blijft bewaard.')){ STAAT.voortgang = {}; bewaar({}); for (const k in PER_WP) delete PER_WP[k]; wisSeries(); open(STAAT.wp); } };
+$('#resetknop').onclick = () => { if (confirm('Alle voortgang in de lessen wissen? Je logboek (voor de inlevercode) en je exit-tickets blijven bewaard.')){ STAAT.voortgang = {}; bewaar({}); for (const k in PER_WP) if (!k.endsWith('#E')) delete PER_WP[k]; wisSeries(true); open(STAAT.wp); } };
 
 /* start: open de eerste les die nog niet klaar is */
 (function start(){
   const p = new URLSearchParams(location.search), les = parseInt(p.get('les'), 10);
-  let i = WPS.findIndex(w => w.les && !(STAAT.voortgang[w.id] && STAAT.voortgang[w.id].klaar));
+  let i = WPS.findIndex(w => w.id === STAAT.voortgang._wp);
+  if (i < 0) i = WPS.findIndex(w => w.les && !(STAAT.voortgang[w.id] && STAAT.voortgang[w.id].klaar));
   if (les >= 1 && les <= 9) i = les - 1;
   open(Math.max(0, i));
   if (p.has('testmodus')) window.__wl = { WPS, PER_WP, STAAT, open, controleerItem, normNaam, sleutel, normFormule, maakCode, niveaus, LOG: () => LOG, INHOUD };

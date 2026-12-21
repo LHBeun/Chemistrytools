@@ -1,5 +1,5 @@
 // Wonderland — inhoud van de negen lessen (verhaal, hoofdpad, omwegen, exit-vragen, ★).
-// Gegenereerd uit de oude data.js, avontuur-data.js en avontuur-feedback.js; antwoorden staan hier leesbaar.
+// Gegenereerd uit de oude data.js, avontuur-data.js en avontuur-feedback.js; antwoorden van de opdrachten staan hier leesbaar, die van de exit-vragen als hash.
 // Platen: John Tenniel (1865), publiek domein, lokaal in wonderland/platen/.
 window.WL_INHOUD = {
  "lessen": [
@@ -819,7 +819,7 @@ window.WL_INHOUD = {
      "id": "h4",
      "type": "indeling",
      "verhaal": "Op het tafeltje staan vijf flesjes. “Pas op,” waarschuwt het stemmetje. “Ze lijken op elkaar, maar ze zijn het niet.”",
-     "vraag": "Wat voor soort stof zit er in elk flesje?",
+     "vraag": "Wat voor soort stof zit er in elk flesje? Elk flesje bevat een stof zonder ring en met hoogstens één dubbele of drievoudige binding.",
      "items": [
       "C₅H₁₀",
       "C₇H₁₂",
@@ -837,7 +837,7 @@ window.WL_INHOUD = {
      "goed": "Alice zet de flesjes netjes op een rij.",
      "parallel": {
       "verhaal": "In een la vindt Alice nog vijf flesjes.",
-      "vraag": "Wat voor soort stof zit er in elk flesje?",
+      "vraag": "Wat voor soort stof zit er in elk flesje? Elk flesje bevat een stof zonder ring en met hoogstens één dubbele of drievoudige binding.",
       "items": [
        "C₄H₁₀",
        "C₄H₆",
@@ -1033,13 +1033,13 @@ window.WL_INHOUD = {
     {
      "id": "h8",
      "type": "formule",
-     "verhaal": "Onder de lamp ligt een briefje van het Konijn: “Eén molecuul van mijn lampolie gaf bij volledige verbranding 6 moleculen CO₂ en 6 moleculen H₂O.”",
+     "verhaal": "Onder de lamp ligt een briefje van het Konijn: “Eén molecuul van mijn lampolie gaf bij volledige verbranding 6 moleculen CO₂ en 6 moleculen H₂O.” De lampolie is een koolwaterstof.",
      "vraag": "Geef de molecuulformule van de lampolie.",
      "hint": "Elk C-atoom komt in één molecuul CO₂. Hoeveel H-atomen zitten er in één molecuul H₂O?",
      "omweg": "V",
      "goed": "Het Konijn knikt. “Precies mijn olie.”",
      "parallel": {
-      "verhaal": "Op de achterkant staat nog iets: “De reserve-olie gaf per molecuul 7 moleculen CO₂ en 8 moleculen H₂O.”",
+      "verhaal": "Op de achterkant staat nog iets: “De reserve-olie gaf per molecuul 7 moleculen CO₂ en 8 moleculen H₂O.” Ook de reserve-olie is een koolwaterstof.",
       "vraag": "Geef de molecuulformule van de reserve-olie.",
       "hint": "Elk C-atoom komt in één molecuul CO₂. Hoeveel H-atomen zitten er in één molecuul H₂O?",
       "type": "formule",
@@ -1652,7 +1652,8 @@ window.WL_INHOUD = {
       "10": "Dit is geen alkaan. Wat doet die drievoudige binding met het aantal plekken voor H?"
      },
      "hint": "Een C-atoom heeft altijd 4 bindingen. Vul elk C-atoom aan met H tot het er 4 heeft.",
-     "antw": "6"
+     "hz": "wl|1|0",
+     "antwH": 1227582931
     },
     {
      "tekst": "Op flesje 2 staat alleen een naam:",
@@ -1664,7 +1665,8 @@ window.WL_INHOUD = {
       "18": "Hoeveel C-atomen hoort bij 'hept-'?"
      },
      "hint": "Welk aantal C-atomen hoort bij 'hept-'? En is het een alkaan, alkeen of alkyn?",
-     "antw": "16"
+     "hz": "wl|1|1",
+     "antwH": 3745316377
     },
     {
      "tekst": "Teken de structuurformule van het onvertakte alkeen met 5 C-atomen, waarbij de dubbele binding aan het uiteinde van de keten zit.",
@@ -1676,7 +1678,8 @@ window.WL_INHOUD = {
       "3": "Tel de bindingen van het tweede C-atoom: naar links, naar rechts — en is één daarvan dubbel?"
      },
      "hint": "Teken de keten en tel bij het tweede C-atoom hoeveel bindingen al naar C-atomen gaan.",
-     "antw": "1"
+     "hz": "wl|1|2",
+     "antwH": 4045714604
     },
     {
      "tekst": "Op het laatste flesje staat:",
@@ -1688,7 +1691,8 @@ window.WL_INHOUD = {
       "12": "Bij een alkaan hoort CₙH₂ₙ₊₂. Wat is n als 2n + 2 = 22?"
      },
      "hint": "Gebruik de algemene formule van een alkaan en reken terug.",
-     "antw": "10"
+     "hz": "wl|1|3",
+     "antwH": 298263189
     }
    ],
    "ster": [
@@ -1753,6 +1757,10 @@ window.WL_INHOUD = {
     "F": {
      "naam": "De Kolderkat",
      "plaat": "wonderland/platen/alice23a.gif"
+    },
+    "W": {
+     "naam": "Bill de Hagedis",
+     "plaat": "wonderland/platen/alice11a.gif"
     }
    },
    "hoofdpad": [
@@ -5145,7 +5153,7 @@ window.WL_INHOUD = {
      }
     },
     "W": {
-     "personage": "E",
+     "personage": "W",
      "verhaal": "Bill de hagedis komt de schoorsteen uit, onder het roet. “Kraken? Dat is gewoon breken. En er raakt niks kwijt!”",
      "voorbeeld": {
       "tekst": "Bij <b>kraken</b> breekt een lang alkaan in een korter alkaan en een alkeen. Er verdwijnen <b>geen atomen</b>: links en rechts staan evenveel C- en H-atomen.",
@@ -5176,7 +5184,8 @@ window.WL_INHOUD = {
       "5": "Tel nog eens: de langste keten mag maar één keer door elk C-atoom lopen."
      },
      "hint": "De langste keten hoeft niet recht getekend te zijn. Probeer alle routes van uiteinde naar uiteinde.",
-     "antw": "4"
+     "hz": "wl|2|0",
+     "antwH": 298993088
     },
     {
      "tekst": "Op een flesje staat:",
@@ -5187,7 +5196,8 @@ window.WL_INHOUD = {
       "4": "Je mag de keten ook vanaf de andere kant nummeren."
      },
      "hint": "Nummer de keten zo dat het plaatsnummer van de zijtak zo laag mogelijk is.",
-     "antw": "3"
+     "hz": "wl|2|1",
+     "antwH": 2506732490
     },
     {
      "tekst": "Dit molecuul is getekend zonder H-atomen:",
@@ -5215,7 +5225,8 @@ window.WL_INHOUD = {
       "5": "Het plaatsnummer is het nummer van het eerste C-atoom van de dubbele binding."
      },
      "hint": "Het plaatsnummer geeft aan bij welk C-atoom de dubbele binding begint. Zo laag mogelijk!",
-     "antw": "2"
+     "hz": "wl|2|2",
+     "antwH": 15561812
     },
     {
      "tekst": "Op het laatste etiket staat:",
@@ -5227,7 +5238,8 @@ window.WL_INHOUD = {
       "12": "Dit is geen alkaan: er zit een drievoudige binding in."
      },
      "hint": "Teken eerst de hoofdketen van 4 C-atomen met de drievoudige binding, zet dan de methylgroep erop en vul aan met H.",
-     "antw": "8"
+     "hz": "wl|2|3",
+     "antwH": 1769025573
     }
    ],
    "ster": [
@@ -5284,6 +5296,10 @@ window.WL_INHOUD = {
     "K": {
      "naam": "De Kolderkat",
      "plaat": "wonderland/platen/alice23a.gif"
+    },
+    "W": {
+     "naam": "De Duif",
+     "plaat": null
     }
    },
    "hoofdpad": [
@@ -5317,7 +5333,7 @@ window.WL_INHOUD = {
        "hex-1-yn + hex-1-een",
        "oct-2-yn + oct-3-yn",
        "pent-4-een + pent-1-een",
-       "hex-1-een + 2-methylpent-2-een"
+       "hex-1-een + 2-m3-ethylpent-2-een"
       ],
       "keuzes": [
        "isomeren",
@@ -5342,7 +5358,7 @@ window.WL_INHOUD = {
        "Teken allebei en nummer vanaf beide kanten.",
        "Bepaal van allebei de molecuulformule."
       ],
-      "zo": "2-ethylhexaan heeft een keten van 7: dat is 3-methylheptaan → <b>dezelfde stof</b><br>nonaan + 2,2-dimethylheptaan: allebei C₉H₂₀ → <b>isomeren</b><br>hex-1-yn (C₆H₁₀) + hex-1-een (C₆H₁₂) → <b>geen isomeren</b><br>oct-2-yn + oct-3-yn: allebei C₈H₁₄ → <b>isomeren</b><br>pent-4-een is pent-1-een van de andere kant → <b>dezelfde stof</b><br>hex-1-een + 2-methylpent-2-een: allebei C₆H₁₂ → <b>isomeren</b>",
+      "zo": "2-ethylhexaan heeft een keten van 7: dat is 3-methylheptaan → <b>dezelfde stof</b><br>nonaan + 2,2-dimethylheptaan: allebei C₉H₂₀ → <b>isomeren</b><br>hex-1-yn (C₆H₁₀) + hex-1-een (C₆H₁₂) → <b>geen isomeren</b><br>oct-2-yn + oct-3-yn: allebei C₈H₁₄ → <b>isomeren</b><br>pent-4-een is pent-1-een van de andere kant → <b>dezelfde stof</b><br>hex-1-een + 2-m3-ethylpent-2-een: allebei C₆H₁₂ → <b>isomeren</b>",
       "id": "p1"
      },
      "rijen": [
@@ -7812,7 +7828,7 @@ window.WL_INHOUD = {
       "D": "C₇H₁₂: twee H-atomen minder.",
       "F": "C₆H₁₂: één C-atoom minder."
      },
-     "zo": "Isomeren hebben dezelfde molecuulformule (C₇H₁₄) én zijn een andere stof: <b>B</b> (hept-1-een) en <b>E</b> (ethylpent-2-een)."
+     "zo": "Isomeren hebben dezelfde molecuulformule (C₇H₁₄) én zijn een andere stof: <b>B</b> (hept-1-een) en <b>E</b> (3-ethylpent-2-een)."
     }
    ],
    "omwegen": {
@@ -8818,7 +8834,7 @@ window.WL_INHOUD = {
      }
     },
     "W": {
-     "personage": "G",
+     "personage": "W",
      "verhaal": "De duif fladdert op. “Kraken, kraken! Alles in stukjes, maar niks kwijt!”",
      "voorbeeld": {
       "tekst": "Bij kraken breekt een alkaan in een korter <b>alkaan</b> en een <b>alkeen</b>. Een alkeen heeft minstens <b>2</b> C-atomen, een alkaan minstens <b>1</b>.",
@@ -8845,14 +8861,15 @@ window.WL_INHOUD = {
     {
      "tekst": "“Ik ben C₅H₁₂,” zegt de Rups. “Teken wie ik allemaal kan zijn.”",
      "formule": "C₅H₁₂",
-     "vraag": "Hoeveel isomeren zijn er?",
+     "vraag": "Hoeveel isomeren bestaan er met deze molecuulformule?",
      "hints": {
       "2": "Kun je twee zijtakken aan hetzelfde C-atoom hangen?",
-      "4": "Sommigen zijn dezelfde, alleen anders gaan zitten. Geef ze allemaal een naam.",
-      "5": "Sommigen zijn dezelfde, alleen anders gaan zitten. Geef ze allemaal een naam."
+      "4": "Sommige zijn dezelfde, alleen anders gaan zitten. Geef ze allemaal een naam.",
+      "5": "Sommige zijn dezelfde, alleen anders gaan zitten. Geef ze allemaal een naam."
      },
      "hint": "Begin met de langste keten. Maak de keten dan steeds één C-atoom korter en zet de rest als zijtak.",
-     "antw": "3"
+     "hz": "wl|3|0",
+     "antwH": 1999336050
     },
     {
      "tekst": "Op de paddenstoel liggen zes getekende structuurformules (zonder H-atomen):",
@@ -9018,7 +9035,8 @@ window.WL_INHOUD = {
       "6": "Benoem elke structuurformule. Dezelfde naam = dezelfde stof."
      },
      "hint": "Benoem elke structuurformule. Dezelfde naam = dezelfde stof.",
-     "antw": "4"
+     "hz": "wl|3|1",
+     "antwH": 328480456
     },
     {
      "tekst": "De Rups wil alleen onvertakte ketens zien:",
@@ -9030,7 +9048,8 @@ window.WL_INHOUD = {
       "5": "Hex-4-een is hex-2-een, vanaf de andere kant genummerd."
      },
      "hint": "Schuif de dubbele binding stap voor stap door de keten en geef elke stof een naam.",
-     "antw": "3"
+     "hz": "wl|3|2",
+     "antwH": 1387093932
     },
     {
      "tekst": "“Raad eens,” zegt de Rups:",
@@ -9042,7 +9061,8 @@ window.WL_INHOUD = {
       "6": "Controleer met de naam: sommige combinaties zijn dezelfde stof, vanaf de andere kant genummerd."
      },
      "hint": "Teken de keten van 5 C-atomen en probeer systematisch alle plekken voor twee methylgroepen. Benoem ze om dubbelen te vinden.",
-     "antw": "4"
+     "hz": "wl|3|3",
+     "antwH": 3769577430
     }
    ],
    "ster": [
@@ -9069,8 +9089,8 @@ window.WL_INHOUD = {
   },
   {
    "nr": 4,
-   "titel": "De Cheshire Kat",
-   "plek": "De Cheshire Kat",
+   "titel": "De Kolderkat",
+   "plek": "De Kolderkat",
    "leerdoelOud": "Ringstructuren en benzeen (beide notaties) herkennen en benoemen; hoekpuntnotatie lezen: wél H waar geen substituent zit, één H minder waar wel een substituent zit",
    "plaat": "wonderland/platen/alice23a.gif",
    "scenePlaat": "wonderland/platen/alice23a.gif",
@@ -11898,7 +11918,7 @@ window.WL_INHOUD = {
      }
     },
     "Q": {
-     "personage": "B",
+     "personage": "R",
      "verhaal": "“Waterstof erbij?” De Kat lost op tot alleen zijn grijns. “Dan verdwijnt de dubbele binding, net als ik.”",
      "voorbeeld": {
       "tekst": "Bij <b>additie van waterstof</b> wordt een dubbele binding een enkele binding. Aan beide C-atomen komt een H-atoom. Het koolstofskelet blijft precies hetzelfde. Per dubbele binding reageert één H₂.",
@@ -11946,7 +11966,8 @@ window.WL_INHOUD = {
       "18": "Op de C-atomen waar een methylgroep aan vastzit, zit één H minder."
      },
      "hint": "Ga elk hoekpunt langs: hoeveel bindingen heeft dit C-atoom al? Vul aan tot 4 met H.",
-     "antw": "16"
+     "hz": "wl|4|0",
+     "antwH": 4143519997
     },
     {
      "tekst": "Daarna tekent de grijns een benzeenring:",
@@ -11969,7 +11990,8 @@ window.WL_INHOUD = {
       "11": "Alleen de H-atomen aan de ring tellen, niet die aan de ethylgroep."
      },
      "hint": "Elk C-atoom in benzeen heeft één H — behalve waar een substituent zit.",
-     "antw": "5"
+     "hz": "wl|4|1",
+     "antwH": 3206880642
     },
     {
      "tekst": "Dan dezelfde ring, maar nu met afwisselende dubbele bindingen:",
@@ -12000,7 +12022,8 @@ window.WL_INHOUD = {
       "5": "Je mag rond de ring ook de andere kant op nummeren."
      },
      "hint": "Geef de eerste methylgroep nummer 1 en nummer rond de ring zó dat het tweede plaatsnummer zo laag mogelijk is.",
-     "antw": "3"
+     "hz": "wl|4|2",
+     "antwH": 2165044785
     },
     {
      "tekst": "Tot slot een vijfring:",
@@ -12022,7 +12045,8 @@ window.WL_INHOUD = {
       "3": "Dat is het aantal H aan de methylgroep zelf. De vraag gaat over het ring-C-atoom."
      },
      "hint": "Tel de bindingen van dat ene C-atoom en vul aan tot 4.",
-     "antw": "1"
+     "hz": "wl|4|3",
+     "antwH": 3726478512
     }
    ],
    "ster": [
@@ -14265,7 +14289,8 @@ window.WL_INHOUD = {
       "4": "Je mag de keten ook vanaf de andere kant nummeren."
      },
      "hint": "Nummer de keten zo dat de plaatsnummers zo laag mogelijk zijn.",
-     "antw": "2"
+     "hz": "wl|5|0",
+     "antwH": 59380947
     },
     {
      "tekst": "Tuinman Vijf heeft dit molecuul getekend (zonder H-atomen aan de C-atomen):",
@@ -14301,7 +14326,8 @@ window.WL_INHOUD = {
       "4": "Nummer vanaf de kant die het dichtst bij de OH-groep zit."
      },
      "hint": "De OH-groep krijgt een zo laag mogelijk plaatsnummer.",
-     "antw": "3"
+     "hz": "wl|5|1",
+     "antwH": 369564323
     },
     {
      "tekst": "Tuinman Zeven heeft een potje met formule:",
@@ -14313,7 +14339,8 @@ window.WL_INHOUD = {
       "5": "Controleer met de naam of je dubbelen hebt."
      },
      "hint": "Teken eerst alle alkanolen (waar kan de OH zitten?), daarna alle ethers (waar kan de O in de keten zitten?).",
-     "antw": "3"
+     "hz": "wl|5|2",
+     "antwH": 2843957382
     },
     {
      "tekst": "Op een rozenpot staat:",
@@ -14325,7 +14352,8 @@ window.WL_INHOUD = {
       "12": "Het Br-atoom neemt de plaats in van een H."
      },
      "hint": "Teken de keten van 4 C-atomen, zet de methylgroep en de Br op het tweede C-atoom en vul elk C-atoom aan tot 4 bindingen.",
-     "antw": "11"
+     "hz": "wl|5|3",
+     "antwH": 2076017982
     }
    ],
    "ster": [
@@ -14358,11 +14386,11 @@ window.WL_INHOUD = {
    "plaat": "wonderland/platen/alice25a.gif",
    "scenePlaat": "wonderland/platen/alice25a.gif",
    "intro": [
-    "Achter het deurtje van de Kolderkat staat een lange tafel onder een boom, gedekt voor heel veel gasten. Maar er zitten er maar drie: de Hoedenmaker, de Maartse Haas en een slapende Hazelmuis.",
+    "Achter het deurtje van de Kolderkat staat een lange tafel onder een boom, gedekt voor heel veel gasten. Maar er zitten er maar drie: de Hoedenmaker, de Maartse Haas en een slapende Slaapmuis.",
     "Het is altijd zes uur, dus het is altijd theetijd. En steeds als hun kopjes vuil zijn, schuiven ze een plaats op."
    ],
    "scene": [
-    "Onder een boom staat een lange tafel, gedekt voor heel veel mensen. Maar er zitten er maar drie, dicht op elkaar: de Hoedenmaker, de Maartse Haas en een slapende Hazelmuis.",
+    "Onder een boom staat een lange tafel, gedekt voor heel veel mensen. Maar er zitten er maar drie, dicht op elkaar: de Hoedenmaker, de Maartse Haas en een slapende Slaapmuis.",
     "“Geen plaats! Geen plaats!” roepen ze als ze Alice zien. “Er is plaats genoeg,” zegt Alice, en ze gaat zitten.",
     "“Het is altijd zes uur,” legt de Hoedenmaker uit. “Altijd theetijd. We hebben nooit tijd om af te wassen. Dus schuiven we gewoon steeds één plaats op.”",
     "Dan buigt hij zich naar haar toe. “Waarom lijkt een raaf op een schrijfbureau?”"
@@ -14382,13 +14410,17 @@ window.WL_INHOUD = {
     "T": {
      "naam": "De Rups",
      "plaat": "wonderland/platen/alice15a.gif"
+    },
+    "O": {
+     "naam": "De Slaapmuis",
+     "plaat": "wonderland/platen/alice27a.gif"
     }
    },
    "hoofdpad": [
     {
      "id": "h1",
      "type": "kies",
-     "verhaal": "Onder een boom staat een lange tafel, gedekt voor heel veel gasten. Aan één hoekje zitten de Hoedenmaker, de Maartse Haas en een slapende Hazelmuis. “Geen plaats! Geen plaats!” roepen ze. Op tafel staan zes theepotten met een tekening erop.",
+     "verhaal": "Onder een boom staat een lange tafel, gedekt voor heel veel gasten. Aan één hoekje zitten de Hoedenmaker, de Maartse Haas en een slapende Slaapmuis. “Geen plaats! Geen plaats!” roepen ze. Op tafel staan zes theepotten met een tekening erop.",
      "vraag": "Kies álle theepotten met een aldehyde.",
      "opties": [
       {
@@ -15615,8 +15647,8 @@ window.WL_INHOUD = {
        "3-ethylhexan-1-al"
       ],
       "goedMaar": {
-       "3-ethylhexaan-1-al": "Goed! Het plaatsnummer 1 is niet nodig: bij een aldehyde zit de C=O altijd aan C-atoom 1.",
-       "3-ethylhexan-1-al": "Goed! Het plaatsnummer 1 is niet nodig: bij een aldehyde zit de C=O altijd aan C-atoom 1."
+       "3-ethylhexaan-1-al": "We rekenen dit goed, maar zo schrijf je de naam niet: bij een aldehyde zit de C=O altijd aan C-atoom 1, dus zonder plaatsnummer. De juiste naam is <b>3-ethylhexanal</b>.",
+       "3-ethylhexan-1-al": "We rekenen dit goed, maar zo schrijf je de naam niet: bij een aldehyde zit de C=O altijd aan C-atoom 1, dus zonder plaatsnummer. De juiste naam is <b>3-ethylhexanal</b>."
       },
       "fouten": {
        "4-ethylhexanal": "Bij een aldehyde krijgt het C-atoom van de C=O altijd nummer 1. Tel vanaf daar.",
@@ -15632,8 +15664,8 @@ window.WL_INHOUD = {
       "4-methylpentan-1-al"
      ],
      "goedMaar": {
-      "4-methylpentaan-1-al": "Goed! Het plaatsnummer 1 is niet nodig: bij een aldehyde zit de C=O altijd aan C-atoom 1.",
-      "4-methylpentan-1-al": "Goed! Het plaatsnummer 1 is niet nodig: bij een aldehyde zit de C=O altijd aan C-atoom 1."
+      "4-methylpentaan-1-al": "We rekenen dit goed, maar zo schrijf je de naam niet: bij een aldehyde zit de C=O altijd aan C-atoom 1, dus zonder plaatsnummer. De juiste naam is <b>4-methylpentanal</b>.",
+      "4-methylpentan-1-al": "We rekenen dit goed, maar zo schrijf je de naam niet: bij een aldehyde zit de C=O altijd aan C-atoom 1, dus zonder plaatsnummer. De juiste naam is <b>4-methylpentanal</b>."
      },
      "fouten": {
       "2-methylpentanal": "Bij een aldehyde krijgt het C-atoom van de C=O altijd nummer 1. Tel vanaf daar.",
@@ -16974,14 +17006,14 @@ window.WL_INHOUD = {
     {
      "id": "h5",
      "type": "getal",
-     "verhaal": "De Hazelmuis wordt even wakker. “Ik heb een theepot gedroomd,” mompelt hij, “met dit erop.” En hij valt weer in slaap.",
+     "verhaal": "De Slaapmuis wordt even wakker. “Ik heb een theepot gedroomd,” mompelt hij, “met dit erop.” En hij valt weer in slaap.",
      "formule": "2,2-dimethylpentanal",
      "vraag": "Teken de structuur. Hoeveel H-atomen heeft het molecuul?",
      "hint": "Teken eerst de keten met de C=O aan C-atoom 1. Zet de methylgroepen erop en vul elk C-atoom aan tot 4 bindingen.",
      "omweg": "T",
-     "goed": "De Hazelmuis snurkt tevreden.",
+     "goed": "De Slaapmuis snurkt tevreden.",
      "parallel": {
-      "verhaal": "De Hazelmuis mompelt nog iets.",
+      "verhaal": "De Slaapmuis mompelt nog iets.",
       "formule": "3,3-dimethylhexanal",
       "vraag": "Teken de structuur. Hoeveel H-atomen heeft het molecuul?",
       "hint": "Teken de keten van 6 C-atomen met de C=O aan C-atoom 1, en zet beide methylgroepen op C-atoom 3.",
@@ -17011,7 +17043,7 @@ window.WL_INHOUD = {
     {
      "id": "h6",
      "type": "getal",
-     "verhaal": "Dan stoppen ze de Hazelmuis in de theepot. “Laatste raadsel,” zegt de Maartse Haas. “Zeven koolstofatomen, één zuurstofatoom, een C=O — en geen vertakkingen.”",
+     "verhaal": "Dan stoppen ze de Slaapmuis in de theepot. “Laatste raadsel,” zegt de Maartse Haas. “Zeven koolstofatomen, één zuurstofatoom, een C=O — en geen vertakkingen.”",
      "formule": "C₇H₁₄O — aldehyden én ketonen, onvertakt",
      "vraag": "Hoeveel verschillende stoffen passen bij deze beschrijving?",
      "hint": "Schuif de C=O stap voor stap door de keten, van het uiteinde naar het midden. Geef elke stof een naam.",
@@ -17069,7 +17101,7 @@ window.WL_INHOUD = {
        "heptaan-1-ol": "Dat is de beginstof."
       },
       "goedMaar": {
-       "heptaan-1-al": "Goed! Het plaatsnummer 1 is niet nodig: bij een aldehyde zit de C=O altijd aan het uiteinde."
+       "heptaan-1-al": "We rekenen dit goed, maar zo schrijf je de naam niet: bij een aldehyde zit de C=O altijd aan het uiteinde, dus zonder plaatsnummer. De juiste naam is <b>heptanal</b>."
       },
       "zo": "De OH zit aan het uiteinde (een primair alkanol). Er ontstaat een aldehyde: <b>heptanal</b>.",
       "id": "p7"
@@ -18282,7 +18314,7 @@ window.WL_INHOUD = {
      }
     },
     "O": {
-     "personage": "T",
+     "personage": "O",
      "verhaal": "De Slaapmuis opent één oog. “Uiteinde... aldehyde,” mompelt hij. “Midden... keton. Zzz.”",
      "voorbeeld": {
       "tekst": "Een alkanol reageert met zuurstof: de H van de OH-groep en een H van het C-atoom met de OH gaan eraf. Zo ontstaat een C=O.<br>OH aan het <b>uiteinde</b> (primair alkanol) → <b>aldehyde</b>. OH <b>midden</b> in de keten (secundair) → <b>keton</b>. Geen H aan dat C-atoom (tertiair) → geen reactie.",
@@ -18300,7 +18332,7 @@ window.WL_INHOUD = {
        "propaan-1-al"
       ],
       "goedMaar": {
-       "propaan-1-al": "Goed! Het plaatsnummer 1 is niet nodig: bij een aldehyde zit de C=O altijd aan het uiteinde."
+       "propaan-1-al": "We rekenen dit goed, maar zo schrijf je de naam niet: bij een aldehyde zit de C=O altijd aan het uiteinde, dus zonder plaatsnummer. De juiste naam is <b>propanal</b>."
       },
       "fouten": {
        "propanon": "Waar zit de OH in propaan-1-ol: aan het uiteinde of in het midden?"
@@ -18319,7 +18351,8 @@ window.WL_INHOUD = {
       "8": "De C=O telt als twee bindingen. Dat C-atoom heeft dus minder plek voor H."
      },
      "hint": "Teken de keten van 3 C-atomen, zet de =O op de juiste plek en vul elk C-atoom aan tot 4 bindingen.",
-     "antw": "6"
+     "hz": "wl|6|0",
+     "antwH": 424381106
     },
     {
      "tekst": "De Maartse Haas heeft dit molecuul getekend (zonder H-atomen):",
@@ -18354,10 +18387,11 @@ window.WL_INHOUD = {
       "4": "Nummer vanaf de kant die het dichtst bij de C=O zit."
      },
      "hint": "De C=O krijgt een zo laag mogelijk plaatsnummer.",
-     "antw": "2"
+     "hz": "wl|6|1",
+     "antwH": 2481121937
     },
     {
-     "tekst": "De Hazelmuis mompelt in zijn slaap:",
+     "tekst": "De Slaapmuis mompelt in zijn slaap:",
      "formule": "keton · onvertakte keten van 5 C-atomen",
      "vraag": "Hoeveel van zulke ketonen bestaan er?",
      "hints": {
@@ -18366,7 +18400,8 @@ window.WL_INHOUD = {
       "5": "Een C=O aan het uiteinde is geen keton meer."
      },
      "hint": "Schuif de C=O stap voor stap door de keten en geef elke stof een naam.",
-     "antw": "2"
+     "hz": "wl|6|2",
+     "antwH": 4268140936
     },
     {
      "tekst": "Op de theepot staat:",
@@ -18378,7 +18413,8 @@ window.WL_INHOUD = {
       "12": "Het C-atoom van de CHO-groep heeft maar één H."
      },
      "hint": "Teken de keten van 4 C-atomen met de CHO-groep als C-atoom 1, zet de methylgroep op C-atoom 3 en vul aan met H.",
-     "antw": "10"
+     "hz": "wl|6|3",
+     "antwH": 1980693802
     }
    ],
    "ster": [
@@ -18388,19 +18424,19 @@ window.WL_INHOUD = {
      "vraag": "Hoeveel aldehyden en ketonen samen bestaan er met deze formule?",
      "hint": "Werk systematisch: eerst alle aldehyden (ketens van 5, 4 + methyl, 3 + twee methyl), daarna alle ketonen. Benoem ze om dubbelen te vinden.",
      "antw": "7",
-     "intro": "In de theepot, naast de Hazelmuis, glinstert een gouden slotje. Het is maar voor heel weinig mensen te openen."
+     "intro": "In de theepot, naast de Slaapmuis, glinstert een gouden slotje. Het is maar voor heel weinig mensen te openen."
     }
    ],
    "na": {
     "plaat": "wonderland/platen/alice27a.gif",
     "tekst": [
      "“Ik geef het op,” zegt Alice. “Wat ís het antwoord?” — “Ik heb geen idee,” zegt de Hoedenmaker.",
-     "Alice staat boos op en loopt weg. Als ze omkijkt, zijn de Hoedenmaker en de Haas de Hazelmuis in de theepot aan het proppen.",
+     "Alice staat boos op en loopt weg. Als ze omkijkt, zijn de Hoedenmaker en de Haas de Slaapmuis in de theepot aan het proppen.",
      "Even verderop ziet ze een boom met een deurtje erin. Erachter: een huis waar een vreemde, scherpe geur uit komt. Peper. En azijn.",
      "Voor de deur staat een lakei — met een vissenkop."
     ]
    },
-   "geheimIntro": "In de theepot, naast de Hazelmuis, glinstert een gouden slotje. Het is maar voor heel weinig mensen te openen.",
+   "geheimIntro": "In de theepot, naast de Slaapmuis, glinstert een gouden slotje. Het is maar voor heel weinig mensen te openen.",
    "kluisIntro": "Onder de theetafel staat een schatkist met vier draaischijven. Wie hem opent, krijgt een edelsteen. Werk in je schrift. Als je alle getallen hebt ingevuld, zie je per getal of het klopt."
   },
   {
@@ -18435,6 +18471,10 @@ window.WL_INHOUD = {
     "T": {
      "naam": "De Hoedenmaker",
      "plaat": "wonderland/platen/alice25a.gif"
+    },
+    "O": {
+     "naam": "De Hertogin",
+     "plaat": "wonderland/platen/alice22a.gif"
     }
    },
    "hoofdpad": [
@@ -19637,7 +19677,7 @@ window.WL_INHOUD = {
        "2-ethylpentaan-1-zuur"
       ],
       "goedMaar": {
-       "2-ethylpentaan-1-zuur": "Goed! Het plaatsnummer 1 is niet nodig: bij een carbonzuur zit de COOH altijd aan C-atoom 1."
+       "2-ethylpentaan-1-zuur": "We rekenen dit goed, maar zo schrijf je de naam niet: bij een carbonzuur zit de COOH altijd aan C-atoom 1, dus zonder plaatsnummer. De juiste naam is <b>2-ethylpentaanzuur</b>."
       },
       "fouten": {
        "2-ethylbutaanzuur": "Tel de langste keten nog eens, vanaf het C-atoom van de COOH.",
@@ -19652,7 +19692,7 @@ window.WL_INHOUD = {
       "3-methylheptaan-1-zuur"
      ],
      "goedMaar": {
-      "3-methylheptaan-1-zuur": "Goed! Het plaatsnummer 1 is niet nodig: bij een carbonzuur zit de COOH altijd aan C-atoom 1."
+      "3-methylheptaan-1-zuur": "We rekenen dit goed, maar zo schrijf je de naam niet: bij een carbonzuur zit de COOH altijd aan C-atoom 1, dus zonder plaatsnummer. De juiste naam is <b>3-methylheptaanzuur</b>."
      },
      "fouten": {
       "5-methylheptaanzuur": "Bij een carbonzuur krijgt het C-atoom van de COOH altijd nummer 1. Tel vanaf daar.",
@@ -21283,7 +21323,7 @@ window.WL_INHOUD = {
        "decaan-1-zuur"
       ],
       "goedMaar": {
-       "decaan-1-zuur": "Goed! Het plaatsnummer 1 is niet nodig: bij een carbonzuur zit de COOH altijd aan C-atoom 1."
+       "decaan-1-zuur": "We rekenen dit goed, maar zo schrijf je de naam niet: bij een carbonzuur zit de COOH altijd aan C-atoom 1, dus zonder plaatsnummer. De juiste naam is <b>decaanzuur</b>."
       },
       "fouten": {
        "nonaanzuur": "Tel de C-atomen nog eens, ook het C-atoom van de COOH.",
@@ -21707,7 +21747,7 @@ window.WL_INHOUD = {
      }
     },
     "O": {
-     "personage": "A",
+     "personage": "O",
      "verhaal": "De Hertogin wiegt haar baby, die verdacht veel op een biggetje lijkt. “Moraal van het verhaal: wie een H heeft aan de C=O, wordt zuur!”",
      "voorbeeld": {
       "tekst": "Een <b>aldehyde</b> reageert met zuurstof tot een <b>carbonzuur</b>: de H aan de C=O wordt een OH. Een <b>keton</b> heeft geen H aan de C=O en reageert niet verder. Een primair alkanol wordt eerst een aldehyde en daarna een carbonzuur.",
@@ -21729,7 +21769,7 @@ window.WL_INHOUD = {
        "butaan-1-ol": "Er komt zuurstof bij, geen waterstof."
       },
       "goedMaar": {
-       "butaan-1-zuur": "Goed! Het plaatsnummer 1 is niet nodig: bij een carbonzuur zit de COOH altijd aan C-atoom 1."
+       "butaan-1-zuur": "We rekenen dit goed, maar zo schrijf je de naam niet: bij een carbonzuur zit de COOH altijd aan C-atoom 1, dus zonder plaatsnummer. De juiste naam is <b>butaanzuur</b>."
       },
       "zo": "<b>butaanzuur</b>"
      }
@@ -21746,7 +21786,8 @@ window.WL_INHOUD = {
       "12": "Het C-atoom van de COOH-groep heeft geen H: het heeft al een =O en een –OH."
      },
      "hint": "Het C-atoom van de COOH-groep telt mee in de stamnaam: pentaanzuur heeft 5 C-atomen in totaal.",
-     "antw": "10"
+     "hz": "wl|7|0",
+     "antwH": 690962704
     },
     {
      "tekst": "De kokkin heeft dit op een pot geschreven (zonder H-atomen aan de C-atomen):",
@@ -21790,7 +21831,8 @@ window.WL_INHOUD = {
       "2": "Het C-atoom van de COOH-groep is altijd nummer 1. Begin daar met tellen."
      },
      "hint": "Het C-atoom van de COOH-groep is altijd C-atoom 1.",
-     "antw": "3"
+     "hz": "wl|7|1",
+     "antwH": 403535617
     },
     {
      "tekst": "De Kikker-Lakei snuift aan dit molecuul (zonder H-atomen aan de C-atomen):",
@@ -21824,7 +21866,8 @@ window.WL_INHOUD = {
       "4": "Nummer vanaf de kant die het dichtst bij de NH₂ zit."
      },
      "hint": "De NH₂-groep krijgt een zo laag mogelijk plaatsnummer.",
-     "antw": "2"
+     "hz": "wl|7|2",
+     "antwH": 1319906675
     },
     {
      "tekst": "De Vis-Lakei ruikt naar:",
@@ -21836,7 +21879,8 @@ window.WL_INHOUD = {
       "12": "Het C-atoom met de NH₂ en de methylgroep heeft geen H meer."
      },
      "hint": "Teken een keten van 3 C-atomen, zet een methylgroep én de NH₂ op het middelste C-atoom, en vul aan met H.",
-     "antw": "11"
+     "hz": "wl|7|3",
+     "antwH": 1889753096
     }
    ],
    "ster": [
@@ -21893,6 +21937,10 @@ window.WL_INHOUD = {
     "F": {
      "naam": "De Rups",
      "plaat": "wonderland/platen/alice15a.gif"
+    },
+    "Q": {
+     "naam": "De Boer van Harten",
+     "plaat": "wonderland/platen/alice01a.gif"
     }
    },
    "hoofdpad": [
@@ -23323,7 +23371,7 @@ window.WL_INHOUD = {
     {
      "id": "h4",
      "type": "kies",
-     "verhaal": "De Hartenboer sluipt de keuken in. Hij ruikt aan een flesje en fluistert: “Hieruit wil ik de beginstoffen terug.” Naast het flesje liggen zes tekeningen.",
+     "verhaal": "De Boer van Harten sluipt de keuken in. Hij ruikt aan een flesje en fluistert: “Hieruit wil ik de beginstoffen terug.” Naast het flesje liggen zes tekeningen.",
      "volledig": {
       "atomen": [
        [
@@ -23825,7 +23873,7 @@ window.WL_INHOUD = {
       }
      ],
      "hint": "Knip de ester tussen het C-atoom van de C=O en het O-atoom in de keten. Zet aan beide kanten de OH of de H terug.",
-     "goed": "“Precies,” fluistert de Hartenboer. Hij stopt een taartje in zijn zak.",
+     "goed": "“Precies,” fluistert de Boer van Harten. Hij stopt een taartje in zijn zak.",
      "parallel": {
       "verhaal": "Hij pakt een tweede flesje.",
       "volledig": {
@@ -24846,7 +24894,7 @@ window.WL_INHOUD = {
       }
      ],
      "hint": "Tel bij elke tekening de C-, H- en O-atomen.",
-     "goed": "De Koningin eet ze alle drie op. “Waar zijn de rest?” Iemand heeft taartjes gestolen…",
+     "goed": "De Koningin eet ze alle drie op. “Waar is de rest?” Iemand heeft taartjes gestolen…",
      "parallel": {
       "verhaal": "“En nu C₈H₁₆O₂!”",
       "vraag": "Kies álle tekeningen met de molecuulformule C₈H₁₆O₂.",
@@ -25495,7 +25543,7 @@ window.WL_INHOUD = {
        "propaan-1-ol": "Dat is het alkanol. Welk zuur ontstaat er?"
       },
       "goedMaar": {
-       "pentaan-1-zuur": "Goed! Het plaatsnummer 1 is niet nodig: bij een carbonzuur zit de COOH altijd aan C-atoom 1."
+       "pentaan-1-zuur": "We rekenen dit goed, maar zo schrijf je de naam niet: bij een carbonzuur zit de COOH altijd aan C-atoom 1, dus zonder plaatsnummer. De juiste naam is <b>pentaanzuur</b>."
       },
       "zo": "Pentanoaat komt uit het zuur: <b>pentaanzuur</b>. Propyl komt uit het alkanol: propaan-1-ol.",
       "id": "p8"
@@ -26059,7 +26107,7 @@ window.WL_INHOUD = {
      }
     },
     "Q": {
-     "personage": "N",
+     "personage": "Q",
      "verhaal": "De Boer van Harten likt stiekem aan een taartje. “Zuur plus alkanol wordt ester plus water,” fluistert hij. “En met water kan het weer terug.”",
      "voorbeeld": {
       "tekst": "<b>Estervorming</b>: zuur + alkanol ⟶ ester + water. De formule van de ester is zuur + alkanol − H₂O.<br><b>Hydrolyse</b>: ester + water ⟶ zuur + alkanol. Het alkyl-deel van de naam komt uit het alkanol, het alkanoaat-deel uit het zuur.",
@@ -26092,7 +26140,8 @@ window.WL_INHOUD = {
       "8": "Bij de estervorming verdwijnt er geen C-atoom — en er komt er ook geen bij."
      },
      "hint": "Tel de C-atomen van het zuur en van het alkanol. Water bevat geen C.",
-     "antw": "7"
+     "hz": "wl|8|0",
+     "antwH": 1796288395
     },
     {
      "tekst": "Op een flesje staat deze ester (zonder H-atomen aan de C-atomen):",
@@ -26133,7 +26182,8 @@ window.WL_INHOUD = {
       "7": "Knip de ester tussen de C=O-kant en de –O–alkyl-kant. Tel alleen de alkanol-kant."
      },
      "hint": "Knip tussen de C=O en de O in de keten. De kant met de C=O hoort bij het zuur.",
-     "antw": "4"
+     "hz": "wl|8|1",
+     "antwH": 3667195489
     },
     {
      "tekst": "De perentaart: de ester uit",
@@ -26145,7 +26195,8 @@ window.WL_INHOUD = {
       "16": "Bij de estervorming wordt water afgesplitst. Welke H-atomen verdwijnen daarbij?"
      },
      "hint": "Tel de H-atomen van het zuur en het alkanol bij elkaar op, en haal de H-atomen van het afgesplitste water eraf.",
-     "antw": "14"
+     "hz": "wl|8|2",
+     "antwH": 2002230625
     },
     {
      "tekst": "De bananentaart ruikt naar:",
@@ -26156,7 +26207,8 @@ window.WL_INHOUD = {
       "7": "Niet de hele ester: alleen het deel dat uit het zuur komt."
      },
      "hint": "De naam van een ester: eerst het alkyl (uit het alkanol), dan het alkanoaat (uit het zuur).",
-     "antw": "2"
+     "hz": "wl|8|3",
+     "antwH": 59602253
     }
    ],
    "ster": [
@@ -26190,7 +26242,7 @@ window.WL_INHOUD = {
    "scenePlaat": "wonderland/platen/alice38a.gif",
    "intro": [
     "In de rechtszaal is het een drukte van belang. De Koning en de Koningin van Harten zitten op hun troon. Op tafel staat een schaal taartjes.",
-    "De Hartenboer staat in ketens. “Hij heeft de taartjes gestolen!” roept de Koningin. Het Witte Konijn ontrolt een perkament: “Laat de bewijsstukken binnenkomen!”"
+    "De Boer van Harten staat in ketens. “Hij heeft de taartjes gestolen!” roept de Koningin. Het Witte Konijn ontrolt een perkament: “Laat de bewijsstukken binnenkomen!”"
    ],
    "scene": [
     "In de grote zaal zit de Koning als rechter, met de kroon over zijn pruik. Naast hem de Koningin, met een gezicht als een donderwolk. Op een tafel in het midden: de taartjes. Voor de rechter staat de Boer van Harten — in ketenen.",
@@ -26213,6 +26265,10 @@ window.WL_INHOUD = {
     "R": {
      "naam": "De Kolderkat",
      "plaat": "wonderland/platen/alice23a.gif"
+    },
+    "Q": {
+     "naam": "Het Witte Konijn",
+     "plaat": "wonderland/platen/alice37a.gif"
     }
    },
    "hoofdpad": [
@@ -28758,7 +28814,7 @@ window.WL_INHOUD = {
      }
     },
     "Q": {
-     "personage": "S",
+     "personage": "Q",
      "verhaal": "Het Witte Konijn rolt een perkamentrol uit en leest voor: “De reacties, in volgorde van het hof!”",
      "voorbeeld": {
       "tekst": "<b>Kraken</b>: een lang alkaan ⟶ een korter alkaan + een alkeen. <b>Additie</b>: H₂, Br₂ of H₂O koppelt aan een C=C; er ontstaat één stof. <b>Substitutie</b>: een H wordt vervangen door Cl of Br; er ontstaat ook HCl of HBr. <b>Oxidatie</b>: alkanol ⟶ aldehyde of keton, aldehyde ⟶ carbonzuur.",
@@ -28809,7 +28865,8 @@ window.WL_INHOUD = {
       "14": "Een alkanol heeft evenveel H-atomen als het alkaan met dezelfde keten."
      },
      "hint": "Teken de keten van 4 C-atomen, zet de OH op C-atoom 1 en de methylgroep op C-atoom 2, en vul aan met H.",
-     "antw": "12"
+     "hz": "wl|9|0",
+     "antwH": 3495435880
     },
     {
      "tekst": "Bewijsstuk B — een tekening in hoekpuntnotatie:",
@@ -28837,7 +28894,8 @@ window.WL_INHOUD = {
       "3": "Dat is het aantal H aan één methylgroep. De vraag gaat over het ring-C-atoom."
      },
      "hint": "Tel de bindingen van dat ene C-atoom en vul aan tot 4.",
-     "antw": "0"
+     "hz": "wl|9|1",
+     "antwH": 2940931738
     },
     {
      "tekst": "Bewijsstuk C — de jury heeft vijf stoffen op haar leitjes geschreven:",
@@ -28849,7 +28907,8 @@ window.WL_INHOUD = {
       "5": "Controleer het aantal O-atomen."
      },
      "hint": "Geef van butaanzuur en van elke stof de molecuulformule en vergelijk.",
-     "antw": "3"
+     "hz": "wl|9|2",
+     "antwH": 1062003178
     },
     {
      "tekst": "Bewijsstuk D — gevonden in de zak van de Boer (zonder H-atomen):",
@@ -28882,7 +28941,8 @@ window.WL_INHOUD = {
       "4": "Nummer vanaf de kant die het dichtst bij de dubbele binding zit."
      },
      "hint": "De dubbele binding krijgt een zo laag mogelijk plaatsnummer — die gaat vóór de methylgroep.",
-     "antw": "2"
+     "hz": "wl|9|3",
+     "antwH": 3249896786
     }
    ],
    "ster": [
