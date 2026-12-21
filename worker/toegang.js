@@ -22,9 +22,9 @@ const COOKIE = 'ct_toegang';
 const INLOG = '/toegang';
 const UITLOG = '/uitloggen';
 const DAGEN = { leerling: 200, docent: 365 };
-// Alleen met een docentcode: het overzicht van alle tools en het Wonderland-bord.
+// Alleen met een docentcode: het overzicht van alle tools.
 // (Cloudflare haalt .html van adressen af; daarom vergelijken zonder .html en zonder 'index'.)
-const ALLEEN_DOCENT = ['/', '/wonderland/bord'];
+const ALLEEN_DOCENT = ['/'];
 const ontsleutel = p => { try { return decodeURIComponent(p); } catch (e) { return p; } };
 const kaal = p => ontsleutel(p).replace(/(.)\/$/, '$1').replace(/\.html$/i, '').replace(/\/index$/i, '/').toLowerCase();
 
