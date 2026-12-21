@@ -159,7 +159,6 @@ window.WL_INHOUD = {
        "goed": true
       },
       {
-       "label": "B",
        "volledig": {
         "atomen": [
          [
@@ -191,6 +190,18 @@ window.WL_INHOUD = {
           0,
           "C",
           null
+         ],
+         [
+          4,
+          1,
+          "C",
+          null
+         ],
+         [
+          4,
+          2,
+          "C",
+          null
          ]
         ],
         "bindingen": [
@@ -213,14 +224,24 @@ window.WL_INHOUD = {
           3,
           4,
           1
+         ],
+         [
+          4,
+          5,
+          1
+         ],
+         [
+          5,
+          6,
+          1
          ]
         ]
        },
-       "omweg": "A",
+       "label": "B",
+       "omweg": "K",
        "goed": false
       },
       {
-       "label": "C",
        "volledig": {
         "atomen": [
          [
@@ -239,7 +260,7 @@ window.WL_INHOUD = {
           2,
           0,
           "C",
-          1
+          null
          ],
          [
           3,
@@ -269,7 +290,7 @@ window.WL_INHOUD = {
          [
           1,
           2,
-          1
+          2
          ],
          [
           2,
@@ -288,7 +309,8 @@ window.WL_INHOUD = {
          ]
         ]
        },
-       "omweg": "B",
+       "label": "C",
+       "omweg": "C",
        "goed": false
       },
       {
@@ -435,9 +457,14 @@ window.WL_INHOUD = {
        "goed": true
       },
       {
-       "label": "F",
        "volledig": {
         "atomen": [
+         [
+          0,
+          1,
+          "C",
+          null
+         ],
          [
           0,
           0,
@@ -460,17 +487,11 @@ window.WL_INHOUD = {
           3,
           0,
           "C",
-          3
-         ],
-         [
-          4,
-          0,
-          "C",
           null
          ],
          [
-          5,
-          0,
+          3,
+          1,
           "C",
           null
          ]
@@ -503,12 +524,13 @@ window.WL_INHOUD = {
          ]
         ]
        },
-       "omweg": "B",
-       "goed": false
+       "label": "F",
+       "omweg": "K",
+       "goed": true
       }
      ],
-     "hint": "Controleer bij elk sleuteltje: zijn er 6 C-atomen in één keten achter elkaar, en heeft elk C-atoom precies 4 bindingen?",
-     "goed": "Twee sleuteltjes passen — en allebei draaien ze soepel om.",
+     "hint": "Volg bij elk sleuteltje de keten van uiteinde tot uiteinde: zes C-atomen achter elkaar, zonder zijtak, en alleen enkele bindingen?",
+     "goed": "Drie sleuteltjes passen — en alle drie draaien ze soepel om.",
      "parallel": {
       "verhaal": "Achter de deur ligt weer een sleutelbos. Op dit label staat: butaan.",
       "vraag": "Kies álle sleuteltjes die passen: de structuurformules van butaan.",
@@ -601,7 +623,6 @@ window.WL_INHOUD = {
         "goed": true
        },
        {
-        "label": "C",
         "volledig": {
          "atomen": [
           [
@@ -614,7 +635,7 @@ window.WL_INHOUD = {
            1,
            0,
            "C",
-           3
+           null
           ],
           [
            2,
@@ -633,7 +654,7 @@ window.WL_INHOUD = {
           [
            0,
            1,
-           1
+           2
           ],
           [
            1,
@@ -647,6 +668,7 @@ window.WL_INHOUD = {
           ]
          ]
         },
+        "label": "C",
         "goed": false
        },
        {
@@ -698,7 +720,6 @@ window.WL_INHOUD = {
         "goed": false
        },
        {
-        "label": "E",
         "volledig": {
          "atomen": [
           [
@@ -717,11 +738,17 @@ window.WL_INHOUD = {
            2,
            0,
            "C",
-           1
+           null
           ],
           [
-           3,
-           0,
+           2,
+           1,
+           "C",
+           null
+          ],
+          [
+           2,
+           2,
            "C",
            null
           ]
@@ -741,9 +768,15 @@ window.WL_INHOUD = {
            2,
            3,
            1
+          ],
+          [
+           3,
+           4,
+           1
           ]
          ]
         },
+        "label": "E",
         "goed": false
        },
        {
@@ -796,24 +829,23 @@ window.WL_INHOUD = {
         "goed": true
        }
       ],
-      "hint": "Volg bij elk sleuteltje de keten van uiteinde tot uiteinde. Zitten er 4 C-atomen achter elkaar, en heeft elk C-atoom 4 bindingen?",
+      "hint": "Volg bij elk sleuteltje de keten van uiteinde tot uiteinde. Zitten er 4 C-atomen achter elkaar, zonder zijtak, en alleen enkele bindingen?",
       "type": "kies",
       "optieUitleg": {
        "A": "Deze keten heeft 3 C-atomen.",
-       "C": "Eén C-atoom heeft hier 5 bindingen.",
+       "C": "Vier C-atomen, maar met een dubbele binding: dit is geen alkaan.",
        "D": "Hier zit één C-atoom aan drie andere C-atomen vast: een vertakking.",
-       "E": "Eén C-atoom heeft hier maar 3 bindingen."
+       "E": "Deze keten heeft 5 C-atomen."
       },
-      "zo": "Twee sleuteltjes passen: <b>B</b> (met een knik) en <b>F</b> (recht). Allebei 4 C-atomen achter elkaar, met 4 bindingen per C-atoom.",
+      "zo": "Twee sleuteltjes passen: <b>B</b> (met een knik) en <b>F</b> (recht). Allebei 4 C-atomen achter elkaar, zonder zijtak en met alleen enkele bindingen.",
       "id": "p3"
      },
      "optieUitleg": {
-      "B": "Deze keten heeft 5 C-atomen.",
-      "C": "Eén C-atoom heeft hier maar 3 bindingen.",
-      "D": "Hier zit één C-atoom aan drie andere C-atomen vast: een vertakking.",
-      "F": "Eén C-atoom heeft hier 5 bindingen."
+      "B": "Deze keten heeft 7 C-atomen.",
+      "C": "Zes C-atomen, maar met een dubbele binding: dit is geen alkaan.",
+      "D": "Hier zit één C-atoom aan drie andere C-atomen vast: een vertakking."
      },
-     "zo": "Twee sleuteltjes passen: <b>A</b> (met een knik) en <b>E</b> (recht). Allebei 6 C-atomen achter elkaar, en elk C-atoom heeft 4 bindingen."
+     "zo": "Drie sleuteltjes passen: <b>A</b> (met een knik), <b>E</b> (recht) en <b>F</b> (als een U). Volg je de keten van uiteinde tot uiteinde, dan tel je telkens 6 C-atomen achter elkaar, zonder zijtak en met alleen enkele bindingen."
     },
     {
      "id": "h4",
