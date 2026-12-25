@@ -143,16 +143,31 @@ table.regels th{background:#f3ead6}
 .spijl:before{content:'↓ '}
 .atoomtab{font-size:13px;color:var(--grijs);line-height:1.6}
 .uitw div{margin:2px 0}
+.ld ul{margin:4px 0 0 18px}.kl{display:inline-block;font-size:11px;font-weight:700;letter-spacing:0;border:1px solid var(--rand2);border-radius:5px;padding:0 5px;color:var(--grijs);background:var(--vel);text-transform:none}
+.tr{display:block;margin-top:3px;font-size:12px;letter-spacing:0;text-transform:none;color:var(--goud)}
+.later{opacity:.45}.oknop .rechts{margin-left:auto}
+.eind{font-weight:600;color:var(--inkt)}.kader.proces>div+div{margin-top:6px}
+.pool{display:flex;flex-direction:column;gap:6px}.rk{border:1.5px solid var(--rand2);background:#fff;border-radius:9px;padding:7px 12px;font-size:14.5px;cursor:pointer;text-align:left;color:var(--inkt)}
+.rk:hover{border-color:var(--goud2)}.rk.aan{background:#eef2f6;border-color:var(--nacht);width:100%;display:flex;justify-content:space-between;gap:10px}.rk.aan b{color:var(--grijs)}
+ol.route{margin:0 0 10px 22px}ol.route li{margin-bottom:6px}.route-ok ol{margin:4px 0 0 20px}
+.boe input.cel{width:104px;padding:6px 8px;font-size:14px}input.idx{width:64px}.boe{margin-bottom:10px!important}
+.eigen{color:var(--grijs);font-size:13.5px;margin-top:5px!important}
+.kaart{border:1px solid var(--rand);border-radius:11px;background:#fff;padding:10px 14px}.kaart summary{cursor:pointer;font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:var(--goud);font-weight:700}
+.krij{padding:7px 0;border-bottom:1px dashed var(--rand2);font-size:15px}.kaart .legenda{margin-top:8px}
+.niv table{width:100%}.niv td.ja{background:var(--goedbg);color:#255c3d}.bol{letter-spacing:2px}.niv .legenda{margin-top:8px}
+aside .lijn{margin-bottom:12px}.bol i{color:var(--goud2);font-style:normal}
+@media(min-width:1101px){.wp{grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr)!important}}
+@media print{aside,.oknop{display:none}}
 </style>
 </head>
 <body>
 <div class="app">
   <aside>
     <h1>Chemisch rekenen</h1>
-    <div class="sub">De mol als spil · 4V, 5V en 6V</div>
+    <div class="sub">4V, 5V en 6V · L.H. Beun</div>
+    <div class="lijn" id="klas" role="group" aria-label="Kies je klas"></div>
     <nav id="nav"></nav>
     <div class="voet">
-      <button data-a="vrij">Vrij oefenen (zelf kiezen)</button>
       <button data-a="beamer">Beamerstand</button>
       <button data-a="wis">Voortgang wissen</button>
     </div>
@@ -161,162 +176,440 @@ table.regels th{background:#f3ead6}
 </div>
 <script>
 {
+/* ===== hulpjes ===== */
+const AT={H:1.008,C:12.01,N:14.01,O:16.00,Na:22.99,P:30.97,Mg:24.31,Al:26.98,S:32.06,Cl:35.45,K:39.10,Ca:40.08,Mn:54.94,Fe:55.85,Cu:63.55,Zn:65.38};
 const fr=(a,b)=>`<span class="frac"><span>${a}</span><span>${b}</span></span>`;
 const sub=f=>f.replace(/(\d+)/g,'<sub>$1</sub>');
-const ML='mol L<sup>−1</sup>',GM='g mol<sup>−1</sup>',VM='dm<sup>3</sup> mol<sup>−1</sup>';
-const g=(v,a,o)=>Object.assign({t:'getal',v,a},o||{});
-const k=(v,o,a,h)=>({t:'keuze',v,o,a,h});
-const MM=(f,x)=>g(`Bereken de molaire massa van ${sub(f)}.`,x,{u:GM,rel:.003,k:'molaire massa '+sub(f),h:'Tel de atoommassa’s op (Binas 99 of het periodiek systeem).'});
-const uw=(...r)=>r.map(x=>`<div>${x}</div>`).join('');
-const ATOOM='H 1,008 · C 12,01 · N 14,01 · O 16,00 · Na 22,99 · Mg 24,31 · Al 26,98 · S 32,06 · Cl 35,45 · Ca 40,08 · Fe 55,85';
+const E10=(e)=>`10<sup>${String(e).replace('-','−')}</sup>`;
+const U={mol:'mol',g:'g',GM:'g mol<sup>−1</sup>',VM:'L mol<sup>−1</sup>',ML:'mol L<sup>−1</sup>',GL:'g L<sup>−1</sup>',L:'L',mL:'mL',RHO:'g mL<sup>−1</sup>',P:'%'};
+const NAAM={H2:'waterstof',O2:'zuurstof',N2:'stikstof',H2O:'water',CO2:'koolstofdioxide',CO:'koolstofmono-oxide',NH3:'ammoniak',CH4:'methaan',C3H8:'propaan',C2H4:'etheen',C2H6O:'ethanol',C3H6O:'propanon',C6H14:'hexaan',C6H12O6:'glucose',C12H22O11:'sacharose',NaCl:'natriumchloride',NaOH:'natriumhydroxide',KNO3:'kaliumnitraat',CaCO3:'calciumcarbonaat',CaO:'calciumoxide',Mg:'magnesium',MgO:'magnesiumoxide',Al:'aluminium',Al2O3:'aluminiumoxide',AlCl3:'aluminiumchloride',Cl2:'chloor',Fe:'ijzer',Fe2O3:'ijzer(III)oxide',Zn:'zink',NH4NO3:'ammoniumnitraat','(NH4)2SO4':'ammoniumsulfaat',CuSO4:'koper(II)sulfaat','CO(NH2)2':'ureum','Ca3(PO4)2':'calciumfosfaat',C6H8O6:'vitamine C',C7H6O3:'salicylzuur',C4H6O3:'azijnzuuranhydride',C9H8O4:'aspirine',C2H4O2:'azijnzuur',MgCO3:'magnesiumcarbonaat',Na2CO3:'natriumcarbonaat',SO2:'zwaveldioxide',HCl:'waterstofchloride'};
+const nm=f=>NAAM[f]||sub(f);
+function tel(f){const st=[{}];const re=/([A-Z][a-z]?)(\d*)|(\()|(\))(\d*)/g;let m;while(m=re.exec(f)){if(m[1]){const t=st[st.length-1];t[m[1]]=(t[m[1]]||0)+(+m[2]||1)}else if(m[3])st.push({});else{const t=st.pop(),k=+m[5]||1,b=st[st.length-1];for(const e in t)b[e]=(b[e]||0)+t[e]*k}}return st[0]}
+const MMO={};const mm=f=>{if(MMO[f])return MMO[f];const m=Object.entries(tel(f)).reduce((s,[e,n])=>s+AT[e]*n,0),d=m<10?1000:100;return Math.round(m*d)/d};
+const los=f=>{const t=Object.values(tel(f));return t.length===1&&t[0]===1};
+const rsig=(v,s)=>v===0?0:+v.toPrecision(s);
+function dec(v,sig){if(v===0)return '0';const a=Math.abs(rsig(v,sig)),e=Math.floor(Math.log10(a)+1e-12);let s;
+  if(e<-3||e>=sig)s=(a/10**e).toFixed(sig-1)+'·'+E10(e);else s=a.toFixed(Math.max(0,sig-1-e));
+  return (v<0?'−':'')+s.replace('.',',')}
+function rngVan(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let rnd=Math.random;
+const K=a=>a[Math.floor(rnd()*a.length)];
+const R=(lo,hi,s=3)=>{for(;;){const v=rsig(lo+rnd()*(hi-lo),s);if(String(v.toExponential(s-1)).split('e')[0].slice(-1)!=='0'||s>3)return v}};
+const schud=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 
+/* ===== reacties: coëfficiënten met teken voor de stof; pijl tussen links en rechts ===== */
+const rx=(l,r)=>({l,r,c:Object.fromEntries([...l,...r].map(([n,f])=>[f,n])),t:[l,r].map(z=>z.map(([n,f])=>(n>1?n+' ':'')+sub(f)).join(' + ')).join(' → ')});
+const RX={
+  mgo:rx([[2,'Mg'],[1,'O2']],[[2,'MgO']]),al2o3:rx([[4,'Al'],[3,'O2']],[[2,'Al2O3']]),water:rx([[2,'H2'],[1,'O2']],[[2,'H2O']]),
+  kalk:rx([[1,'CaCO3']],[[1,'CaO'],[1,'CO2']]),hoogoven:rx([[1,'Fe2O3'],[3,'CO']],[[2,'Fe'],[3,'CO2']]),propaan:rx([[1,'C3H8'],[5,'O2']],[[3,'CO2'],[4,'H2O']]),
+  haber:rx([[1,'N2'],[3,'H2']],[[2,'NH3']]),gisting:rx([[1,'C6H12O6']],[[2,'C2H6O'],[2,'CO2']]),alcl3:rx([[2,'Al'],[3,'Cl2']],[[2,'AlCl3']]),
+  ethanol:rx([[1,'C2H4'],[1,'H2O']],[[1,'C2H6O']]),aspirine:rx([[1,'C7H6O3'],[1,'C4H6O3']],[[1,'C9H8O4'],[1,'C2H4O2']]),stoom:rx([[1,'CH4'],[1,'H2O']],[[1,'CO'],[3,'H2']]),
+  roest:rx([[4,'Fe'],[3,'O2']],[[2,'Fe2O3']])};
+
+/* ===== bouwstenen: één rekenstap =====
+   id: naam van de uitkomst · f(v): waarde · w(t): uitwerking · fout: [functie, melding] · r: kaartje voor de route */
+const MAALDEEL='Je hebt vermenigvuldigd. Van gram naar mol deel je door de molaire massa.';
+const S_={
+ mm:f=>({id:'M'+f,mm:1,lab:'molaire massa '+sub(f),u:U.GM,vr:`Bereken de molaire massa van ${nm(f)}, ${sub(f)}.`,f:()=>mm(f),rel:.002,hint:'Tel de atoommassa’s op. Let op de indexen.',
+   w:()=>[los(f)?`Deze molaire massa staat direct in de tabel met atoommassa’s: ${Mt(f)} ${U.GM}`:Object.entries(tel(f)).map(([e,n])=>(n>1?n+' × ':'')+dec(AT[e],AT[e]<10?4:4)).join(' + ')+' = '+dec(mm(f),mm(f)>=100?5:4)+' '+U.GM],
+   fout:[[()=>Object.keys(tel(f)).reduce((s,e)=>s+AT[e],0),'Je hebt elke atoomsoort één keer geteld. Vermenigvuldig met de index.']]}),
+ nm:(f,m='m'+f,rr)=>({id:'n'+f,lab:`n(${sub(f)})`,u:U.mol,vr:`Bereken n(${sub(f)}).`,f:v=>v[m]/mm(f),r:rr||`van massa ${sub(f)} naar n(${sub(f)})`,hint:'Van gram naar mol: deel door de molaire massa.',
+   w:t=>[`n(${sub(f)}) = ${fr(t(m)+' g',Mt(f)+' '+U.GM)} = ${t('n'+f)} mol`],fout:[[v=>v[m]*mm(f),MAALDEEL],[v=>mm(f)/v[m],'Je hebt de breuk omgedraaid. De massa staat boven de streep.']]}),
+ mn:(f,n='n'+f,o={})=>({id:o.id||'m'+f,lab:o.lab||`massa ${sub(f)}`,u:U.g,vr:o.vr||`Bereken de massa van ${nm(f)}.`,f:v=>v[n]*mm(f),r:o.r||`van n(${sub(f)}) naar massa ${sub(f)}`,hint:'Gram per mol, keer mol geeft gram.',
+   w:t=>[`massa ${sub(f)} = ${t(n)} mol × ${Mt(f)} ${U.GM} = ${t(o.id||'m'+f)} g`],fout:[[v=>v[n]/mm(f),'Je hebt gedeeld. Gram per mol, keer mol geeft gram.'],[v=>mm(f)/v[n],'Je hebt gedeeld. Gram per mol, keer mol geeft gram.']]}),
+ vn:(f,n='n'+f,vm=24.5)=>({id:'V'+f,lab:`volume ${sub(f)}`,u:U.L,vr:`Bereken het volume ${nm(f)}.`,f:v=>v[n]*vm,r:`van n(${sub(f)}) naar volume ${sub(f)}`,hint:'Liter per mol, keer mol geeft liter.',
+   w:t=>[`V(${sub(f)}) = ${t(n)} mol × ${dec(vm,3)} ${U.VM} = ${t('V'+f)} L`],fout:[[v=>v[n]/vm,'Je hebt gedeeld door het molair volume. Liter per mol, keer mol geeft liter.']]}),
+ nv:(f,V='V'+f,vm=24.5)=>({id:'n'+f,lab:`n(${sub(f)})`,u:U.mol,vr:`Bereken n(${sub(f)}).`,f:v=>v[V]/vm,r:`van volume ${sub(f)} naar n(${sub(f)})`,hint:'Van liter gas naar mol: deel door het molair volume.',
+   w:t=>[`n(${sub(f)}) = ${fr(t(V)+' L',dec(vm,3)+' '+U.VM)} = ${t('n'+f)} mol`],fout:[[v=>v[V]*vm,'Je hebt vermenigvuldigd. Van liter gas naar mol deel je door het molair volume.']]}),
+ // c in mol/L, V in mL
+ ncv:(s,c,V,o={})=>({id:o.id||'n'+s,lab:`n(${o.t||sub(s)})`,u:U.mol,vr:o.vr||`Bereken n(${o.t||sub(s)}).`,f:v=>v[c]*v[V]/1000,r:o.r||`van volume en molariteit naar n(${o.t||sub(s)})`,hint:'Mol per liter, keer liter geeft mol. Reken mL eerst om naar L.',
+   w:t=>[`V = ${t(V)} mL = ${dec(t.v[V]/1000,t.s(V))} L`,`n(${o.t||sub(s)}) = ${dec(t.v[V]/1000,t.s(V))} L × ${t(c)} ${U.ML} = ${t(o.id||'n'+s)} mol`],
+   fout:[[v=>v[c]*v[V],'Reken het volume eerst om van mL naar L.'],[v=>v[c]/(v[V]/1000),'Je hebt gedeeld. Mol per liter, keer liter geeft mol.'],[v=>v[V]/1000/v[c],'Je hebt gedeeld. Mol per liter, keer liter geeft mol.']]}),
+ cn:(s,n,V,o={})=>({id:o.id||'c',lab:o.lab||'molariteit',u:U.ML,vr:o.vr||'Bereken de molariteit van de oplossing.',f:v=>v[n]/(v[V]/1000),r:o.r||`van n(${sub(s)}) naar de molariteit`,hint:'Molariteit is mol per liter: deel door het volume in L.',
+   w:t=>[`V = ${t(V)} mL = ${dec(t.v[V]/1000,t.s(V))} L`,`c = ${fr(t(n)+' mol',dec(t.v[V]/1000,t.s(V))+' L')} = ${t(o.id||'c')} ${U.ML}`],
+   fout:[[v=>v[n]/v[V],'Reken het volume eerst om van mL naar L.'],[v=>v[n]*v[V]/1000,'Je hebt vermenigvuldigd. Molariteit is mol per liter, dus deel door het volume.']].concat(o.extra||[])}),
+ vh:(a,b,ca,cb,o={})=>({id:o.id||'n'+b,lab:`n(${o.tb||sub(b)})`,u:U.mol,vr:o.vr||`Bereken n(${o.tb||sub(b)}).`,f:v=>v[o.van||'n'+a]*cb/ca,r:o.r||`van n(${o.ta||sub(a)}) naar n(${o.tb||sub(b)})`,hint:`Gebruik de coëfficiënten uit de reactievergelijking.`,
+   w:t=>[`n(${o.tb||sub(b)}) = ${fr(cb,ca)} × ${t(o.van||'n'+a)} mol = ${t(o.id||'n'+b)} mol`],
+   fout:ca===cb?[]:[[v=>v[o.van||'n'+a]*ca/cb,'Je hebt de molverhouding omgedraaid. De coëfficiënt van de gevraagde stof staat boven de streep.'],[v=>v[o.van||'n'+a],'Je hebt de molverhouding niet gebruikt. Vergelijk de coëfficiënten.']]}),
+ pct:(id,lab,vr,a,b,r,nt)=>({id,lab,u:U.P,vr,f:v=>v[a]/v[b]*100,r,hint:'Deel per geheel, keer 100%.',w:t=>[`${lab} = ${fr(t(a)+' '+(nt||'g'),t(b)+' '+(nt||'g'))} × 100% = ${t(id)}%`],
+   fout:[[v=>v[a]/v[b],'Je hebt de fractie berekend. Vermenigvuldig nog met 100%.'],[v=>v[b]/v[a]*100,'Je hebt de breuk omgedraaid. Het deel staat boven de streep.']]}),
+ rek:(id,lab,u,vr,f,r,w,fout,hint)=>({id,lab,u,vr,f,r,w,fout:fout||[],hint})
+};
+const Mt=f=>dec(mm(f),mm(f)>=1000?6:mm(f)>=100?5:4);
+
+/* Bouwt een opgave: rekent alle stappen door. Tussenwaarden op 4 cijfers, zoals ze in de uitwerking staan. */
+function maak(sp){
+  const v={},sg={};for(const k in sp.G){v[k]=sp.G[k][0];sg[k]=sp.G[k][1]}
+  const L=sp.steps.length-1,E=sp.steps[L].id;
+  const reken=(vv,van,rond=1)=>{for(let j=van;j<=L;j++){const s=sp.steps[j];vv[s.id]=s.f(vv);if(rond&&j<L&&!s.mm&&!s.k)vv[s.id]=rsig(vv[s.id],4)}return vv};
+  const exact=reken(Object.assign({},v),0,0)[E];reken(v,0);
+  const t=id=>id in sg?dec(v[id],sg[id]):id===E?dec(v[id],sp.sig):dec(v[id],4);t.v=v;t.s=id=>sg[id]||4;
+  const a=v[E];
+  if(!sp.steps[L].k&&sp.sig){if(rsig(a,sp.sig)!==rsig(exact,sp.sig))return null;const m=Math.abs(a)/10**(Math.floor(Math.log10(Math.abs(a)))-sp.sig+1),q=Math.abs(m-Math.floor(m)-.5);if(q<.06)return null}
+  sp.steps.forEach((s,i)=>{s.a=v[s.id];if(i===L&&sp.sig){s.sig=sp.sig;s.strak=sp.strak}s.uitw=s.w(t);s.mis=(s.fout||[]).map(([f,m])=>[f(v),m]);
+    s.nodig=[];if(!s.k)s.f(new Proxy(v,{get:(o,k)=>{s.nodig.push(k);return o[k]}}))});
+  // fouten doorrekenen naar het eindantwoord; bij overmaat bepaalt de BOE-tabel de melding
+  sp.eindmis=[];const tab=sp.steps.findIndex(s=>s.tab);const erbij=(w,i,m)=>{if(isFinite(w)&&Math.abs(w/a-1)>.012)sp.eindmis.push([w,(i<L?`Kijk bij ${sp.steps[i].lab}. `:'')+m])};
+  sp.steps.forEach((s,i)=>{if(s.mm||s.k||i<tab)return;(s.fout||[]).forEach(([f,m])=>{const vv=Object.assign({},v);vv[s.id]=f(vv);erbij(i<L?reken(vv,i+1)[E]:vv[s.id],i,m)})});
+  if(L>0)sp.steps.forEach((s,i)=>{if(!s.mm)return;(s.fout||[]).forEach(([f,m])=>{const w=f(v);MMO[s.id.slice(1)]=w;const x=reken(Object.assign({},v),0)[E];delete MMO[s.id.slice(1)];erbij(x,i,m)})});
+  sp.t=t;sp.v=v;return sp}
+
+/* ===== opgavensoorten ===== */
+const VAST=['NaCl','NaOH','KNO3','CaCO3','C6H12O6','C12H22O11','CuSO4','Fe2O3'];
+const GAS=['O2','N2','CH4','NH3','C3H8','SO2'];
+const VLOEI=[['C3H6O',.79],['C6H14',.66],['C2H6O',.80]];
+const NOTE='Noteer je antwoord in het juiste aantal significante cijfers.';
+const GASC='(298 K, p<sub>0</sub>)';
+const TIT={ // [naam, formule-html van het zuur, coëfficiënt OH−, vergelijking]
+  hcl:['zoutzuur','H<sub>3</sub>O<sup>+</sup>',1,'H<sub>3</sub>O<sup>+</sup> + OH<sup>−</sup> → 2 H<sub>2</sub>O'],
+  ox:['oxaalzuuroplossing','H<sub>2</sub>C<sub>2</sub>O<sub>4</sub>',2,'H<sub>2</sub>C<sub>2</sub>O<sub>4</sub> + 2 OH<sup>−</sup> → C<sub>2</sub>O<sub>4</sub><sup>2−</sup> + 2 H<sub>2</sub>O']};
+const OH='OH<sup>−</sup>';
+const q=(v,s,u)=>dec(v,s)+' '+u;
+const GEN={
+ /* 1 gereedschap */
+ voorv(){const [a,b,e]=K([['mg','g',-3],['μg','g',-6],['kg','g',3],['mL','L',-3],['μmol','mol',-6],['nm','m',-9],['mmol','mol',-3]]);const op=rnd()<.6,s=K([2,3]);const x=op?R(1.1,900,s):rsig(R(1.1,90,s)*10**(e),s);
+  const van=op?a:b,naar=op?b:a,ex=op?e:-e;
+  return{strak:1,sig:s,G:{x:[x,s]},vraag:`Reken ${q(x,s,van)} om naar ${naar}. ${NOTE}`,steps:[S_.rek('y','antwoord',naar,'',v=>v.x*10**ex,'',t=>[`1 ${van} = ${E10(ex)} ${naar}`,`${t('x')} ${van} = ${t('y')} ${naar}`],[[v=>v.x*10**-ex,'Je hebt de verkeerde kant op gerekend. Is het getal in de nieuwe eenheid groter of kleiner?']],'Vervang het voorvoegsel door een macht van tien.')]}},
+ volume(){const [a,b,k]=K([['mL','cm<sup>3</sup>',1],['cm<sup>3</sup>','L',1e-3],['dm<sup>3</sup>','mL',1e3],['m<sup>3</sup>','L',1e3],['L','m<sup>3</sup>',1e-3],['L','cm<sup>3</sup>',1e3]]);const x=R(1.2,95,3);
+  return{strak:1,sig:3,G:{x:[x,3]},vraag:`Reken ${q(x,3,a)} om naar ${b}. ${NOTE}`,steps:[S_.rek('y','antwoord',b,'',v=>v.x*k,'',t=>[`1 ${a} = ${k===1?1:E10(Math.log10(k)|0||Math.round(Math.log10(k)))} ${b}`,`${t('x')} ${a} = ${t('y')} ${b}`],k===1?[]:[[v=>v.x/k,'Je hebt de verkeerde kant op gerekend.']],'1 L = 1 dm³ en 1 mL = 1 cm³.')]}},
+ tellen(){const s=K([2,3,4]),n=K([1,2,3]);let c='';for(let i=0;i<s;i++)c+=i===0?K([1,2,3,4,5,6,7,8,9]):i===s-1?K([0,0,5]):K([0,3,7,8]);const na=K([0,1,2]),nul=c.endsWith('0');const txt=na===1?'0,'+'0'.repeat(n)+c:c[0]+','+c.slice(1)+(na===2?'·'+E10(K([-4,-3,3,5])):'');
+  const F=[];if(na===1)F.push([()=>s+n+1,'De nullen vooraan tellen niet mee.'],[()=>s+n,'De nullen vooraan tellen niet mee.']);if(nul)F.push([()=>s-1,'Een 0 achteraan, na de komma, telt wel mee.']);
+  return{G:{},vraag:`Hoeveel significante cijfers heeft ${txt}?`,exact:1,steps:[S_.rek('y','aantal significante cijfers','','',()=>s,'',()=>[[na===1?'De nullen vooraan tellen niet mee.':na===2?'De macht van tien telt niet mee.':'',nul?'De 0 achteraan telt wel mee.':'',`Het antwoord is ${s}.`].join(' ').trim()],F,'Tel vanaf het eerste cijfer dat geen 0 is.')]}},
+ afronden(){const s=K([2,3]),s2=s+K([1,2]),d=rnd()<.5;const a=R(1.1,90,s2),b=R(1.1,9.5,s);return{strak:1,sig:s,G:{a:[a,s2],b:[b,s]},vraag:`Bereken ${d?fr(dec(a,s2),dec(b,s)):dec(a,s2)+' × '+dec(b,s)}. ${NOTE}`,
+  steps:[S_.rek('y','antwoord','','',v=>d?v.a/v.b:v.a*v.b,'',t=>[`Het gegeven met de minste significante cijfers, ${t('b')}, heeft er ${s}.`,`Het antwoord is ${t('y')}.`],[],'Kijk welk gegeven de minste significante cijfers heeft.')]}},
+ /* 2 één stof */
+ molmassa(){const f=K(['H2O','NaCl','NH3','C2H6O','CaCO3','C6H12O6','Al2O3','(NH4)2SO4','Ca3(PO4)2','CO(NH2)2','CuSO4']);return{G:{},vraag:`Bereken de molaire massa van ${nm(f)}, ${sub(f)}.`,steps:[Object.assign(S_.mm(f),{vr:''})]}},
+ gmol(){const f=K(VAST),x=R(1.2,60);return{sig:3,G:{['m'+f]:[x,3]},intro:`Je hebt ${q(x,3,'g')} ${nm(f)}, ${sub(f)}.`,vraag:`Bereken n(${sub(f)}). ${NOTE}`,steps:[S_.mm(f),S_.nm(f)]}},
+ molg(){const f=K(VAST),x=R(.012,.9);return{sig:3,G:{['n'+f]:[x,3]},intro:`Je hebt ${q(x,3,'mol')} ${nm(f)}, ${sub(f)}.`,vraag:`Bereken de massa. ${NOTE}`,steps:[S_.mm(f),S_.mn(f)]}},
+ ggas(){const f=K(GAS),x=R(1.2,40);return{sig:3,G:{['m'+f]:[x,3]},intro:`Je hebt ${q(x,3,'g')} ${nm(f)}, ${sub(f)} ${GASC}.`,vraag:`Bereken het volume van dit gas in L. ${NOTE}`,steps:[S_.mm(f),S_.nm(f),S_.vn(f)],af:[`van massa ${sub(f)} naar volume ${sub(f)} met het molair volume`,`van volume ${sub(f)} naar n(${sub(f)})`,`van n(${sub(f)}) naar massa ${sub(f)}`]}},
+ gasg(){const f=K(GAS),x=R(1.2,60);return{sig:3,G:{['V'+f]:[x,3]},intro:`Je hebt ${q(x,3,'L')} ${nm(f)}, ${sub(f)} ${GASC}.`,vraag:`Bereken de massa van dit gas. ${NOTE}`,steps:[S_.mm(f),S_.nv(f),S_.mn(f)],af:[`van volume ${sub(f)} naar massa ${sub(f)} met de molaire massa`,`van massa ${sub(f)} naar n(${sub(f)})`,`van n(${sub(f)}) naar volume ${sub(f)}`]}},
+ vloei(){const [f,rho]=K(VLOEI),x=R(5,95);return{sig:2,G:{V:[x,3],rho:[rho,2]},intro:`Je hebt ${q(x,3,'mL')} ${nm(f)}, ${sub(f)}. De dichtheid is ${q(rho,2,U.RHO)}.`,vraag:`Bereken n(${sub(f)}). ${NOTE}`,steps:[
+   S_.rek('m'+f,`massa ${sub(f)}`,'g',`Bereken de massa ${nm(f)}.`,v=>v.V*v.rho,`van volume ${sub(f)} naar massa ${sub(f)}`,t=>[`massa ${sub(f)} = ${t('V')} mL × ${t('rho')} ${U.RHO} = ${t('m'+f)} g`],[[v=>v.V/v.rho,'Je hebt gedeeld door de dichtheid. Gram per mL, keer mL geeft gram.'],[v=>v.V,'Gebruik de dichtheid: 1 mL van deze stof heeft geen massa van 1 g.']],'Gram per mL, keer mL geeft gram.'),S_.mm(f),S_.nm(f)],
+   af:[`van volume ${sub(f)} naar n(${sub(f)}) met het molair volume`,`van n(${sub(f)}) naar massa ${sub(f)}`,`van massa ${sub(f)} naar volume ${sub(f)}`]}},
+ deeltjes(){const f=K(['H2O','C6H12O6','C12H22O11','C2H6O']),x=R(1.2,90);return{sig:3,G:{['m'+f]:[x,3]},intro:`Je hebt ${q(x,3,'g')} ${nm(f)}, ${sub(f)}. In 1 mol zitten 6,022·${E10(23)} moleculen.`,vraag:`Bereken het aantal moleculen. ${NOTE}`,steps:[S_.mm(f),S_.nm(f),
+   S_.rek('N','aantal moleculen','','Bereken het aantal moleculen.',v=>v['n'+f]*6.022e23,`van n(${sub(f)}) naar het aantal moleculen`,t=>[`aantal moleculen = ${t('n'+f)} mol × 6,022·${E10(23)} mol<sup>−1</sup> = ${t('N')}`],[[v=>v['n'+f]/6.022e23,'Je hebt gedeeld. Moleculen per mol, keer mol geeft moleculen.']],'Moleculen per mol, keer mol geeft moleculen.')],af:[`van volume ${sub(f)} naar n(${sub(f)})`,`van n(${sub(f)}) naar massa ${sub(f)}`]}},
+ /* 3 mengsels */
+ ncv(){const f=K(['NaCl','C6H12O6','CuSO4','KNO3']),V=K([25.0,50.0,75.0,125,150,350]),c=R(.021,.95);return{sig:3,G:{V:[V,3],c:[c,3]},intro:`Je hebt ${q(V,3,'mL')} ${nm(f)}-oplossing van ${q(c,3,U.ML)}.`,vraag:`Bereken n(${sub(f)}) in de oplossing. ${NOTE}`,steps:[S_.ncv(f,'c','V')]}},
+ maken(){const f=K(['NaCl','NaOH','C6H12O6','KNO3','CuSO4']),V=K([100,250,500,750]),x=rsig(R(.051,.95)*V/1000*mm(f),3);return{sig:3,G:{['m'+f]:[x,3],V:[V,3]},intro:`Je lost ${q(x,3,'g')} ${nm(f)}, ${sub(f)}, op. Het volume van de oplossing wordt ${q(V,3,'mL')}.`,vraag:`Bereken de molariteit van de oplossing. ${NOTE}`,steps:[S_.mm(f),S_.nm(f),S_.cn(f,'n'+f,'V')],af:[`van massa ${sub(f)} naar de molariteit met het volume`,`van volume en molariteit naar n(${sub(f)})`,`van n(${sub(f)}) naar massa ${sub(f)}`]}},
+ vnc(){const f=K(['NaCl','C6H12O6','CuSO4','KNO3']),c=R(.051,.95),x=rsig(c*R(20,400)/1000,3);return{sig:3,G:{n:[x,3],c:[c,3]},intro:`Je hebt ${q(x,3,'mol')} ${nm(f)} nodig. Er staat een oplossing van ${q(c,3,U.ML)} klaar.`,vraag:`Bereken hoeveel mL van de oplossing je nodig hebt. ${NOTE}`,steps:[S_.rek('V','volume','mL','',v=>v.n/v.c*1000,'',t=>[`V = ${fr(t('n')+' mol',t('c')+' '+U.ML)} = ${dec(x/c,4)} L`,`V = ${t('V')} mL`],[[v=>v.n/v.c,'Dit is het volume in L. Reken nog om naar mL.'],[v=>v.n*v.c*1000,'Je hebt vermenigvuldigd. Van mol naar liter deel je door de molariteit.'],[v=>v.c/v.n*1000,'Je hebt de breuk omgedraaid. n staat boven de streep.']],'Van mol naar liter: deel door de molariteit.')]}},
+ gehalte(){const i=K([0,1,2]);const [w,s,lo,hi,mlo,mhi]=[['een plak kaas','vet',21,48,21,45],['een alcoholische drank','ethanol',4.6,14,110,480],['een grondmonster','lood',15,90,110,480]][i];const g=R(mlo,mhi),y=rsig(R(lo,hi)*g/(i===2?1000:100),3),u=i===1?'mL':'g',nt=i===1?'volumepercentage ethanol':i===2?'gehalte lood in massa-ppm':'massapercentage vet';
+  if(i<2)return{sig:3,G:{d:[y,3],g:[g,3]},intro:`${w[0].toUpperCase()+w.slice(1)} van ${q(g,3,u)} bevat ${q(y,3,u)} ${s}.`,vraag:`Bereken het ${nt}. ${NOTE}`,steps:[S_.pct('y',nt.split(' ')[0],'','d','g','',u)]};
+  return{sig:3,G:{d:[y,3],g:[g,3]},intro:`Een grondmonster van ${q(g,3,'g')} bevat ${q(y,3,'mg')} lood.`,vraag:`Bereken het ${nt}. ${NOTE}`,steps:[S_.rek('y','gehalte','massa-ppm','',v=>v.d/1000/v.g*1e6,'',t=>[`massa lood = ${t('d')} mg = ${dec(y/1000,3)} g`,`gehalte = ${fr(dec(y/1000,3)+' g',t('g')+' g')} × ${E10(6)} = ${t('y')} massa-ppm`],[[v=>v.d/v.g*1e6,'Reken de massa lood eerst om van mg naar g.'],[v=>v.d/1000/v.g*100,'ppm is per miljoen, niet per 100.'],[v=>v.d/1000/v.g,'Je hebt de fractie berekend. Vermenigvuldig nog met 10⁶.']],'Deel per geheel, keer 10⁶. Let op de eenheden.')]}},
+ afwegen(){const f=K(['NaCl','NaOH','C6H12O6','KNO3']),V=K([100,250,500]),c=R(.051,.95);return{sig:3,G:{V:[V,3],c:[c,3]},intro:`Je wilt ${q(V,3,'mL')} ${nm(f)}-oplossing (${sub(f)}) van ${q(c,3,U.ML)} maken.`,vraag:`Bereken hoeveel gram ${nm(f)} je moet afwegen. ${NOTE}`,steps:[S_.ncv(f,'c','V'),S_.mm(f),S_.mn(f)],af:[`van n(${sub(f)}) naar de molariteit`,`van massa ${sub(f)} naar n(${sub(f)})`,`van volume en molariteit naar massa ${sub(f)} met de dichtheid`]}},
+ massaconc(){const f=K(['C6H12O6','C12H22O11']),V=K([150,200,250,330]),x=rsig(R(31,115)*V/1000,3);return{sig:3,G:{m:[x,3],V:[V,3]},intro:`In ${q(V,3,'mL')} drank is ${q(x,3,'g')} ${nm(f)} opgelost.`,vraag:`Bereken de massaconcentratie ${nm(f)} in ${U.GL}. ${NOTE}`,steps:[S_.rek('cm','massaconcentratie',U.GL,'',v=>v.m/(v.V/1000),'',t=>[`V = ${t('V')} mL = ${dec(V/1000,3)} L`,`massaconcentratie = ${fr(t('m')+' g',dec(V/1000,3)+' L')} = ${t('cm')} ${U.GL}`],[[v=>v.m/v.V,'Reken het volume eerst om van mL naar L.'],[v=>v.m*v.V/1000,'Je hebt vermenigvuldigd. Gram per liter: deel de massa door het volume in L.']],'Gram per liter: deel de massa door het volume in L.')]}},
+ mcterug(){const f=K(['C6H12O6','C12H22O11']),V=K([150,200,250,330]),c=R(31,115);return{sig:3,G:{c:[c,3],V:[V,3]},intro:`Een drank bevat ${q(c,3,U.GL)} ${nm(f)}. Je drinkt ${q(V,3,'mL')}.`,vraag:`Bereken hoeveel gram ${nm(f)} je binnenkrijgt. ${NOTE}`,steps:[S_.rek('m','massa','g','',v=>v.c*v.V/1000,'',t=>[`V = ${t('V')} mL = ${dec(V/1000,3)} L`,`massa = ${dec(V/1000,3)} L × ${t('c')} ${U.GL} = ${t('m')} g`],[[v=>v.c*v.V,'Reken het volume eerst om van mL naar L.'],[v=>v.c/(v.V/1000),'Je hebt gedeeld. Gram per liter, keer liter geeft gram.']],'Gram per liter, keer liter geeft gram.')]}},
+ massap(){const [w,s,lo,hi,a,b]=K([['Een portie yoghurt','suiker',4.1,14,120,250],['Een monster zeewater','zout',2.1,3.9,110,480],['Een portie volkorenbrood','vezels',5.1,8.5,35,140],['Een stuk kaas','vet',21,48,50,350]]);const p=R(lo,hi),x=R(a,b);return{sig:3,G:{p:[p,3],m:[x,3]},intro:`${w} van ${q(x,3,'g')} bevat ${dec(p,3)} massaprocent ${s}.`,vraag:`Bereken de massa ${s}. ${NOTE}`,steps:[S_.rek('y','massa '+s,'g','',v=>v.m*v.p/100,'',t=>[`massa ${s} = ${fr(t('p'),'100')} × ${t('m')} g = ${t('y')} g`],[[v=>v.m*v.p,'Procent is per 100. Deel nog door 100.'],[v=>v.m/v.p*100,'Je hebt gedeeld door het massapercentage. Het deel is kleiner dan het geheel.']],'Procent is per 100.')]}},
+ volp(){const [w,lo,hi]=K([['wijn',11.1,14.5],['bier',4.1,8.5],['likeur',15.5,28]]);const p=R(lo,hi),x=R(110,740);return{sig:3,G:{p:[p,3],m:[x,3]},intro:`Een hoeveelheid van ${q(x,3,'mL')} ${w} bevat ${dec(p,3)} volumeprocent ethanol.`,vraag:`Bereken het volume ethanol in mL. ${NOTE}`,steps:[S_.rek('y','volume ethanol','mL','',v=>v.m*v.p/100,'',t=>[`V(ethanol) = ${fr(t('p'),'100')} × ${t('m')} mL = ${t('y')} mL`],[[v=>v.m*v.p,'Procent is per 100. Deel nog door 100.'],[v=>v.m/v.p*100,'Je hebt gedeeld door het volumepercentage. Het deel is kleiner dan het geheel.']],'Procent is per 100.')]}},
+ ppm(){const [w,s,b,lo,hi]=K([['drinkwater','koper',0,.21,1.9],['grond','lood',0,15,90],['vis','kwik',1,51,480],['drinkwater','lood',1,1.1,4.8]]),e=b?9:6;const p=R(lo,hi,2),x=R(120,950);return{sig:2,G:{p:[p,2],m:[x,3]},intro:`Een monster van ${q(x,3,'g')} ${w} bevat ${dec(p,2)} massa-${b?'ppb':'ppm'} ${s}.`,vraag:`Bereken de massa ${s} in ${b?'μg':'mg'}. ${NOTE}`,steps:[
+   S_.rek('g','massa '+s+' in g','g',`Bereken de massa ${s} in g.`,v=>v.m*v.p/10**e,`van massa monster naar massa ${s}`,t=>[`massa ${s} = ${fr(t('p'),E10(e))} × ${t('m')} g = ${t('g')} g`],[[v=>v.m*v.p/100,`${b?'ppb':'ppm'} is niet per 100, maar per ${b?'miljard':'miljoen'}.`],[v=>v.m*v.p/10**(15-e),b?'ppb is per 10⁹, niet per 10⁶.':'ppm is per 10⁶, niet per 10⁹.']],`${b?'ppb is per 10⁹':'ppm is per 10⁶'}.`),
+   S_.rek('y','massa '+s,b?'μg':'mg',`Reken om naar ${b?'μg':'mg'}.`,v=>v.g*10**(b?6:3),`van g naar ${b?'μg':'mg'}`,t=>[`${t('g')} g = ${t('y')} ${b?'μg':'mg'}`],[[v=>v.g*10**-(b?6:3),'Je hebt de verkeerde kant op gerekend.']],`1 g = ${b?'10⁶ μg':'10³ mg'}.`)],af:[`van g naar L`,`van massa ${s} naar massa monster`]}},
+ verdun(){const f=K(['zoutzuur','natronloog','natriumchloride-oplossing']),c=R(.51,2.9),V=K([10.0,20.0,25.0]),W=K([100,250,500]);return{sig:3,G:{c1:[c,3],V1:[V,3],V2:[W,3]},intro:`Je verdunt ${q(V,3,'mL')} ${f} van ${q(c,3,U.ML)} met water. Het eindvolume is ${q(W,3,'mL')}.`,vraag:`Bereken de molariteit na het verdunnen. ${NOTE}`,steps:[
+   S_.ncv('x','c1','V1',{id:'n',t:'opgeloste stof',vr:'Bereken n(opgeloste stof) in de oplossing vóór het verdunnen.',r:'van volume en molariteit vóór het verdunnen naar n(opgeloste stof)'}),
+   S_.cn('x','n','V2',{id:'c2',lab:'molariteit na verdunnen',vr:'Bereken de molariteit na het verdunnen.',r:'van n(opgeloste stof) naar de molariteit met het eindvolume',extra:[[v=>v.n/((v.V1+v.V2)/1000),'Je hebt gedeeld door de som van beide volumes. Het eindvolume is al gegeven.'],[v=>v.n/(v.V1/1000),'Je hebt gedeeld door het beginvolume. Gebruik het volume na het verdunnen.']]})],af:['van n(opgeloste stof) naar de molariteit met het beginvolume','van volume en molariteit na het verdunnen naar n(opgeloste stof)','van n(opgeloste stof) naar massa opgeloste stof']}},
+ wijnmol(){const p=R(4.6,14.5),x=R(110,740);const f='C2H6O';return{sig:2,G:{p:[p,3],m:[x,3],rho:[.80,2]},intro:`Een hoeveelheid van ${q(x,3,'mL')} van een drank bevat ${dec(p,3)} volumeprocent ethanol, ${sub(f)}. De dichtheid van ethanol is 0,80 ${U.RHO}.`,vraag:`Bereken n(${sub(f)}). ${NOTE}`,steps:[
+   S_.rek('V','volume ethanol','mL','Bereken het volume ethanol.',v=>v.m*v.p/100,'van volume drank naar volume ethanol',t=>[`V(ethanol) = ${fr(t('p'),'100')} × ${t('m')} mL = ${t('V')} mL`],[[v=>v.m*v.p,'Procent is per 100. Deel nog door 100.'],[v=>v.m,'Gebruik het volumepercentage: niet de hele drank is ethanol.']],'Procent is per 100.'),
+   S_.rek('m'+f,'massa ethanol','g','Bereken de massa ethanol.',v=>v.V*v.rho,'van volume ethanol naar massa ethanol',t=>[`massa ethanol = ${t('V')} mL × 0,80 ${U.RHO} = ${t('m'+f)} g`],[[v=>v.V/v.rho,'Je hebt gedeeld door de dichtheid. Gram per mL, keer mL geeft gram.'],[v=>v.V,'Gebruik de dichtheid van ethanol.']],'Gram per mL, keer mL geeft gram.'),S_.mm(f),S_.nm(f)],af:['van volume ethanol naar n(C<sub>2</sub>H<sub>6</sub>O) met het molair volume','van volume drank naar massa drank','van n(C<sub>2</sub>H<sub>6</sub>O) naar massa ethanol']}},
+ /* 4 samenstelling */
+ elperc(){const [f,e]=K([['NH4NO3','N'],['Fe2O3','Fe'],['CO(NH2)2','N'],['(NH4)2SO4','N'],['CaCO3','Ca'],['C6H12O6','C'],['Al2O3','Al'],['Ca3(PO4)2','Ca']]);return EL(f,e,0)},
+ elmassa(){const [f,e]=K([['NH4NO3','N'],['Fe2O3','Fe'],['CO(NH2)2','N'],['CaCO3','Ca'],['Al2O3','Al'],['CuSO4','Cu']]);return EL(f,e,1)},
+ elterug(){const [f,e]=K([['NH4NO3','N'],['CO(NH2)2','N'],['(NH4)2SO4','N'],['Fe2O3','Fe'],['Al2O3','Al']]);return EL(f,e,2)},
+ vhform(){const [A,a,B,b]=K([['C',1,'H',2],['C',1,'H',3],['C',3,'H',8],['C',2,'H',5],['N',1,'O',2],['N',2,'O',3],['N',2,'O',1],['Fe',2,'O',3],['Fe',3,'O',4],['S',1,'O',3],['Mg',3,'N',2],['Mn',1,'O',2]]);const ma=a*AT[A],mb=b*AT[B],p=rsig(ma/(ma+mb)*100,3),z=Math.round((100-p)*10)/10,zs=z>=10?3:2,g=n=>n>1?`<sub>${n}</sub>`:'';
+  const at=(e,p2,id,s)=>S_.rek(id,`n(${e}) in 100 g`,'mol',`Bereken n(${e}) in 100 g van de stof.`,v=>v['p'+id]/AT[e],'',t=>[`n(${e}) = ${fr(dec(p2,s)+' g',dec(AT[e],4)+' '+U.GM)} = ${t(id)} mol`],[[v=>v['p'+id]*AT[e],MAALDEEL]].concat('HNO'.includes(e)?[[v=>v['p'+id]/AT[e]/2,`Gebruik de atoommassa van ${e}: het gaat om losse atomen, niet om ${e}₂-moleculen.`]]:[]),'In 100 g stof is het aantal gram gelijk aan het massapercentage.');
+  return{G:{pn1:[p,3],pn2:[z,zs]},intro:`Een stof bevat ${dec(p,3)} massaprocent ${A} en ${dec(z,zs)} massaprocent ${B}.`,vraag:'Leid de verhoudingsformule van de stof af.',steps:[at(A,p,'n1',3),at(B,z,'n2',zs),
+   S_.rek('q',`mol ${B} per mol ${A}`,'',`Bereken hoeveel mol ${B} er per mol ${A} is.`,v=>v.n2/v.n1,'',t=>[`${fr(t('n2')+' mol',t('n1')+' mol')} = ${dec(t.v.q,3)}`],[[v=>v.n1/v.n2,'Je hebt de breuk omgedraaid.']],`Deel n(${B}) door n(${A}).`),
+   {id:'k',k:1,lab:'verhoudingsformule',vr:'Geef de verhoudingsformule. Vul de kleinste gehele getallen in, ook een 1.',el:[A,B],idx:[a,b],goed:A+g(a)+B+g(b),f:()=>0,w:()=>[`${A} : ${B} = ${a} : ${b}, dus de verhoudingsformule is ${A+g(a)+B+g(b)}.`],hint:'Vermenigvuldig de verhouding met 2, 3 of 4 tot je gehele getallen krijgt.'}]}},
+ /* 5 reacties */
+ rmm(){const [r,a,b]=K([['mgo','Mg','MgO'],['al2o3','Al','Al2O3'],['water','H2','H2O'],['hoogoven','Fe2O3','Fe'],['propaan','C3H8','CO2'],['haber','N2','NH3'],['gisting','C6H12O6','C2H6O']]);return RM(r,a,b,0)},
+ rgas(){const [r,a,b]=K([['kalk','CaCO3','CO2'],['gisting','C6H12O6','CO2'],['haber','N2','NH3'],['propaan','C3H8','CO2']]);const x=R(3,60);const X=RX[r];return{sig:3,G:{['m'+a]:[x,3]},intro:`${X.t}. Er reageert ${q(x,3,'g')} ${nm(a)}.`,vraag:`Bereken het volume ${nm(b)} dat ontstaat, in L ${GASC}. ${NOTE}`,steps:[S_.mm(a),S_.nm(a),S_.vh(a,b,X.c[a],X.c[b]),S_.vn(b)],af:AF(a,b).concat([`van volume ${sub(b)} naar n(${sub(b)})`])}},
+ terug(){const [r,a,b]=K([['hoogoven','Fe2O3','Fe'],['haber','N2','NH3'],['gisting','C6H12O6','C2H6O'],['al2o3','Al','Al2O3'],['kalk','CaCO3','CaO'],['alcl3','Cl2','AlCl3']]);return RM(r,b,a,1)},
+ zuur(){const m=K(['Mg','Zn']),x=R(.12,.95),c=K([.500,1.00,2.00,.250]);const ion='H<sub>3</sub>O<sup>+</sup>';return{sig:3,G:{['m'+m]:[x,3],c:[c,3]},intro:`${m} + 2 ${ion} → ${m}<sup>2+</sup> + H<sub>2</sub> + 2 H<sub>2</sub>O. Je hebt ${q(x,3,'g')} ${nm(m)} en zoutzuur van ${q(c,3,U.ML)}.`,vraag:`Bereken hoeveel mL zoutzuur je minimaal nodig hebt om al het ${nm(m)} te laten reageren. ${NOTE}`,steps:[S_.mm(m),S_.nm(m),S_.vh(m,'z',1,2,{tb:ion}),
+   S_.rek('V','volume zoutzuur','mL','Bereken het volume zoutzuur in mL.',v=>v.nz/v.c*1000,`van n(${ion}) naar volume zoutzuur`,t=>[`V = ${fr(t('nz')+' mol',t('c')+' '+U.ML)} = ${dec(t.v.nz/c,4)} L`,`V = ${t('V')} mL`],[[v=>v.nz/v.c,'Dit is het volume in L. Reken nog om naar mL.'],[v=>v.nz*v.c*1000,'Je hebt vermenigvuldigd. Van mol naar liter deel je door de molariteit.']],'Van mol naar liter: deel door de molariteit.')],af:[`van massa ${m} naar volume zoutzuur met de dichtheid`,`van volume zoutzuur naar n(${ion})`,`van n(${ion}) naar massa zoutzuur`]}},
+ overmaat(){const [r,a,b,p]=K([['alcl3','Al','Cl2','AlCl3'],['mgo','Mg','O2','MgO'],['roest','Fe','O2','Fe2O3'],['water','H2','O2','H2O']]);const X=RX[r],ca=X.c[a],cb=X.c[b],cp=X.c[p];const x=.1+rnd()*.5,oa=rnd()<.5,f=1.3+rnd()*1.2;const ma=rsig(ca*x*(oa?f:1)*mm(a),3),mb=rsig(cb*x*(oa?1:f)*mm(b),3);
+  const A='n'+a,B='n'+b,P='n'+p;const xi=(v)=>Math.min(v[A]/ca,v[B]/cb);
+  return{sig:3,G:{['m'+a]:[ma,3],['m'+b]:[mb,3]},intro:`${X.t}. Je laat ${q(ma,3,'g')} ${nm(a)} reageren met ${q(mb,3,'g')} ${nm(b)}. De reactie is aflopend.`,vraag:`Bereken hoeveel gram ${nm(p)} er maximaal ontstaat. ${NOTE}`,
+   steps:[S_.mm(a),S_.nm(a),S_.mm(b),S_.nm(b),{id:P,tab:1,lab:'BOE-tabel in mol',u:'mol',vr:'Vul de BOE-tabel in, in mol. Gebruik een minteken voor wat er verdwijnt.',f:v=>xi(v)*cp,r:`met een BOE-tabel van n(${sub(a)}) en n(${sub(b)}) naar n(${sub(p)})`,hint:'Bepaal eerst welke stof als eerste op is. Deel daarvoor n door de coëfficiënt.',
+     kop:[[ca,a],[cb,b],[cp,p]],cel:v=>{const z=xi(v);return[[v[A],v[B],0],[-ca*z,-cb*z,cp*z],[v[A]-ca*z,v[B]-cb*z,cp*z]]},
+     w:t=>{const z=xi(t.v),op=t.v[A]/ca<t.v[B]/cb?a:b;return[`${fr(t(A)+' mol',ca)} = ${dec(t.v[A]/ca,4)} mol en ${fr(t(B)+' mol',cb)} = ${dec(t.v[B]/cb,4)} mol. ${nm(op)[0].toUpperCase()+nm(op).slice(1)} is als eerste op en is dus in ondermaat.`,`n(${sub(p)}) = ${fr(cp,X.c[op])} × ${t('n'+op)} mol = ${t(P)} mol`]},
+     fout:[[v=>Math.max(v[A]/ca,v[B]/cb)*cp,'Je hebt gerekend met de stof in overmaat. De stof in ondermaat bepaalt hoeveel product er ontstaat.']]},S_.mm(p),S_.mn(p)],
+   wissel:1,af:[`van n(${sub(p)}) naar n(${sub(a)})`,`van massa ${sub(p)} naar n(${sub(p)})`,`van massa ${sub(a)} + massa ${sub(b)} naar massa ${sub(p)}`]}},
+ /* 6 rendement en groene chemie */
+ rend(){const [r,a,b]=K(REND);const X=RX[r],x=R(5,80),th=x/mm(a)*X.c[b]/X.c[a]*mm(b),w=rsig(th*(.55+rnd()*.38),3);return{sig:3,G:{['m'+a]:[x,3],w:[w,3]},intro:`${X.t}. Uit ${q(x,3,'g')} ${nm(a)} ontstaat in werkelijkheid ${q(w,3,'g')} ${nm(b)}.`,vraag:`Bereken het rendement. ${NOTE}`,steps:[S_.mm(a),S_.nm(a),S_.vh(a,b,X.c[a],X.c[b]),S_.mm(b),S_.mn(b,'n'+b,{id:'th',lab:'theoretische opbrengst',vr:`Bereken de theoretische opbrengst ${nm(b)}.`,r:`van n(${sub(b)}) naar theoretische opbrengst`}),S_.pct('y','rendement','Bereken het rendement.','w','th','van theoretische en werkelijke opbrengst naar rendement')],af:[`van massa ${sub(a)} en massa ${sub(b)} naar rendement`,`van werkelijke opbrengst naar n(${sub(b)})`,`van n(${sub(b)}) naar n(${sub(a)})`]}},
+ rendterug(){const [r,a,b]=K(REND);const X=RX[r],w=R(10,90),p=R(55,94);return{sig:3,G:{w:[w,3],p:[p,3]},intro:`${X.t}. Je wilt ${q(w,3,'g')} ${nm(b)} maken. Het rendement is ${dec(p,3)}%.`,vraag:`Bereken hoeveel gram ${nm(a)} je nodig hebt. ${NOTE}`,steps:[
+   S_.rek('m'+b,'theoretische opbrengst','g',`Bereken hoeveel gram ${nm(b)} er theoretisch moet ontstaan.`,v=>v.w/v.p*100,'van gewenste opbrengst en rendement naar theoretische opbrengst',t=>[`theoretische opbrengst = ${fr(t('w')+' g',t('p'))} × 100 = ${t('m'+b)} g`],[[v=>v.w*v.p/100,'Je hebt het rendement de verkeerde kant op gebruikt. De theoretische opbrengst is groter dan de werkelijke.'],[v=>v.w,'Je hebt het rendement niet gebruikt.']],'De theoretische opbrengst is groter dan de werkelijke.'),S_.mm(b),S_.nm(b,'m'+b,`van theoretische opbrengst naar n(${sub(b)})`),S_.vh(b,a,X.c[b],X.c[a]),S_.mm(a),S_.mn(a)],af:[`van massa ${sub(b)} naar massa ${sub(a)} met de coëfficiënten`,`van massa ${sub(a)} naar n(${sub(a)})`,`van n(${sub(a)}) naar n(${sub(b)})`]}},
+ atoomec(){const [r,p]=K([['aspirine','C9H8O4'],['gisting','C2H6O'],['hoogoven','Fe'],['stoom','H2'],['kalk','CaO']]);return AE(r,p,0)},
+ efactor(){const [a,b,lo,hi]=K([['oplosmiddel en beginstoffen','geneesmiddel',26,95],['beginstoffen en hulpstoffen','kleurstof',5.5,45],['beginstoffen','oplosmiddel',1.2,4.8]]);const y=R(5.1,30),x=rsig(y*(1+R(lo,hi)),3);if(x>=1000||rsig(x-y,8)<10**(2-(x>=100?0:1)))return null;return{sig:3,G:{x:[x,3],y:[y,3]},intro:`Voor de productie van een ${b} gebruikt een fabriek ${q(x,3,'kg')} ${a}. De werkelijke opbrengst is ${q(y,3,'kg')} ${b}.`,vraag:`Bereken de E-factor. ${NOTE}`,steps:[
+   S_.rek('af','massa afval','kg','Bereken de massa afval.',v=>v.x-v.y,'van massa beginstoffen en opbrengst naar massa afval',t=>[`massa afval = ${t('x')} kg − ${t('y')} kg = ${t('af')} kg`],[[v=>v.x+v.y,'Je hebt opgeteld. Alles wat geen product wordt, is afval.']],'Alles wat geen product wordt, is afval.'),
+   S_.rek('E','E-factor','','Bereken de E-factor.',v=>v.af/v.y,'van massa afval en opbrengst naar E-factor',t=>[`E-factor = ${fr(t('af')+' kg',t('y')+' kg')} = ${t('E')}`],[[v=>v.af/v.x,'Je hebt gedeeld door de massa beginstoffen. Deel door de werkelijke opbrengst.'],[v=>v.y/v.af,'Je hebt de breuk omgedraaid. Afval staat boven de streep.'],[v=>v.x/v.y,'Trek eerst het product van de beginstoffen af.']],'Afval per kg product.')],af:['van massa beginstoffen en opbrengst naar rendement','van massa afval en beginstoffen naar E-factor']}},
+ efrend(){const [r,p]=K([['aspirine','C9H8O4'],['gisting','C2H6O'],['stoom','H2'],['kalk','CaO']]);return AE(r,p,1)},
+ /* 7 combineren */
+ titr(){const z=TIT[K(['hcl','ox'])],c=K([.100,.0500,.200,.250]),V=K([10.0,20.0,25.0]),W=R(10.1,28);return{sig:3,G:{cb:[c,3],Vb:[W,3],Vz:[V,3]},intro:`${q(V,3,'mL')} ${z[0]} wordt getitreerd met natronloog van ${q(c,3,U.ML)}. Er is ${q(W,3,'mL')} natronloog nodig. ${z[3]}.`,vraag:`Bereken de molariteit van ${z[2]===2?'oxaalzuur in de oplossing':'het zoutzuur'}. ${NOTE}`,steps:[
+   S_.ncv('OH','cb','Vb',{t:OH,r:`van volume en molariteit natronloog naar n(${OH})`}),S_.vh('OH','Z',z[2],1,{ta:OH,tb:z[1]}),S_.cn('Z','nZ','Vz',{r:`van n(${z[1]}) naar de molariteit met het volume ${z[0]}`})],af:[`van n(${z[1]}) naar de molariteit met het volume natronloog`,`van n(${OH}) naar massa natronloog`,`van volume ${z[0]} en molariteit natronloog naar n(${z[1]})`]}},
+ vitc(){const f='C6H8O6',c=.0100,V=K([20.0,25.0,50.0]),W=R(10.1,24);return{sig:3,G:{cb:[c,3],Vb:[W,3],Vz:[V,3]},intro:`Een tablet met vitamine C is opgelost in water. ${q(V,3,'mL')} van deze oplossing wordt getitreerd met natronloog van 0,0100 ${U.ML}. Er is ${q(W,3,'mL')} natronloog nodig. Vitamine C, ${sub(f)}, reageert met ${OH} in de molverhouding 1 : 1. Neem aan dat verder niets in de oplossing met ${OH} reageert.`,vraag:`Bereken de massaconcentratie vitamine C in ${U.GL}. ${NOTE}`,steps:[S_.ncv('OH','cb','Vb',{t:OH,r:`van volume en molariteit natronloog naar n(${OH})`}),S_.vh('OH',f,1,1,{ta:OH}),S_.mm(f),S_.mn(f),
+   S_.rek('cm','massaconcentratie',U.GL,'Bereken de massaconcentratie.',v=>v['m'+f]/(v.Vz/1000),'van massa vitamine C naar de massaconcentratie',t=>[`massaconcentratie = ${fr(t('m'+f)+' g',dec(V/1000,3)+' L')} = ${t('cm')} ${U.GL}`],[[v=>v['m'+f]/(v.Vb/1000),'Je hebt gedeeld door het volume natronloog. Vitamine C zat in de andere oplossing.'],[v=>v['m'+f]/v.Vz,'Reken het volume eerst om van mL naar L.']],'Deel door het volume van de vitamine C-oplossing in L.')],af:['van massa vitamine C naar de massaconcentratie met het volume natronloog',`van volume vitamine C-oplossing naar n(${OH})`,`van n(${sub(f)}) naar volume met het molair volume`]}},
+ kalk(){const f='CaCO3',m=R(1.1,4.5),p=.62+rnd()*.33,V=rsig(m*p/mm(f)*24.5,3);return{sig:3,G:{mt:[m,3],VCO2:[V,3]},intro:`${q(m,3,'g')} kalksteen reageert met een overmaat zoutzuur. Er ontstaat ${q(V,3,'L')} CO<sub>2</sub> ${GASC}. CaCO<sub>3</sub> + 2 H<sub>3</sub>O<sup>+</sup> → Ca<sup>2+</sup> + 3 H<sub>2</sub>O + CO<sub>2</sub>. Neem aan dat alleen het calciumcarbonaat in de kalksteen reageert.`,vraag:`Bereken het massapercentage CaCO<sub>3</sub> in de kalksteen. ${NOTE}`,steps:[S_.nv('CO2'),S_.vh('CO2',f,1,1),S_.mm(f),S_.mn(f),S_.pct('y','massapercentage CaCO<sub>3</sub>','Bereken het massapercentage.','m'+f,'mt','van massa CaCO<sub>3</sub> en massa kalksteen naar massapercentage')],af:['van massa kalksteen naar n(CaCO<sub>3</sub>)','van n(CO<sub>2</sub>) naar massa CO<sub>2</sub>','van massa CO<sub>2</sub> en massa kalksteen naar massapercentage']}},
+ ijzer(){const m=R(.21,.65),p=.12+rnd()*.7,c=K([.0200,.0150,.0250]),W=rsig(m*p/55.85/5/c*1000,3);if(W<10||W>40)return null;const MN='MnO<sub>4</sub><sup>−</sup>',FE='Fe<sup>2+</sup>';return{sig:3,G:{mt:[m,3],c:[c,3],V:[W,3]},intro:`Een monster van ${q(m,3,'g')} bevat ijzer. Al het ijzer wordt omgezet in ${FE}. De oplossing wordt getitreerd met een oplossing met ${q(c,3,U.ML)} ${MN}. Er is ${q(W,3,'mL')} van deze oplossing nodig. ${MN} + 8 H<sup>+</sup> + 5 ${FE} → Mn<sup>2+</sup> + 4 H<sub>2</sub>O + 5 Fe<sup>3+</sup>.`,vraag:`Bereken het massapercentage ijzer in het monster. ${NOTE}`,steps:[S_.ncv('Mn','c','V',{t:MN,r:`van volume en molariteit naar n(${MN})`}),S_.vh('Mn','Fe',1,5,{ta:MN,tb:FE}),S_.mn('Fe','nFe',{r:`van n(${FE}) naar massa Fe`}),S_.pct('y','massapercentage Fe','Bereken het massapercentage ijzer.','mFe','mt','van massa Fe en massa monster naar massapercentage')],af:[`van massa monster naar n(${FE})`,`van n(${FE}) naar n(${MN})`,`van n(${FE}) naar de molariteit`]}},
+ terugtit(){const f='MgCO3',Z='H<sub>3</sub>O<sup>+</sup>',m=R(.81,1.6),p=.45+rnd()*.45,ct=.500,Vt=50.0,cb=.500;const rest=ct*Vt/1000-2*m*p/mm(f),W=rsig(rest/cb*1000,3);if(W<10||W>45)return null;return{sig:2,G:{mt:[m,3],ct:[ct,3],Vt:[Vt,3],cb:[cb,3],Vb:[W,3]},intro:`Een maagtablet van ${q(m,3,'g')} bevat MgCO<sub>3</sub>. De tablet reageert met 50,0 mL zoutzuur van 0,500 ${U.ML} (overmaat). Het zuur dat overblijft, reageert met ${q(W,3,'mL')} natronloog van 0,500 ${U.ML}. MgCO<sub>3</sub> + 2 ${Z} → Mg<sup>2+</sup> + 3 H<sub>2</sub>O + CO<sub>2</sub> en ${Z} + ${OH} → 2 H<sub>2</sub>O.`,vraag:'Bereken het massapercentage MgCO<sub>3</sub> in de tablet. Noteer je antwoord in twee significante cijfers.',steps:[
+   S_.ncv('t','ct','Vt',{id:'nt',t:Z+', begin',r:`van volume en molariteit zoutzuur naar n(${Z}) aan het begin`}),S_.ncv('r','cb','Vb',{id:'nr',t:Z+', over',r:`van volume en molariteit natronloog naar n(${Z}) dat over is`}),
+   S_.rek('nz',`n(${Z}) gereageerd met MgCO<sub>3</sub>`,'mol',`Bereken n(${Z}) dat met MgCO<sub>3</sub> heeft gereageerd.`,v=>v.nt-v.nr,`van n(${Z}) aan het begin en over naar n(${Z}) dat heeft gereageerd`,t=>[`n(${Z}) = ${t('nt')} mol − ${t('nr')} mol = ${t('nz')} mol`],[[v=>v.nr,'Dit is het zuur dat over was. Bereken hoeveel er met MgCO₃ heeft gereageerd.'],[v=>v.nt,'Trek nog af wat er over was.']],'Trek af wat er over was.'),
+   S_.vh('z',f,2,1,{ta:Z}),S_.mm(f),S_.mn(f),S_.pct('y','massapercentage MgCO<sub>3</sub>','Bereken het massapercentage.','m'+f,'mt','van massa MgCO<sub>3</sub> en massa tablet naar massapercentage')],wissel:1,af:[`van n(${OH}) naar n(MgCO<sub>3</sub>)`,`van n(${Z}) aan het begin naar n(MgCO<sub>3</sub>)`,'van massa tablet naar n(MgCO<sub>3</sub>)']}}
+};
+const REND=[['ethanol','C2H4','C2H6O'],['haber','N2','NH3'],['hoogoven','Fe2O3','Fe'],['gisting','C6H12O6','C2H6O'],['aspirine','C7H6O3','C9H8O4']];
+const AF=(a,b)=>[`van massa ${sub(a)} naar massa ${sub(b)} met de coëfficiënten`,`van n(${sub(b)}) naar n(${sub(a)})`,`van massa ${sub(b)} naar n(${sub(b)})`];
+function RM(r,a,b,terug){const X=RX[r],x=R(3,90);return{sig:3,G:{['m'+a]:[x,3]},intro:`${X.t}. ${terug?`Je wilt ${q(x,3,'g')} ${nm(a)} maken.`:`Er reageert ${q(x,3,'g')} ${nm(a)}.`}`,vraag:terug?`Bereken hoeveel gram ${nm(b)} je minimaal nodig hebt. ${NOTE}`:`Bereken de massa ${nm(b)} die ontstaat. ${NOTE}`,steps:[S_.mm(a),S_.nm(a),S_.vh(a,b,X.c[a],X.c[b]),S_.mm(b),S_.mn(b)],af:AF(a,b)}}
+function EL(f,e,soort){const n=tel(f)[e],M=mm(f);const st=S_.rek('p',`massapercentage ${e}`,'%',`Bereken het massapercentage ${e} in ${sub(f)}.`,()=>n*AT[e]/M*100,`van molaire massa naar massapercentage ${e}`,t=>[`massapercentage ${e} = ${fr((n>1?n+' × ':'')+dec(AT[e],4)+' '+U.GM,Mt(f)+' '+U.GM)} × 100% = ${t('p')}%`],n>1?[[()=>AT[e]/M*100,`Je hebt één ${e}-atoom geteld. Kijk hoeveel ${e}-atomen er in de formule staan.`],[()=>n*AT[e]/M,'Je hebt de fractie berekend. Vermenigvuldig nog met 100%.']]:[[()=>AT[e]/M,'Je hebt de fractie berekend. Vermenigvuldig nog met 100%.']],'Deel de massa van alle atomen van dit element door de molaire massa.');
+  const naam=nm(f);if(!soort)return{sig:3,G:{},intro:`${naam[0].toUpperCase()+naam.slice(1)} heeft de formule ${sub(f)}.`,vraag:`Bereken het massapercentage ${e}. Noteer je antwoord in drie significante cijfers.`,steps:[S_.mm(f),st]};
+  const x=R(12,480);if(soort===1)return{sig:3,G:{m:[x,3]},intro:`Je hebt ${q(x,3,'g')} ${naam}, ${sub(f)}.`,vraag:`Bereken hoeveel gram ${e} hierin zit. ${NOTE}`,steps:[S_.mm(f),st,S_.rek('y','massa '+e,'g',`Bereken de massa ${e}.`,v=>v.m*v.p/100,`van massa ${sub(f)} en massapercentage naar massa ${e}`,t=>[`massa ${e} = ${fr(t('p'),'100')} × ${t('m')} g = ${t('y')} g`],[[v=>v.m/v.p*100,'Je hebt gedeeld door het massapercentage. Het deel is kleiner dan het geheel.'],[v=>v.m*v.p,'Procent is per 100. Deel nog door 100.']],'Procent is per 100.')],af:[`van massa ${e} naar massa ${sub(f)}`,`van massa ${sub(f)} naar volume ${sub(f)}`,`van massapercentage naar molaire massa ${sub(f)}`]};
+  return{sig:3,G:{m:[x,3]},intro:`Je wilt ${naam}, ${sub(f)}, afwegen waarin ${q(x,3,'g')} ${e} zit.`,vraag:`Bereken hoeveel gram ${naam} je moet afwegen. ${NOTE}`,steps:[S_.mm(f),st,S_.rek('y','massa '+sub(f),'g',`Bereken de massa ${naam}.`,v=>v.m/v.p*100,`van massa ${e} en massapercentage naar massa ${sub(f)}`,t=>[`massa ${sub(f)} = ${fr(t('m')+' g',t('p'))} × 100 = ${t('y')} g`],[[v=>v.m*v.p/100,'Je hebt het percentage de verkeerde kant op gebruikt. Het geheel is groter dan het deel.']],'Het geheel is groter dan het deel.')],af:[`van massa ${sub(f)} naar massa ${e}`,`van massapercentage naar molaire massa ${sub(f)}`,`van massa ${e} naar volume ${e}`]}}
+function AE(r,p,ef){const X=RX[r],cp=X.c[p];const som=X.l.map(([n,f])=>(n>1?n+' × ':'')+Mt(f)+' g').join(' + '),tot=X.l.reduce((s,[n,f])=>s+n*mm(f),0);const alleen1=X.l.length===1;
+  const s1=S_.rek('tot','massa beginstoffen','g',`Bereken de massa beginstoffen bij de coëfficiënten uit de vergelijking.`,()=>tot,'van de coëfficiënten naar de massa beginstoffen',t=>[`massa beginstoffen = ${som}${X.l.length===1&&X.l[0][0]===1?'':` = ${dec(tot,tot>=100?5:4)} g`}`],X.l.some(([n])=>n>1)?[[()=>X.l.reduce((s,[n,f])=>s+mm(f),0),'Vermenigvuldig elke molaire massa met de coëfficiënt.']]:[],'Vermenigvuldig elke molaire massa met de coëfficiënt.');
+  const s2=S_.rek('pr','massa gewenst product','g',`Bereken de massa ${nm(p)} bij de coëfficiënten uit de vergelijking.`,()=>cp*mm(p),`van de coëfficiënten naar de massa ${sub(p)}`,t=>[cp>1?`massa ${sub(p)} = ${cp} × ${Mt(p)} g = ${t('pr')} g`:`massa ${sub(p)} = ${Mt(p)} g`],cp>1?[[()=>mm(p),'Vermenigvuldig de molaire massa met de coëfficiënt.']]:[],'Vermenigvuldig de molaire massa met de coëfficiënt.');
+  s1.rel=s2.rel=.003;
+  if(!ef)return{sig:3,G:{},intro:`${X.t}. Het gewenste product is ${nm(p)}.`,vraag:'Bereken de atoomeconomie. Noteer je antwoord in drie significante cijfers.',steps:[s1,s2,S_.pct('y','atoomeconomie','Bereken de atoomeconomie.','pr','tot','van beide massa’s naar atoomeconomie')],wissel:1,af:['van werkelijke en theoretische opbrengst naar rendement','van de coëfficiënten naar het volume van de producten','van massa afval en opbrengst naar E-factor']};
+  const rd=R(55,94);return{sig:2,G:{rd:[rd,3]},intro:`${X.t}. Het gewenste product is ${nm(p)}. Het rendement is ${dec(rd,3)}%. Beginstof die niet reageert, is afval.`,vraag:'Bereken de E-factor. Noteer je antwoord in twee significante cijfers.',steps:[s1,s2,
+    S_.rek('w','werkelijke opbrengst','g',`Bereken de werkelijke opbrengst ${nm(p)}.`,v=>v.pr*v.rd/100,'van theoretische opbrengst en rendement naar werkelijke opbrengst',t=>[`werkelijke opbrengst = ${fr(t('rd'),'100')} × ${t('pr')} g = ${t('w')} g`],[[v=>v.pr,'Je hebt het rendement niet gebruikt.'],[v=>v.pr/v.rd*100,'De werkelijke opbrengst is kleiner dan de theoretische.']],'De werkelijke opbrengst is kleiner dan de theoretische.'),
+    S_.rek('E','E-factor','','Bereken de E-factor.',v=>(v.tot-v.w)/v.w,'van massa beginstoffen en werkelijke opbrengst naar E-factor',t=>[`E-factor = ${fr(t('tot')+' g − '+t('w')+' g',t('w')+' g')} = ${t('E')}`],[[v=>v.tot/v.w,'Trek eerst de werkelijke opbrengst van de massa beginstoffen af.'],[v=>(v.tot-v.w)/v.tot,'Je hebt gedeeld door de massa beginstoffen. Deel door de werkelijke opbrengst.']],'Massa afval gedeeld door de werkelijke opbrengst.')],wissel:1,af:['van massa beginstoffen en theoretische opbrengst naar E-factor','van beide massa’s naar atoomeconomie','van werkelijke opbrengst naar theoretische opbrengst']}}
+
+function nieuw(naam,seed){rnd=rngVan(seed);for(let i=0;i<400;i++){const sp=GEN[naam]();if(!sp)continue;const m=maak(sp);if(m){m.naam=naam;const route=m.steps.filter(s=>s.r&&!s.mm).map(s=>s.r);m.route=route;m.pool=schud(route.concat((m.af||[]).filter(x=>!route.includes(x))));rnd=Math.random;return m}}throw new Error('geen opgave '+naam)}
+const routeGoed=(m,r)=>{const st=r.map(x=>m.steps.find(s=>s.r===x&&!s.mm));if(st.some(x=>!x)||st.length!==m.route.length)return false;const ids=m.steps.filter(s=>s.r&&!s.mm).map(s=>s.id);return st.every((s,i)=>s.nodig.every(k=>!ids.includes(k)||k===s.id||st.slice(0,i).some(x=>x.id===k)))};
+/* ===== werkplaatsen: ld = leerdoelen, opdr = [opgavensoort, trede, klas, naam, ★] ===== */
+const Vb=(v,s)=>({v,s});
 const WP=[
-{k:'Rekengereedschap',t:'Rekengereedschap: eenheden en significantie',
- ld:'Je kunt rekenen met voorvoegsels en machten van tien, en je rondt een antwoord af in het juiste aantal significante cijfers.',
+{k:'Rekengereedschap',t:'Rekengereedschap: eenheden en significantie',soorten:['voorv','volume','tellen','afronden'],
+ ld:[['Ik kan voorvoegsels en volume-eenheden omrekenen met machten van tien.',4],['Ik kan een antwoord in het juiste aantal significante cijfers noteren.',4]],
  uitleg:`<div class="kader"><table class="regels"><tr><th>voorvoegsel</th><th>betekenis</th></tr><tr><td>k (kilo)</td><td>10<sup>3</sup></td></tr><tr><td>m (milli)</td><td>10<sup>−3</sup></td></tr><tr><td>μ (micro)</td><td>10<sup>−6</sup></td></tr><tr><td>n (nano)</td><td>10<sup>−9</sup></td></tr></table></div>
- <div class="kader"><ul style="margin-bottom:0"><li>1 L = 1 dm<sup>3</sup> en 1 mL = 1 cm<sup>3</sup>.</li><li><b>Significante cijfers:</b> tel vanaf het eerste cijfer dat geen 0 is. 0,0450 heeft er 3.</li><li>Bij vermenigvuldigen en delen krijgt het antwoord evenveel significante cijfers als het gegeven met de minste.</li></ul></div>`,
- vb:{v:'Reken 0,0450 g om naar mg.',s:['1 g = 10<sup>3</sup> mg.','0,0450 g × 10<sup>3</sup> mg g<sup>−1</sup> = 45,0 mg.','0,0450 heeft 3 significante cijfers, 45,0 ook.']},
- opdr:[{naam:'Milligram',steps:[g('Reken 2,5 mg om naar g.',2.5e-3,{u:'g',sig:2})]},
-  {naam:'Milliliter',steps:[g('Reken 250 mL om naar L.',0.250,{u:'L'})]},
-  {naam:'Micromol',steps:[g('Reken 4,7 μmol om naar mol.',4.7e-6,{u:'mol',sig:2})]},
-  {naam:'Tellen',steps:[g('Hoeveel significante cijfers heeft 0,04060?',4,{abs:0})]},
-  {naam:'Afronden',steps:[g('Bereken 12,348 × 2,10. Noteer je antwoord in het juiste aantal significante cijfers.',25.93,{sig:3,rel:.003})]},
-  {naam:'Kubieke decimeter',ster:1,steps:[g('Reken 1,5 dm<sup>3</sup> om naar mL.',1500,{u:'mL',sig:2})]}]},
-{k:'Eén stof',t:'Eén stof: massa, volume en mol',
- ld:'Je weet dat massa, volume en aantal mol van een stof recht evenredig zijn, en je kiest de juiste omrekenfactor: molaire massa, molair volume of dichtheid.',
- uitleg:`<p>Een hoeveelheid stof kun je op drie manieren aangeven: als <b>massa</b> (g), als <b>volume</b> (L) of als <b>aantal mol</b>. Ze zijn recht evenredig: twee keer zoveel gram is twee keer zoveel mol.</p>
- <div class="kader"><table class="regels"><tr><th>omrekenfactor</th><th>eenheid</th><th>tussen</th></tr><tr><td>molaire massa</td><td>${GM}</td><td>massa en mol</td></tr><tr><td>molair volume (gas, 298 K, p<sub>0</sub>)</td><td>24,5 ${VM}</td><td>gasvolume en mol</td></tr><tr><td>dichtheid</td><td>g cm<sup>−3</sup></td><td>volume en massa</td></tr></table></div>
- <div class="kader"><b>Per x → keer x.</b> Een factor met eenheid "gram per mol" vermenigvuldig je met mol om gram te krijgen. Wil je de andere kant op, dan vermenigvuldig je met de omgekeerde factor (mol per gram). Kijk steeds of de eenheden wegvallen.</div>
- <p>De molaire massa reken je zelf uit met de atoommassa's.</p>`,
- vb:{v:'Hoeveel mol is 10,0 g koolstofdioxide?',s:[`Molaire massa CO<sub>2</sub>: 12,01 + 2 × 16,00 = 44,01 ${GM}.`,`n = 10,0 g × ${fr('1 mol','44,01 g')}`,'n = 0,227 mol (3 significante cijfers, net als 10,0 g).']},
- opdr:[{naam:'Water',intro:'Je hebt 5,00 g water.',steps:[MM('H2O',18.02),g('Bereken hoeveel mol dat is. Noteer je antwoord in het juiste aantal significante cijfers.',0.2775,{u:'mol',sig:3,k:'aantal mol water',h:'Vermenigvuldig de massa met 1 mol per 18,02 g.',w:uw(`n = 5,00 g × ${fr('1 mol','18,02 g')}`,'n = 0,277 mol')})]},
-  {naam:'Keukenzout',intro:'Je hebt 0,350 mol natriumchloride.',steps:[MM('NaCl',58.44),g('Bereken de massa.',20.45,{u:'g',sig:3,k:'massa NaCl',w:uw(`m = 0,350 mol × ${fr('58,44 g','1 mol')}`,'m = 20,5 g')})]},
-  {naam:'Methaangas',intro:'Je hebt 2,50 g methaan (298 K, p<sub>0</sub>).',steps:[MM('CH4',16.04),g('Bereken het aantal mol methaan.',0.1559,{u:'mol',rel:.01,k:'aantal mol CH₄'}),g('Bereken het volume.',3.818,{u:'dm<sup>3</sup>',sig:3,k:'volume CH₄',h:'Molair volume: 24,5 dm³ per mol.',w:uw(`V = 0,1559 mol × ${fr('24,5 dm<sup>3</sup>','1 mol')}`,'V = 3,82 dm<sup>3</sup>')})]},
-  {naam:'Ethanol',intro:'Je hebt 25,0 mL ethanol (C<sub>2</sub>H<sub>6</sub>O). De dichtheid is 0,80 g cm<sup>−3</sup>.',steps:[g('Bereken de massa.',20.0,{u:'g',rel:.01,k:'massa ethanol',w:uw(`m = 25,0 cm<sup>3</sup> × ${fr('0,80 g','1 cm<sup>3</sup>')}`,'m = 20 g')}),MM('C2H6O',46.07),g('Bereken het aantal mol. Noteer je antwoord in het juiste aantal significante cijfers.',0.4341,{u:'mol',sig:2,k:'aantal mol ethanol',h:'De dichtheid heeft 2 significante cijfers.'})]},
-  {naam:'Moleculen tellen',ster:1,intro:'Een fles bevat 1,00 L water (dichtheid 1,00 g mL<sup>−1</sup>). In 1 mol zitten 6,022·10<sup>23</sup> moleculen.',steps:[g('Bereken het aantal watermoleculen.',3.342e25,{sig:3,k:'aantal moleculen',h:'Eerst massa, dan mol, dan moleculen.',w:uw('m = 1,00·10<sup>3</sup> g',`n = 1,00·10<sup>3</sup> g × ${fr('1 mol','18,02 g')} = 55,5 mol`,'N = 55,5 mol × 6,022·10<sup>23</sup> mol<sup>−1</sup> = 3,34·10<sup>25</sup>')})]}]},
-{k:'Mengsels',t:'Mengsels en oplossingen: deel per geheel',
- ld:'Je herkent bij een concentratie wat het deel en wat het geheel is, en je rekent met molariteit, massaconcentratie, massapercentage, volumepercentage en ppm.',
- uitleg:`<p>Bij een mengsel geeft een concentratie aan hoeveel <b>deel</b> er in een <b>geheel</b> zit. Ook hier geldt: per x → keer x.</p>
- <div class="kader"><table class="regels"><tr><th>grootheid</th><th>deel</th><th>per geheel</th></tr><tr><td>molariteit c</td><td>mol opgeloste stof</td><td>per L oplossing</td></tr><tr><td>massaconcentratie</td><td>g opgeloste stof</td><td>per L oplossing</td></tr><tr><td>massapercentage</td><td>g</td><td>per 100 g mengsel</td></tr><tr><td>volumepercentage</td><td>mL</td><td>per 100 mL mengsel</td></tr><tr><td>ppm</td><td>g (of mL)</td><td>per 10<sup>6</sup> g (of mL)</td></tr></table></div>
- <div class="kader">Let op: het aantal mol in een oplossing bereken je door het volume te <b>vermenigvuldigen</b> met de molariteit, niet door te delen.</div>`,
- vb:{v:'Hoeveel mol NaCl zit er in 250 mL van 0,150 mol L<sup>−1</sup> natriumchloride-oplossing?',s:['Deel: mol NaCl. Geheel: L oplossing.',`n = 0,250 L × ${fr('0,150 mol','1 L')}`,'n = 0,0375 mol']},
- opdr:[{naam:'Glucose-oplossing',intro:`Je hebt 50,0 mL glucose-oplossing van 0,200 ${ML}.`,steps:[g('Bereken hoeveel mol glucose erin zit.',0.0100,{u:'mol',sig:3,k:'aantal mol glucose',fout:[[0.004,'Je hebt gedeeld in plaats van vermenigvuldigd: mol per liter keer liter geeft mol.'],[10,'Reken het volume eerst om naar liter.']]})]},
-  {naam:'Natronloog maken',intro:'Je lost 3,20 g NaOH op tot 250 mL oplossing.',steps:[MM('NaOH',40.00),g('Bereken het aantal mol NaOH.',0.0800,{u:'mol',rel:.01,k:'aantal mol NaOH'}),g('Bereken de molariteit.',0.320,{u:ML,sig:3,k:'molariteit',w:uw(`c = ${fr('0,0800 mol','0,250 L')}`,'c = 0,320 mol L<sup>−1</sup>')})]},
-  {naam:'Limonade',intro:'Een glas limonade van 150 g bevat 12,0 massaprocent suiker.',steps:[g('Bereken hoeveel gram suiker erin zit.',18.0,{u:'g',sig:3,k:'massa suiker',w:uw(`m = 150 g × ${fr('12,0 g','100 g')}`,'m = 18,0 g')})]},
-  {naam:'Koper in water',intro:'Leidingwater bevat 2,0 ppm koper (massa).',steps:[g('Bereken hoeveel mg koper er in 500 g water zit.',1.0,{u:'mg',sig:2,k:'massa koper',w:uw(`m = 500 g × ${fr('2,0 g','10<sup>6</sup> g')} = 1,0·10<sup>−3</sup> g`,'m = 1,0 mg')})]},
-  {naam:'Wijn',intro:'Een fles wijn van 750 mL bevat 12,0 volumeprocent ethanol.',steps:[g('Bereken hoeveel mL ethanol erin zit.',90.0,{u:'mL',sig:3,k:'volume ethanol'})]},
-  {naam:'Wijn in mol',ster:1,intro:'Een glas van 250 mL wijn bevat 12,0 volumeprocent ethanol (C<sub>2</sub>H<sub>6</sub>O, dichtheid 0,80 g cm<sup>−3</sup>).',steps:[g('Bereken hoeveel mol ethanol het glas bevat.',0.5210,{u:'mol',sig:2,k:'aantal mol ethanol',h:'Volume ethanol → massa ethanol → mol ethanol.',w:uw('V = 250 mL × 0,120 = 30,0 mL','m = 30,0 cm<sup>3</sup> × 0,80 g cm<sup>−3</sup> = 24 g',`n = 24 g × ${fr('1 mol','46,07 g')} = 0,52 mol`)})]}]},
-{k:'Samenstelling',t:'De samenstelling van een stof',
- ld:'Je kunt het massapercentage van een element in een stof berekenen, en omgekeerd de massa van een element in een hoeveelheid stof.',
- uitleg:`<p>Ook een stof zelf is opgebouwd uit "delen": de atomen. Het massapercentage van een element is het deel van de molaire massa dat van dat element komt.</p>
- <div class="kader formules">massapercentage element = ${fr('aantal atomen × atoommassa','molaire massa stof')} × 100%</div>`,
- vb:{v:'Bereken het massapercentage koolstof in koolstofdioxide.',s:[`Molaire massa CO<sub>2</sub> = 44,01 ${GM}; daarvan komt 12,01 van koolstof.`,`${fr('12,01','44,01')} × 100% = 27,3%`]},
- opdr:[{naam:'Kunstmest',intro:'Ammoniumnitraat (NH<sub>4</sub>NO<sub>3</sub>) is een kunstmest.',steps:[MM('NH4NO3',80.05),g('Bereken het massapercentage stikstof.',35.00,{u:'%',sig:3,k:'massapercentage N',h:'Er zitten twee N-atomen in NH₄NO₃.'})]},
-  {naam:'IJzererts',intro:'IJzererts bevat ijzer(III)oxide, Fe<sub>2</sub>O<sub>3</sub>.',steps:[MM('Fe2O3',159.70),g('Bereken het massapercentage ijzer.',69.94,{u:'%',sig:4,rel:.002,k:'massapercentage Fe'}),g('Bereken hoeveel gram ijzer er in 10,0 g Fe<sub>2</sub>O<sub>3</sub> zit.',6.994,{u:'g',sig:3,k:'massa Fe'})]},
-  {naam:'Verhouding',steps:[k('Wat is de verhouding tussen het aantal atomen C : H : O in glucose (C<sub>6</sub>H<sub>12</sub>O<sub>6</sub>)?',['1 : 2 : 1','6 : 1 : 6','1 : 1 : 1','12 : 1 : 16'],0)]},
-  {naam:'Verhoudingsformule',ster:1,intro:'Een koolwaterstof bestaat voor 85,6 massaprocent uit C en voor 14,4 massaprocent uit H.',steps:[g('Bereken hoeveel mol C-atomen er in 100 g van de stof zitten.',7.127,{u:'mol',rel:.01,k:'mol C'}),g('Bereken hoeveel mol H-atomen er in 100 g van de stof zitten.',14.29,{u:'mol',rel:.01,k:'mol H'}),k('Wat is de verhoudingsformule?',['CH<sub>2</sub>','CH','CH<sub>3</sub>','C<sub>2</sub>H'],0)]}]},
-{k:'Rekenen aan reacties',t:'Rekenen aan reacties',
- ld:'Je kunt met de molverhouding uit een reactievergelijking berekenen hoeveel product ontstaat, en daarna terugrekenen hoeveel beginstof nodig is.',
- uitleg:`<p>De coëfficiënten in een kloppende reactievergelijking geven de verhouding in <b>mol</b>. Je rekent altijd via mol:</p>
- <div class="kader"><ol style="margin-bottom:0"><li>gram beginstof → mol beginstof (molaire massa)</li><li>mol beginstof → mol product (molverhouding)</li><li>mol product → gram of volume product</li></ol></div>
- <p>Eerst oefen je van beginstof naar product. Daarna reken je terug: hoeveel beginstof heb je nodig voor een gewenste hoeveelheid product?</p>`,
- vb:{v:'CH<sub>4</sub> + 2 O<sub>2</sub> → CO<sub>2</sub> + 2 H<sub>2</sub>O. Hoeveel gram CO<sub>2</sub> ontstaat er bij de verbranding van 10,0 g methaan?',s:[`n(CH<sub>4</sub>) = 10,0 g × ${fr('1 mol','16,04 g')} = 0,623 mol`,'Molverhouding CH<sub>4</sub> : CO<sub>2</sub> = 1 : 1, dus n(CO<sub>2</sub>) = 0,623 mol',`m(CO<sub>2</sub>) = 0,623 mol × ${fr('44,01 g','1 mol')} = 27,4 g`]},
- opdr:[{naam:'Water vormen',intro:'2 H<sub>2</sub> + O<sub>2</sub> → 2 H<sub>2</sub>O. Er reageert 4,00 g waterstof.',steps:[g('Bereken het aantal mol H<sub>2</sub>.',1.984,{u:'mol',rel:.01,k:'mol H₂'}),g('Bereken het aantal mol H<sub>2</sub>O dat ontstaat.',1.984,{u:'mol',rel:.01,k:'mol H₂O',h:'Molverhouding H₂ : H₂O = 2 : 2.'}),g('Bereken de massa water die ontstaat.',35.75,{u:'g',sig:3,k:'massa H₂O'})]},
-  {naam:'Magnesium verbranden',intro:'2 Mg + O<sub>2</sub> → 2 MgO. Er verbrandt 6,00 g magnesium.',steps:[g('Bereken het aantal mol Mg.',0.2468,{u:'mol',rel:.01,k:'mol Mg'}),g('Bereken de massa MgO die ontstaat.',9.949,{u:'g',sig:3,k:'massa MgO'})]},
-  {naam:'Kalk branden',intro:'CaCO<sub>3</sub> → CaO + CO<sub>2</sub>. Er ontleedt 25,0 g calciumcarbonaat (298 K, p<sub>0</sub>).',steps:[g('Bereken het volume CO<sub>2</sub> dat ontstaat.',6.119,{u:'dm<sup>3</sup>',sig:3,k:'volume CO₂',h:'Eerst mol CaCO₃, dan mol CO₂, dan volume.',w:uw(`n(CaCO<sub>3</sub>) = 25,0 g × ${fr('1 mol','100,09 g')} = 0,2498 mol`,'n(CO<sub>2</sub>) = 0,2498 mol',`V = 0,2498 mol × ${fr('24,5 dm<sup>3</sup>','1 mol')} = 6,12 dm<sup>3</sup>`)})]},
-  {naam:'Terugrekenen',intro:'Fe<sub>2</sub>O<sub>3</sub> + 3 CO → 2 Fe + 3 CO<sub>2</sub>. Je wilt 100 g ijzer maken.',steps:[g('Bereken het aantal mol Fe.',1.7905,{u:'mol',rel:.01,k:'mol Fe'}),g('Bereken het aantal mol Fe<sub>2</sub>O<sub>3</sub> dat nodig is.',0.8953,{u:'mol',rel:.01,k:'mol Fe₂O₃',h:'Molverhouding Fe₂O₃ : Fe = 1 : 2.'}),g('Bereken hoeveel gram Fe<sub>2</sub>O<sub>3</sub> nodig is.',143.0,{u:'g',sig:3,k:'massa Fe₂O₃'})]},
-  {naam:'Overmaat',ster:1,intro:'2 Al + 3 Cl<sub>2</sub> → 2 AlCl<sub>3</sub>. Je laat 5,00 g aluminium reageren met 5,00 g chloor.',steps:[k('Welke stof is in ondermaat?',['chloor','aluminium','geen van beide'],0,'Deel het aantal mol van elke stof door zijn coëfficiënt.'),g('Bereken hoeveel gram AlCl<sub>3</sub> er maximaal ontstaat.',6.268,{u:'g',sig:3,k:'massa AlCl₃',w:uw(`n(Cl<sub>2</sub>) = 5,00 g × ${fr('1 mol','70,90 g')} = 0,07052 mol`,`n(AlCl<sub>3</sub>) = 0,07052 mol × ${fr('2','3')} = 0,04701 mol`,`m = 0,04701 mol × ${fr('133,33 g','1 mol')} = 6,27 g`)})]}]},
-{k:'Rendement',t:'Rendement',
- ld:'Je kunt het rendement van een reactie berekenen, en terugrekenen hoeveel beginstof nodig is bij een gegeven rendement.',
- uitleg:`<div class="kader formules">rendement = ${fr('werkelijke opbrengst','theoretische opbrengst')} × 100%</div>
- <p>De <b>theoretische opbrengst</b> reken je uit met de reactievergelijking, alsof alles volledig reageert. In de praktijk krijg je minder.</p>`,
- vb:{v:'Theoretisch kan er 50,0 g product ontstaan. Je vangt 42,0 g op. Bereken het rendement.',s:[`rendement = ${fr('42,0 g','50,0 g')} × 100%`,'rendement = 84,0%']},
- opdr:[{naam:'Ethanol maken',intro:'C<sub>2</sub>H<sub>4</sub> + H<sub>2</sub>O → C<sub>2</sub>H<sub>6</sub>O. Uit 14,0 g etheen ontstaat 19,5 g ethanol.',steps:[g('Bereken de theoretische opbrengst aan ethanol.',22.99,{u:'g',sig:3,k:'theoretische massa ethanol'}),g('Bereken het rendement.',84.8,{u:'%',sig:3,k:'rendement'})]},
-  {naam:'Ammoniak terugrekenen',intro:'N<sub>2</sub> + 3 H<sub>2</sub> → 2 NH<sub>3</sub>. Het rendement is 80,0%. Je wilt 50,0 g ammoniak.',steps:[g('Bereken hoeveel gram ammoniak er theoretisch moet ontstaan.',62.5,{u:'g',sig:3,k:'theoretische massa NH₃',h:'Je krijgt maar 80,0% van de theoretische opbrengst.'}),g('Bereken hoeveel gram stikstof je nodig hebt.',51.40,{u:'g',sig:3,k:'massa N₂'})]},
-  {naam:'Twee stappen',ster:1,steps:[g('Een productie verloopt in twee stappen. Stap 1 heeft een rendement van 90%, stap 2 van 80%. Bereken het totale rendement.',72,{u:'%',rel:.01,k:'totaal rendement'})]}]},
-{k:'Combineren ★',t:'Alles combineren',
- ld:'Je kunt in een meerstapsopgave zelf de volgorde van de stappen bedenken: eerst het aantal mol van de ene stof, dan vanuit de molverhouding de rest.',
- uitleg:`<p>Bij een lange opgave helpt het om het verhaal in twee helften te knippen:</p>
- <div class="kader"><ol style="margin-bottom:0"><li>Bereken het aantal mol van de stof waar je het meest van weet.</li><li>Ga met de molverhouding naar de gevraagde stof, en reken vanaf daar verder.</li></ol></div>
- <p>Schrijf bij elke stap de eenheid op: dan zie je of je goed vermenigvuldigt of deelt.</p>`,
- vb:{v:'20,00 mL zoutzuur wordt getitreerd met 0,1000 mol L<sup>−1</sup> natronloog. Er is 14,62 mL nodig. Bereken de molariteit van het zoutzuur.',s:['Helft 1: n(OH<sup>−</sup>) = 0,01462 L × 0,1000 mol L<sup>−1</sup> = 1,462·10<sup>−3</sup> mol.','H<sub>3</sub>O<sup>+</sup> + OH<sup>−</sup> → 2 H<sub>2</sub>O, dus n(H<sub>3</sub>O<sup>+</sup>) = 1,462·10<sup>−3</sup> mol.',`Helft 2: c = ${fr('1,462·10<sup>−3</sup> mol','0,02000 L')} = 0,07310 mol L<sup>−1</sup>.`]},
- opdr:[{naam:'Vitamine C',intro:`25,0 mL frisdrank wordt getitreerd met 0,0100 ${ML} natronloog; er is 8,52 mL nodig. Vitamine C (C<sub>6</sub>H<sub>8</sub>O<sub>6</sub>) reageert 1 : 1 met OH<sup>−</sup>.`,steps:[g('Bereken het aantal mol vitamine C.',8.52e-5,{u:'mol',rel:.01,k:'mol vitamine C'}),g('Bereken de massaconcentratie vitamine C in de frisdrank.',0.6002,{u:'g L<sup>−1</sup>',sig:3,k:'massaconcentratie',w:uw(`m = 8,52·10<sup>−5</sup> mol × ${fr('176,12 g','1 mol')} = 0,01501 g`,`${fr('0,01501 g','0,0250 L')} = 0,600 g L<sup>−1</sup>`)})]},
-  {naam:'Kalksteen',intro:'2,00 g kalksteen reageert met overmaat zoutzuur. Er ontstaat 0,401 dm<sup>3</sup> CO<sub>2</sub> (298 K, p<sub>0</sub>). CaCO<sub>3</sub> + 2 H<sub>3</sub>O<sup>+</sup> → Ca<sup>2+</sup> + 3 H<sub>2</sub>O + CO<sub>2</sub>.',steps:[g('Bereken het massapercentage CaCO<sub>3</sub> in de kalksteen.',81.91,{u:'%',sig:3,k:'massapercentage CaCO₃',h:'Volume CO₂ → mol CO₂ → mol CaCO₃ → gram CaCO₃ → percentage.'})]},
-  {naam:'Terugtitratie',ster:1,intro:`Een maagtablet van 1,00 g met MgCO<sub>3</sub> wordt opgelost in 50,0 mL 0,500 ${ML} zoutzuur (overmaat). Het zuur dat over is, reageert met 18,4 mL 0,500 ${ML} natronloog. MgCO<sub>3</sub> + 2 H<sub>3</sub>O<sup>+</sup> → Mg<sup>2+</sup> + 3 H<sub>2</sub>O + CO<sub>2</sub>.`,steps:[g('Bereken hoeveel mol H<sub>3</sub>O<sup>+</sup> met MgCO<sub>3</sub> heeft gereageerd.',0.01580,{u:'mol',rel:.01,k:'mol H₃O⁺ verbruikt',h:'Totaal toegevoegd min wat er over was.'}),g('Bereken het massapercentage MgCO<sub>3</sub> in de tablet.',66.61,{u:'%',sig:3,k:'massapercentage MgCO₃'})]}]}
+ <ul><li>1 L = 1 dm<sup>3</sup>, 1 mL = 1 cm<sup>3</sup> en 1 m<sup>3</sup> = 1000 L.</li><li><b>Significante cijfers:</b> tel vanaf het eerste cijfer dat geen 0 is. 0,0450 heeft er 3.</li><li>Bij vermenigvuldigen en delen krijgt het antwoord evenveel significante cijfers als het gegeven met de minste.</li><li>Bij optellen en aftrekken kijk je naar de decimalen: 12,4 g − 3,15 g = 9,3 g, met één decimaal.</li><li>Bij een heel getal als 150 zie je niet of de nul meetelt. Met 1,50·10<sup>2</sup> is het wel duidelijk. De tool keurt hier 150 ook goed.</li><li>Rond pas aan het eind af. Houd onderweg een extra cijfer over.</li></ul>`,
+ vb:[Vb('Reken 0,0450 g om naar mg.',['1 g = 10<sup>3</sup> mg.','0,0450 g = 45,0 mg.','0,0450 heeft 3 significante cijfers, 45,0 ook.'])],
+ kaart:['k = 10<sup>3</sup> · m = 10<sup>−3</sup> · μ = 10<sup>−6</sup> · n = 10<sup>−9</sup>','1 L = 1 dm<sup>3</sup> · 1 mL = 1 cm<sup>3</sup>'],
+ opdr:[['voorv',1,4,'Voorvoegsels'],['tellen',1,4,'Significante cijfers tellen'],['volume',1,4,'Volume-eenheden'],['afronden',1,4,'Afronden'],['voorv',1,4,'Nog een voorvoegsel']]},
+{k:'Eén stof',t:'Eén stof: massa, volume en mol',soorten:['molmassa','gmol','molg','ggas','gasg','vloei','deeltjes'],
+ ld:[['Ik kan de molaire massa van een stof berekenen.',4],['Ik kan van massa naar mol rekenen en terug.',4],['Ik kan van gasvolume naar mol rekenen en terug.',4],['Ik kan met de dichtheid van volume naar massa rekenen.',4]],
+ uitleg:`<p>Een hoeveelheid stof geef je aan als <b>massa</b> (g), als <b>volume</b> (L) of in <b>mol</b>. We schrijven n(CO<sub>2</sub>) voor de chemische hoeveelheid CO<sub>2</sub>, in mol.</p>
+ <p>Massa, volume en mol zijn recht evenredig: twee keer zoveel mol van een stof is ook twee keer zoveel gram. Je hebt steeds één omrekenfactor nodig.</p>
+ <div class="kader"><table class="regels"><tr><th>van</th><th>naar</th><th>berekening</th></tr><tr><td>g</td><td>mol</td><td>n = ${fr('massa','molaire massa')}</td></tr><tr><td>mol</td><td>g</td><td>massa = n × molaire massa</td></tr><tr><td>L gas</td><td>mol</td><td>n = ${fr('volume','molair volume')}</td></tr><tr><td>mol</td><td>L gas</td><td>volume = n × molair volume</td></tr><tr><td>mL</td><td>g</td><td>massa = volume × dichtheid</td></tr></table></div>
+ <div class="kader"><b>Per mol, keer mol.</b> De molaire massa is het aantal gram <i>per mol</i>. Vermenigvuldig je met mol, dan krijg je gram. Wil je juist van gram naar mol, dan deel je door de molaire massa.</div>
+ <p>De molaire massa reken je zelf uit met de atoommassa’s. Het molair volume is 24,5 ${U.VM} bij 298 K en p<sub>0</sub>, en geldt alleen voor gassen.</p>`,
+ vb:[Vb('Bereken n(CO<sub>2</sub>) in 10,0 g koolstofdioxide.',[`Molaire massa: 12,01 + 2 × 16,00 = 44,01 ${U.GM}`,`n(CO<sub>2</sub>) = ${fr('10,0 g','44,01 '+U.GM)} = 0,227 mol`,'10,0 g heeft 3 significante cijfers, dus het antwoord ook.']),
+  Vb('Bereken de massa van 2,00 L koolstofdioxide (298 K, p<sub>0</sub>).',[`n(CO<sub>2</sub>) = ${fr('2,00 L','24,5 '+U.VM)} = 0,08163 mol`,`massa CO<sub>2</sub> = 0,08163 mol × 44,01 ${U.GM} = 3,59 g`])],
+ kaart:[`n = ${fr('massa','molaire massa')}`,'massa = n × molaire massa',`n = ${fr('gasvolume','molair volume')}`,'gasvolume = n × molair volume','massa = volume × dichtheid'],
+ opdr:[['molmassa',1,4,'Molaire massa'],['gmol',1,4,'Van gram naar mol'],['molg',1,4,'Van mol naar gram'],['ggas',1,4,'Van gram naar gasvolume'],['gasg',1,4,'Van gasvolume naar gram'],['vloei',1,4,'Rekenen met de dichtheid'],['gasg',2,4,'Zelf de route: een gas'],['vloei',2,4,'Zelf de route: een vloeistof'],['gmol',3,4,'Alleen de eindvraag'],['gasg',3,4,'Alleen de eindvraag: een gas'],['deeltjes',3,4,'Moleculen tellen',1]]},
+{k:'Mengsels',t:'Mengsels en oplossingen: deel per geheel',soorten:['ncv','maken','afwegen','vnc','massaconc','mcterug','massap','volp','ppm','gehalte','verdun','wijnmol'],
+ ld:[['Ik kan met de molariteit van een oplossing rekenen.',4],['Ik kan berekenen hoe je een oplossing met een bepaalde molariteit maakt.',4],['Ik kan rekenen met massaconcentratie, massapercentage, volumepercentage, ppm en ppb.',4],['Ik kan de molariteit na een verdunning berekenen.',5]],
+ uitleg:`<p>Een gehalte geeft aan hoeveel <b>deel</b> er in een <b>geheel</b> zit. Vraag je steeds af: wat is het deel, en wat is het geheel?</p>
+ <div class="kader"><table class="regels"><tr><th>gehalte</th><th>deel per geheel</th></tr><tr><td>molariteit c</td><td>${fr('mol opgeloste stof','L oplossing')}</td></tr><tr><td>massaconcentratie</td><td>${fr('g opgeloste stof','L oplossing')}</td></tr><tr><td>massapercentage</td><td>${fr('massa stof','massa mengsel')} × 100%</td></tr><tr><td>volumepercentage</td><td>${fr('volume stof','volume mengsel')} × 100%</td></tr><tr><td>massa-ppm</td><td>${fr('massa stof','massa mengsel')} × 10<sup>6</sup></td></tr><tr><td>massa-ppb</td><td>${fr('massa stof','massa mengsel')} × 10<sup>9</sup></td></tr></table></div>
+ <div class="kader"><b>Per liter, keer liter.</b> Mol per liter, keer liter geeft mol: n = c × V. Reken mL eerst om naar L. Zoek je juist het volume, dan deel je door de molariteit: <span style="white-space:nowrap">V = ${fr('n','c')}</span></div>
+ <p>Bij verdunnen voeg je alleen oplosmiddel toe. n(opgeloste stof) blijft gelijk, het volume wordt groter.</p>`,
+ vb:[Vb(`Bereken n(NaCl) in 250 mL natriumchloride-oplossing van 0,150 ${U.ML}.`,['Deel: mol NaCl. Geheel: L oplossing.','V = 250 mL = 0,250 L',`n(NaCl) = 0,250 L × 0,150 ${U.ML} = 0,0375 mol`]),
+  Vb(`Je verdunt 50,0 mL glucose-oplossing van 0,400 ${U.ML} tot 200 mL. Bereken de molariteit na het verdunnen.`,[`n(glucose) = 0,0500 L × 0,400 ${U.ML} = 0,0200 mol`,'Bij het verdunnen verandert n(glucose) niet.',`c = ${fr('0,0200 mol','0,200 L')} = 0,100 ${U.ML}`])],
+ kaart:['n = c × V',`c = ${fr('n','V')}`,`V = ${fr('n','c')}`,`massaconcentratie = ${fr('massa stof','V')}`,`massapercentage = ${fr('massa stof','massa mengsel')} × 100%`,'ppm: × 10<sup>6</sup> · ppb: × 10<sup>9</sup>'],
+ opdr:[['ncv',1,4,'Van molariteit naar mol'],['maken',1,4,'De molariteit berekenen'],['vnc',1,4,'Van mol naar volume'],['massaconc',1,4,'Massaconcentratie'],['mcterug',1,4,'Rekenen met een massaconcentratie'],['massap',1,4,'Rekenen met massaprocent'],['volp',1,4,'Rekenen met volumeprocent'],['ppm',1,4,'Rekenen met ppm en ppb'],['gehalte',1,4,'Zelf een gehalte berekenen'],['verdun',1,5,'Verdunnen'],['afwegen',2,4,'Zelf de route: een oplossing maken'],['maken',2,4,'Zelf de route: molariteit'],['afwegen',3,4,'Alleen de eindvraag: afwegen'],['verdun',3,5,'Alleen de eindvraag: verdunnen'],['wijnmol',3,4,'Van drank naar mol ethanol',1]]},
+{k:'Samenstelling',t:'De samenstelling van een stof',soorten:['elperc','elmassa','elterug','vhform'],
+ ld:[['Ik kan het massapercentage van een element in een stof berekenen.',4],['Ik kan met dat massapercentage de massa van een element of van de stof berekenen.',4],['Ik kan uit massapercentages de verhoudingsformule afleiden.',4,1]],
+ uitleg:`<p>Ook bij één stof kun je met deel per geheel rekenen. Het deel is de massa van alle atomen van één element, het geheel is de molaire massa van de stof.</p>
+ <div class="kader">massapercentage element = ${fr('aantal atomen × atoommassa','molaire massa')} × 100%</div>
+ <p>★ Andersom kun je uit massapercentages een verhoudingsformule afleiden. Neem 100 g stof: elk massapercentage is dan een aantal gram. Reken dat om naar mol en bepaal de verhouding in kleinste gehele getallen. Komt er bijvoorbeeld 1 : 2,5 uit, vermenigvuldig dan beide getallen met 2: 2 : 5. Bij 1,33 of 2,67 vermenigvuldig je met 3.</p>`,
+ vb:[Vb('Bereken het massapercentage koolstof in koolstofdioxide.',[`Molaire massa CO<sub>2</sub>: 12,01 + 2 × 16,00 = 44,01 ${U.GM}`,`massapercentage C = ${fr('12,01 '+U.GM,'44,01 '+U.GM)} × 100% = 27,3%`]),
+  Vb('Bereken hoeveel gram koolstof er in 50,0 g koolstofdioxide zit.',['massapercentage C = 27,29%',`massa C = ${fr('27,29','100')} × 50,0 g = 13,6 g`]),
+  Vb('Bereken hoeveel gram koolstofdioxide je nodig hebt voor 10,0 g koolstof.',['massapercentage C = 27,29%',`massa CO<sub>2</sub> = ${fr('10,0 g','27,29')} × 100 = 36,6 g`]),
+  Vb('★ Een stof bevat 43,6 massaprocent P en 56,4 massaprocent O. Leid de verhoudingsformule af.',[`n(P) in 100 g = ${fr('43,6 g','30,97 '+U.GM)} = 1,408 mol`,`n(O) in 100 g = ${fr('56,4 g','16,00 '+U.GM)} = 3,525 mol`,`${fr('3,525 mol','1,408 mol')} = 2,50`,'P : O = 1 : 2,5 = 2 : 5, dus de verhoudingsformule is P<sub>2</sub>O<sub>5</sub>.'])],
+ kaart:[`massapercentage element = ${fr('aantal atomen × atoommassa','molaire massa')} × 100%`,`massa element = ${fr('massapercentage','100')} × massa stof`],
+ opdr:[['elperc',1,4,'Massapercentage van een element'],['elmassa',1,4,'Massa van een element'],['elterug',1,4,'Van element naar stof'],['elmassa',2,4,'Zelf de route'],['elterug',3,4,'Alleen de eindvraag'],['vhform',1,4,'Verhoudingsformule',1]]},
+{k:'Reacties',t:'Rekenen aan reacties',soorten:['rmm','rgas','terug','zuur','overmaat'],
+ ld:[['Ik kan met de molverhouding berekenen hoeveel product er uit een beginstof ontstaat.',4],['Ik kan terugrekenen hoeveel beginstof er nodig is voor een gewenste hoeveelheid product.',4],['Ik kan met een BOE-tabel in mol rekenen als één beginstof in ondermaat is.',4]],
+ uitleg:`<p>De coëfficiënten in een kloppende reactievergelijking geven de verhouding in <b>mol</b>, niet in gram. Je rekent dus altijd via mol.</p>
+ <div class="kader"><b>Route:</b> gegeven → n(gegeven stof) → n(gevraagde stof) → gevraagd</div>
+ <p>De oversteek van de ene stof naar de andere maak je met de coëfficiënten. De coëfficiënt van de gevraagde stof staat boven de streep:</p>
+ <div class="kader">n(gevraagd) = ${fr('coëfficiënt gevraagde stof','coëfficiënt gegeven stof')} × n(gegeven)</div>
+ <h3>Overmaat en ondermaat</h3><p>Zijn van twee beginstoffen de hoeveelheden gegeven, dan is er meestal één als eerste op: de stof in ondermaat. Deel n van elke beginstof door zijn coëfficiënt. De kleinste uitkomst hoort bij de stof in ondermaat. Daarna vul je een BOE-tabel in, in mol.</p>`,
+ vb:[Vb('CH<sub>4</sub> + 2 O<sub>2</sub> → CO<sub>2</sub> + 2 H<sub>2</sub>O. Er verbrandt 10,0 g methaan. Bereken de massa water die ontstaat.',[`n(CH<sub>4</sub>) = ${fr('10,0 g','16,04 '+U.GM)} = 0,6234 mol`,`n(H<sub>2</sub>O) = ${fr(2,1)} × 0,6234 mol = 1,247 mol`,`massa H<sub>2</sub>O = 1,247 mol × 18,02 ${U.GM} = 22,5 g`]),
+  Vb('CH<sub>4</sub> + 2 O<sub>2</sub> → CO<sub>2</sub> + 2 H<sub>2</sub>O. Je wilt 50,0 g water maken. Bereken hoeveel gram methaan je minimaal nodig hebt.',[`n(H<sub>2</sub>O) = ${fr('50,0 g','18,02 '+U.GM)} = 2,775 mol`,`n(CH<sub>4</sub>) = ${fr(1,2)} × 2,775 mol = 1,388 mol`,`massa CH<sub>4</sub> = 1,388 mol × 16,04 ${U.GM} = 22,3 g`]),
+  Vb('CH<sub>4</sub> + 2 O<sub>2</sub> → CO<sub>2</sub> + 2 H<sub>2</sub>O. Je laat 8,02 g methaan reageren met 25,6 g zuurstof. De reactie is aflopend. Bereken hoeveel gram koolstofdioxide er maximaal ontstaat.',[`n(CH<sub>4</sub>) = ${fr('8,02 g','16,04 '+U.GM)} = 0,5000 mol en n(O<sub>2</sub>) = ${fr('25,6 g','32,00 '+U.GM)} = 0,8000 mol`,`${fr('0,5000 mol',1)} = 0,5000 mol en ${fr('0,8000 mol',2)} = 0,4000 mol. Zuurstof is in ondermaat.`,`<table class="regels"><tr><th>mol</th><th>CH<sub>4</sub></th><th>O<sub>2</sub></th><th>CO<sub>2</sub></th></tr><tr><td>B</td><td>0,5000</td><td>0,8000</td><td>0</td></tr><tr><td>O</td><td>−0,4000</td><td>−0,8000</td><td>+0,4000</td></tr><tr><td>E</td><td>0,1000</td><td>0</td><td>0,4000</td></tr></table>`,`massa CO<sub>2</sub> = 0,4000 mol × 44,01 ${U.GM} = 17,6 g`])],
+ kaart:['gegeven → n(A) → n(B) → gevraagd',`n(B) = ${fr('coëfficiënt B','coëfficiënt A')} × n(A)`,`n = ${fr('massa','molaire massa')}`,'massa = n × molaire massa','n = c × V'],
+ opdr:[['rmm',1,4,'Van beginstof naar product'],['rgas',1,4,'Er ontstaat een gas'],['terug',1,4,'Terugrekenen'],['overmaat',1,4,'Overmaat: de BOE-tabel'],['rmm',2,4,'Zelf de route: product'],['terug',2,4,'Zelf de route: beginstof'],['zuur',2,4,'Zelf de route: een oplossing'],['rgas',3,4,'Alleen de eindvraag: gas'],['terug',3,4,'Alleen de eindvraag: terugrekenen'],['overmaat',2,4,'Overmaat: zelf de route',1],['overmaat',3,4,'Overmaat: alleen de eindvraag',1]]},
+{k:'Rendement en groene chemie',t:'Rendement en groene chemie',soorten:['rend','rendterug','atoomec','efactor','efrend'],
+ ld:[['Ik kan het rendement van een reactie berekenen.',5],['Ik kan met het rendement terugrekenen hoeveel beginstof er nodig is.',5],['Ik kan de atoomeconomie van een reactie berekenen.',6],['Ik kan de E-factor van een proces berekenen.',6]],
+ uitleg:`<p>De <b>theoretische opbrengst</b> reken je uit met de reactievergelijking, alsof alles reageert. In werkelijkheid is de opbrengst kleiner.</p>
+ <div class="kader">rendement = ${fr('werkelijke opbrengst','theoretische opbrengst')} × 100%</div>
+ <h3>Atoomeconomie en E-factor</h3><p>De atoomeconomie laat zien welk deel van de massa van de beginstoffen in het gewenste product terechtkomt als alles reageert. Je hebt de reactievergelijking en de molaire massa’s nodig. Reken met evenveel mol als de coëfficiënten aangeven.</p>
+ <div class="kader">atoomeconomie = ${fr('massa gewenst product','massa beginstoffen')} × 100%</div>
+ <p>De E-factor geeft de massa afval per massa product. Daarvoor gebruik je de werkelijke opbrengst.</p>
+ <div class="kader">E-factor = ${fr('massa beginstoffen − werkelijke opbrengst','werkelijke opbrengst')}</div>`,
+ vb:[Vb('Theoretisch kan er 50,0 g product ontstaan. De werkelijke opbrengst is 42,0 g. Bereken het rendement.',[`rendement = ${fr('42,0 g','50,0 g')} × 100% = 84,0%`]),
+  Vb('Je wilt 30,0 g product maken. Het rendement is 80,0%. Bereken de theoretische opbrengst.',[`theoretische opbrengst = ${fr('30,0 g','80,0')} × 100 = 37,5 g`,'Van daaruit reken je met de reactievergelijking terug naar de beginstof.']),
+  Vb('N<sub>2</sub>H<sub>4</sub> wordt gemaakt met: 2 NH<sub>3</sub> + H<sub>2</sub>O<sub>2</sub> → N<sub>2</sub>H<sub>4</sub> + 2 H<sub>2</sub>O. Bereken de atoomeconomie.',['massa beginstoffen = 2 × 17,03 + 34,02 = 68,08 g','massa N<sub>2</sub>H<sub>4</sub> = 32,05 g',`atoomeconomie = ${fr('32,05 g','68,08 g')} × 100% = 47,1%`]),
+  Vb('Een fabriek gebruikt 250 kg beginstoffen en maakt daarmee 50,0 kg product. Bereken de E-factor.',['massa afval = 250 kg − 50,0 kg = 200 kg',`E-factor = ${fr('200 kg','50,0 kg')} = 4,00`])],
+ kaart:[`rendement = ${fr('werkelijke opbrengst','theoretische opbrengst')} × 100%`,`atoomeconomie = ${fr('massa gewenst product','massa beginstoffen')} × 100%`,`E-factor = ${fr('massa beginstoffen − werkelijke opbrengst','werkelijke opbrengst')}`],
+ opdr:[['rend',1,5,'Rendement berekenen'],['rendterug',1,5,'Terugrekenen met rendement'],['atoomec',1,6,'Atoomeconomie'],['efactor',1,6,'E-factor'],['rend',2,5,'Zelf de route: rendement'],['rendterug',2,5,'Zelf de route: terugrekenen'],['rend',3,5,'Alleen de eindvraag: rendement'],['rendterug',3,5,'Alleen de eindvraag: terugrekenen'],['atoomec',3,6,'Alleen de eindvraag: atoomeconomie'],['efrend',2,6,'E-factor met rendement',1]]},
+{k:'Combineren',t:'Alles combineren: titraties en gehaltes',soorten:['titr','vitc','kalk','ijzer','terugtit'],
+ ld:[['Ik kan bij een titratie of een gehaltebepaling zelf de route naar het antwoord opstellen.',5],['Ik kan die route zonder tussenvragen uitvoeren.',5],['Ik kan dit ook bij een redoxtitratie of een terugtitratie.',6]],
+ uitleg:`<p>Bij een lange opgave knip je het verhaal in twee helften:</p><div class="kader"><ol style="margin-bottom:0"><li>Bereken n van de stof waarvan je twee gegevens hebt, zoals het volume en de molariteit.</li><li>Steek met de molverhouding over naar de gevraagde stof en reken vanaf daar verder.</li></ol></div>
+ <p>Let bij een titratie op welk volume bij welke oplossing hoort. Schrijf bij elke stap de eenheid op.</p>
+ <h3>Terugtitratie</h3><p>Je voegt een bekende overmaat toe en meet hoeveel er overblijft. Wat je toevoegde min wat er overbleef, heeft gereageerd.</p>`,
+ vb:[Vb(`20,0 mL salpeterzuuroplossing wordt getitreerd met natronloog van 0,100 ${U.ML}. Er is 14,6 mL nodig. Bereken de molariteit van het zuur.`,[`n(OH<sup>−</sup>) = 0,0146 L × 0,100 ${U.ML} = 0,00146 mol`,`H<sub>3</sub>O<sup>+</sup> + OH<sup>−</sup> → 2 H<sub>2</sub>O, dus n(H<sub>3</sub>O<sup>+</sup>) = ${fr(1,1)} × 0,00146 mol = 0,00146 mol`,`c = ${fr('0,00146 mol','0,0200 L')} = 0,0730 ${U.ML}`]),
+  Vb(`★ Een poeder bevat CaCO<sub>3</sub>. Het reageert met 25,0 mL zoutzuur van 1,00 ${U.ML} (overmaat). Het zuur dat overblijft, reageert met 15,0 mL natronloog van 1,00 ${U.ML}. Bereken n(CaCO<sub>3</sub>).`,[`n(H<sub>3</sub>O<sup>+</sup>, begin) = 0,0250 L × 1,00 ${U.ML} = 0,0250 mol`,`n(H<sub>3</sub>O<sup>+</sup>, over) = 0,0150 L × 1,00 ${U.ML} = 0,0150 mol`,'n(H<sub>3</sub>O<sup>+</sup>) dat met CaCO<sub>3</sub> reageerde = 0,0250 mol − 0,0150 mol = 0,0100 mol',`CaCO<sub>3</sub> + 2 H<sub>3</sub>O<sup>+</sup> → Ca<sup>2+</sup> + 3 H<sub>2</sub>O + CO<sub>2</sub>, dus n(CaCO<sub>3</sub>) = ${fr(1,2)} × 0,0100 mol = 0,00500 mol`])],
+ kaart:['gegeven → n(A) → n(B) → gevraagd','n = c × V',`n(B) = ${fr('coëfficiënt B','coëfficiënt A')} × n(A)`,`gehalte = ${fr('deel','geheel')}`],
+ opdr:[['titr',2,5,'Zelf de route: titratie'],['vitc',2,5,'Zelf de route: vitamine C'],['kalk',2,5,'Zelf de route: kalksteen'],['titr',3,5,'Alleen de eindvraag: titratie'],['kalk',3,5,'Alleen de eindvraag: kalksteen'],['ijzer',2,6,'Zelf de route: ijzer bepalen'],['ijzer',3,6,'Alleen de eindvraag: ijzer'],['terugtit',2,6,'Terugtitratie: zelf de route',1],['terugtit',3,6,'Terugtitratie: alleen de eindvraag',1]]}
 ];
-
-/* ============ STATE ============ */
-const KEY='chemrekenen-v2';let S={wp:0,tab:'uitleg',opd:{},steps:{},prog:{}};
-try{const t=JSON.parse(localStorage.getItem(KEY));if(t&&t.prog)S=Object.assign(S,t)}catch(e){}
+const KLASVAN={verdun:5,rend:5,rendterug:5,atoomec:6,efactor:6,efrend:6,titr:5,vitc:5,kalk:5,ijzer:6,terugtit:6};
+const SOORTNAAM={voorv:'voorvoegsels',volume:'volume-eenheden',tellen:'significante cijfers tellen',afronden:'afronden',molmassa:'molaire massa',gmol:'gram naar mol',molg:'mol naar gram',ggas:'gram naar gasvolume',gasg:'gasvolume naar gram',vloei:'dichtheid',deeltjes:'aantal moleculen',ncv:'molariteit naar mol',vnc:'mol naar volume',mcterug:'rekenen met een massaconcentratie',gehalte:'een gehalte berekenen',maken:'molariteit berekenen',afwegen:'oplossing maken',massaconc:'massaconcentratie',massap:'massapercentage',volp:'volumepercentage',ppm:'ppm en ppb',verdun:'verdunnen',wijnmol:'drank naar mol ethanol',elperc:'massapercentage element',elmassa:'massa element',elterug:'van element naar stof',vhform:'verhoudingsformule',rmm:'beginstof naar product',rgas:'gas als product',terug:'terugrekenen',zuur:'reactie met een oplossing',overmaat:'overmaat',rend:'rendement',rendterug:'terugrekenen met rendement',atoomec:'atoomeconomie',efactor:'E-factor',efrend:'E-factor met rendement',titr:'titratie',vitc:'vitamine C',kalk:'gehalte via een gas',ijzer:'redoxtitratie',terugtit:'terugtitratie'};
+const EENTREDE=['voorv','volume','tellen','afronden','molmassa','ncv','vnc','massaconc','mcterug','massap','volp','gehalte','vhform'];
+const EENROUTE=['gmol','molg','elperc'];
+/* ===== toestand ===== */
+const ATOOM=Object.entries(AT).map(([e,m])=>e+' '+dec(m,m<10?4:4)).join(' · ');
+const TREDE={1:'Stap voor stap',2:'Zelf de route',3:'Alleen de eindvraag'};
+const KEY='chemrekenen-v3';let S={wp:0,tab:'uitleg',klas:0,opd:{},run:{},prog:{},ver:{},z:{wps:[1],trede:1,aan:false,log:{}}};
+try{const t=JSON.parse(localStorage.getItem(KEY));if(t&&t.run&&t.z)S=Object.assign(S,t)}catch(e){}
+if(location.hash==='#zelf'){S.wp=WP.length}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 let T={};const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const W=()=>WP[S.wp];const oi=()=>Math.min(S.opd[S.wp]||0,W().opdr.length-1);const O=()=>W().opdr[oi()];const key=()=>S.wp+'-'+oi();
-function mant(t){return String(t).trim().replace(/\s/g,'').replace(/−/g,'-').split(/[eE]|[·×x*]10\^?/)[0]}
-function parseNum(t){t=String(t).trim().replace(/\s/g,'').replace(/,/g,'.').replace(/−/g,'-').replace('%','');t=t.replace(/[·×x*]10\^?/i,'e').replace(/e\+?/,'e');const v=Number(t);return t===''?NaN:v}
-function sigOf(t){let m=mant(t).replace('-','').replace('.',',');const komma=m.includes(',');m=m.replace(',','').replace(/^0+/,'');if(!komma)m=m.replace(/0+$/,'');return m.length||1}
-const nl=v=>{const a=Math.abs(v);let s=a!==0&&(a<1e-3||a>=1e5)?v.toExponential(3).replace(/e([+-]?\d+)/,(_,e)=>'·10<sup>'+(+e)+'</sup>'):String(+v.toPrecision(4));return s.replace('.',',').replace('-','−')};
-
+const ZELF=()=>S.wp===WP.length,W=()=>WP[S.wp],oi=()=>Math.min(S.opd[S.wp]||0,W().opdr.length-1),key=()=>ZELF()?'z':S.wp+'-'+oi();
+const SEED=()=>Math.floor(Math.random()*2e9)+1;
+const cache={};
+function huidig(k=key()){const r=S.run[k];if(!r)return null;const c=k+r.seed+r.g;if(!cache[c])cache[c]=nieuw(r.g,r.seed);return cache[c]}
+function start(k,g,trede){S.run[k]={g,seed:SEED(),trede,n:0,route:[],rok:0,mis:0,hulp:0,af:0};T={};save()}
+function zorg(){if(ZELF())return;const k=key(),[g,tr]=W().opdr[oi()];if(!S.run[k]||S.run[k].g!==g||S.run[k].trede!==tr)start(k,g,tr)}
+/* ===== getallen lezen ===== */
+const SUP='⁰¹²³⁴⁵⁶⁷⁸⁹';
+const canon=u=>String(u).replace(/<[^>]+>/g,'').replace(/[µ]/g,'μ').replace(/[−–⁻]/g,'-').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g,c=>SUP.indexOf(c)).replace(/\/\s*([a-zA-Zμ]+)(3?)/g,(m,e,d)=>e+'-'+(d||1)).replace(/[\s^·.*()]/g,'').toLowerCase().replace(/gram/g,'g').replace(/liter/g,'l').replace(/procent/,'%').replace(/^massa-?(?=ppm|ppb)/,'').replace(/dm-3/g,'l-1').replace(/cm-3/g,'ml-1').replace(/dm3/g,'l').replace(/cm3/g,'ml');
+function lees(t){t=String(t).trim().replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,(m,i,h)=>/10\s*$/.test(h.slice(0,i))?'^'+m.replace(/⁻/g,'-').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g,c=>SUP.indexOf(c)):m).replace(/[−–]/g,'-').replace(/(\d)\s+(?=\d{3}(\D|$))/g,'$1');
+  const m=t.match(/^([+-]?)\s*(?:10\s*\^\s*\(?\s*([+-]?\d+)\)?|(\d+(?:[.,]\d*)?|[.,]\d+)(?:\s*(?:[·.×xX*]\s*10\s*\^?|10\s*\^)\s*\(?\s*([+-]?\d+)\)?|\s*[eE]\s*([+-]?\d+))?)(.*)$/);
+  if(!m)return null;const rest=m[6].trim();if(rest&&!/^[a-zA-Zμµ%]/.test(rest))return null;
+  return{x:(m[1]==='-'?-1:1)*Number((m[3]||'1').replace(',','.'))*10**(+(m[2]||m[4]||m[5]||0)),mant:m[3]||'1',e:rest}}
+const parseNum=t=>{const l=lees(t);return l?l.x:NaN};
+function sigs(t){let m=lees(t).mant.replace('.',',');const komma=m.includes(',');m=m.replace(',','').replace(/^0+/,'');const vol=Math.max(1,m.length);return[komma?vol:Math.max(1,m.replace(/0+$/,'').length),vol]}
+const dicht=(x,a,s)=>{if(s.strak)return rsig(x,s.sig)===rsig(a,s.sig);const d=Math.abs(x-a),e=s.sig?1.01*10**(Math.floor(Math.log10(Math.abs(a)))-s.sig+1):0;return d<=Math.max(Math.abs(a)*(s.rel||.006),s.sig?e:0)};
+/* ===== scherm ===== */
 function render(){
-  $('#nav').innerHTML=WP.map((w,i)=>{const d=w.opdr.filter((_,j)=>S.prog[i+'-'+j]).length;return `<a data-a="wp" data-v="${i}" class="${S.wp===i?'on':''} ${d===w.opdr.length?'klaar':''}"><i>${d===w.opdr.length?'✓':i+1}</i><span>${w.k}<small>${d} van ${w.opdr.length} opdrachten</small></span></a>`}).join('');
-  const w=W(),done=w.opdr.filter((_,j)=>S.prog[S.wp+'-'+j]).length;
-  let t=`<div class="kicker">Werkplaats ${S.wp+1} · 4V–6V</div><h2>${w.t}</h2><div class="tabs"><button data-a="tab" data-v="uitleg" class="${S.tab==='uitleg'?'on':''}">Uitleg en voorbeeld</button><button data-a="tab" data-v="opdr" class="${S.tab==='opdr'?'on':''}">Opdrachten<span class="tel">${done}/${w.opdr.length}</span></button></div>`;
-  let sim='';
-  if(S.tab==='uitleg'){
-    t+=`<div class="ld"><b>Leerdoel</b>${w.ld}</div>${w.uitleg}<div class="vb"><div class="vbkop">Voorbeeld</div><div class="vbvraag">${w.vb.v}</div>${w.vb.s.map((x,i)=>`<div class="vbstap"><div class="n">${i+1}</div><div class="b">${x}</div></div>`).join('')}</div><button class="btn" data-a="tab" data-v="opdr">Naar de opdrachten</button>`;
-    sim=`<div class="simkop"><b>Atoommassa's</b></div><div class="atoomtab">${ATOOM}</div><div class="legenda" style="margin-top:8px">Molair volume (298 K, p<sub>0</sub>): 24,5 ${VM}. Machten van tien typ je als 2,5·10^-3 of 2,5e-3.</div>`;
-  } else {const r=opdr();t+=r.t;sim=r.sim}
+  zorg();
+  $('#nav').innerHTML=WP.map((w,i)=>{const d=w.opdr.filter((_,j)=>S.prog[i+'-'+j]).length,al=d===w.opdr.length;return `<a data-a="wp" data-v="${i}" class="${S.wp===i?'on':''} ${al?'klaar':''}"><i>${al?'✓':i+1}</i><span>${w.k}<small>${d} van ${w.opdr.length} opdrachten</small></span></a>`}).join('')+`<a data-a="wp" data-v="${WP.length}" class="${ZELF()?'on':''}"><i>${WP.length+1}</i><span>Zelf oefenen<small>steeds nieuwe opgaven</small></span></a>`;
+  $('#klas').innerHTML=[[0,'alles'],[4,'4V'],[5,'5V'],[6,'6V']].map(([v,t])=>`<button data-a="klas" data-v="${v}" class="${S.klas===v?'on':''}">${t}</button>`).join('');
+  let t,sim;
+  if(ZELF())({t,sim}=zelf());else{
+    const w=W(),done=w.opdr.filter((_,j)=>S.prog[S.wp+'-'+j]).length;
+    t=`<div class="kicker">Werkplaats ${S.wp+1}</div><h2>${w.t}</h2><div class="tabs"><button data-a="tab" data-v="uitleg" class="${S.tab==='uitleg'?'on':''}">Uitleg en voorbeeld</button><button data-a="tab" data-v="opdr" class="${S.tab==='opdr'?'on':''}">Opdrachten<span class="tel">${done}/${w.opdr.length}</span></button></div>`;
+    if(S.tab==='uitleg'){
+      t+=`<div class="ld"><b>Leerdoelen</b><ul>${w.ld.map(([x,k,s])=>`<li class="${S.klas&&k>S.klas?'later':''}">${s?'★ ':''}${x} <span class="kl">${k}V</span></li>`).join('')}</ul></div>${w.uitleg}${w.vb.map(b=>`<div class="vb"><div class="vbkop">Uitgewerkt voorbeeld</div><div class="vbvraag">${b.v}</div>${b.s.map((x,i)=>`<div class="vbstap"><div class="n">${i+1}</div><div class="b">${x}</div></div>`).join('')}</div>`).join('')}<button class="btn" data-a="tab" data-v="opdr">Naar de opdrachten</button>`;
+      sim=kaart(w,1)}
+    else{const [g,tr,kl,naam,ster]=w.opdr[oi()],k=key();
+      t+=`<div class="oknop">${w.opdr.map((x,i)=>`<div class="dot ${i===oi()?'on':''} ${S.prog[S.wp+'-'+i]?'goed':''} ${x[4]?'ster':''} ${S.klas&&x[2]>S.klas?'later':''}" data-a="opd" data-v="${i}" title="${x[3]} · ${x[2]}V">${i+1}</div>`).join('')}<button class="btn g klein rechts" data-a="nieuw">Nieuwe getallen</button></div>
+      <div class="opdkop">Opdracht ${oi()+1}${ster?' <span class="st">★</span>':''} · ${naam} <span class="kl">${kl}V</span>${EENTREDE.includes(g)?'':` <span class="tr">${TREDE[tr]}</span>`}</div>`;
+      if(S.klas&&kl>S.klas)t+=`<div class="fb hint" style="margin:0 0 10px">Deze opdracht hoort bij ${kl}V. Je mag hem overslaan.</div>`;
+      const o=opgave(k);t+=o.t;sim=o.sim+kaart(w,0);
+      if(S.run[k].af&&oi()<w.opdr.length-1)t+=`<button class="btn" data-a="opd" data-v="${oi()+1}">Volgende opdracht</button> `;
+      if(S.run[k].af)t+=`<button class="btn g" data-a="nieuw">Nog een keer met nieuwe getallen</button>`}
+  }
   $('#main').innerHTML=`<div class="wp"><div class="tekst">${t}</div><div class="simkol">${sim}</div></div>`;
 }
-function opdr(){
-  const w=W(),o=O(),k=key(),nD=S.steps[k]||0;
-  let t=`<div class="oknop">${w.opdr.map((x,i)=>`<div class="dot ${i===oi()?'on':''} ${S.prog[S.wp+'-'+i]?'goed':''} ${x.ster?'ster':''}" data-a="opd" data-v="${i}">${i+1}</div>`).join('')}<span class="rechts">${o.ster?'★ uitdaging':''}</span></div>
-  <div class="opdkop">Opdracht ${oi()+1} ${o.ster?'<span class="st">★</span>':''} · ${o.naam}</div>`;
-  if(S.prog[k])t+=`<div class="klaarbanner">Deze opdracht is af.</div>`;
-  if(o.intro)t+=`<div class="kader proces">${o.intro}</div>`;
-  t+=o.steps.map((s,i)=>stap(s,i,nD,k)).join('');
-  let sim=`<div class="simkop"><b>Rekenschema</b><span>${o.naam}</span></div><div class="schema">`;
-  if(o.intro)sim+=`<div class="svak gegeven"><small>gegeven</small>${o.intro.replace(/<[^>]*>/g,'').length>140?'zie de opdracht':o.intro}</div>`;
-  o.steps.forEach((s,i)=>{if(s.t!=='getal')return;if(o.intro||i>0)sim+=`<div class="spijl">${i<nD&&s.k?'':''}</div>`;
-    sim+=i<nD?`<div class="svak goed"><small>${s.k||'antwoord'}</small><b>${nl(s.a)}</b> ${s.u||''}</div>`:`<div class="svak open"><small>${s.k||'antwoord'}</small>…</div>`});
-  sim+=`</div><div class="legenda" style="margin-top:10px">Atoommassa's: ${ATOOM}</div>`;
+function kaart(w,open){return `<details class="kaart" ${open?'open':''}><summary>Rekenkaart</summary>${w.kaart.map(x=>`<div class="krij">${x}</div>`).join('')}<div class="legenda">Atoommassa’s: ${ATOOM}</div><div class="legenda">Molair volume van een gas (298 K, p<sub>0</sub>): 24,5 ${U.VM}. Machten van tien typ je als 2,5·10^-3 of 2,5e-3.</div></details>`}
+const zicht=(m,r)=>m.steps.map((s,i)=>i).filter(i=>r.trede===3?i===m.steps.length-1:r.trede===2?!m.steps[i].mm:true);
+function opgave(k){
+  const m=huidig(k),r=S.run[k],zs=zicht(m,r),L=m.steps.length-1;let t='';
+  if(r.af)t+=`<div class="klaarbanner">Deze opgave is af${r.hulp?', met hulp van de uitwerking':''}.</div>`;
+  t+=`<div class="kader proces">${m.intro?`<div>${m.intro}</div>`:''}<div class="eind">${m.vraag}</div></div>`;
+  if(r.trede===2&&!r.rok){
+    t+=`<div class="stap"><div class="n">1</div><div class="inh"><div class="vr">Stel de route op. Klik de stappen aan in de goede volgorde. Je hebt ze niet allemaal nodig.</div>
+     <div class="pool">${m.pool.map((x,i)=>r.route.includes(i)?'':`<button class="rk" data-a="rk" data-v="${i}">${x}</button>`).join('')}</div>
+     <div class="vr" style="margin:10px 0 6px"><b>Jouw route</b></div><ol class="route">${r.route.map((i,j)=>`<li><button class="rk aan" data-a="rkweg" data-v="${j}" title="Haal weg"><span>${m.pool[i]}</span><b>×</b></button></li>`).join('')||'<span class="legenda">nog leeg</span>'}</ol>
+     <button class="btn" data-a="checkroute">Controleer de route</button>${r.rmis>=2?` <button class="btn g klein" data-a="toonroute">Toon de route</button>`:''}${T.rfb?`<div class="fb ${T.rfb[0]}">${T.rfb[1]}</div>`:''}</div></div>`;
+  }else{
+    if(r.trede===2)t+=`<div class="kader route-ok"><b>${r.anders?'Jouw route klopt. Je rekent hem hier in deze volgorde uit:':'De route'}</b><ol>${m.route.map(x=>`<li>${x}</li>`).join('')}</ol></div>`;
+    t+=zs.map((i,j)=>stap(m,r,i,j,zs)).join('')}
+  let sim='';
+  if(r.trede===1&&m.steps.length>1){sim=`<div class="simkop"><b>Rekenschema</b><span>vult zich terwijl je rekent</span></div><div class="schema">${m.steps.map((s,i)=>`<div class="spijl"></div>`.repeat(i?1:0)+(i<r.n?`<div class="svak goed"><small>${s.lab}</small><b>${s.k?s.goed:m.t(s.id)}</b> ${s.k?'':s.u}</div>`:`<div class="svak open"><small>${s.lab}</small>…</div>`)).join('')}</div>`}
   return{t,sim}}
-function stap(s,i,nD,k){
-  const st=i<nD?'goed':i===nD?'':'dicht';const tk=k+'-'+i;const cur=T[tk]||{};
-  let h=`<div class="stap ${st}"><div class="n">${i+1}</div><div class="inh"><div class="vr">${s.v}</div>`;
-  if(i<nD){h+=s.t==='getal'?`<div class="uitw">${s.w||nl(s.a)+' '+(s.u||'')}</div>`:`<div class="fb goed">${s.o[s.a]}</div>`;return h+'</div></div>'}
+function stap(m,r,i,j,zs){
+  const s=m.steps[i],af=j<r.n,nu=j===r.n,c=T['s'+i]||{};
+  let h=`<div class="stap ${af?'goed':nu?'':'dicht'}"><div class="n">${j+1}</div><div class="inh">${zs.length>1?`<div class="vr">${s.vr}</div>`:''}`;
+  if(af)return h+`<div class="uitw">${(r.trede===1?s.uitw:uitwerk(m,r,i)).map(x=>`<div>${x}</div>`).join('')}${r.eigen&&r.eigen[i]?`<div class="eigen">Jouw antwoord: ${esc(r.eigen[i])}</div>`:''}</div></div></div>`;
   h+='<div class="inv">';
-  if(s.t==='getal')h+=`<div class="rij"><input class="in" id="g-${i}" inputmode="decimal" placeholder="bijv. 2,5·10^-3" value="${esc(cur.txt||'')}">${s.u?`<span>${s.u}</span>`:''}<button class="btn" data-a="check" data-i="${i}">Controleer</button></div>${cur.tries>=2&&!cur.showW?`<button class="btn g klein" style="margin-top:6px" data-a="showw" data-i="${i}">Toon de uitwerking</button>`:''}${cur.showW?`<div class="uitw">${s.w||nl(s.a)+' '+(s.u||'')}</div>`:''}`;
-  if(s.t==='keuze')h+=`<div class="opties">${s.o.map((_,j)=>j).sort((a,b)=>((a*7+i*3+oi())%5)-((b*7+i*3+oi())%5)).map(j=>`<button class="optie ${cur.v===j?'aan':''}" data-a="kies" data-i="${i}" data-v="${j}">${s.o[j]}</button>`).join('')}</div><button class="btn" data-a="check" data-i="${i}">Controleer</button>`;
-  h+='</div>';if(cur.fb)h+=`<div class="fb ${cur.fb[0]}">${cur.fb[1]}</div>`;
-  return h+'</div></div>'}
+  if(s.tab)h+=`<table class="regels boe"><tr><th>mol</th>${s.kop.map(([n,f])=>`<th>${n>1?n+' ':''}${sub(f)}</th>`).join('')}</tr>${['B','O','E'].map((q,y)=>`<tr><td><b>${q}</b></td>${s.kop.map((_,x)=>`<td><input class="in cel" id="c-${y}-${x}" aria-label="${q}, kolom ${x+1}" value="${esc((c.cel||[])[y*3+x]||'')}"></td>`).join('')}</tr>`).join('')}</table><button class="btn" data-a="check" data-i="${i}">Controleer</button>`;
+  else if(s.k)h+=`<div class="rij">${s.el.map((e,q)=>`<b>${e}</b><input class="in idx" id="x-${q}" inputmode="numeric" autocomplete="off" aria-label="index van ${e}" value="${esc((c.cel||[])[q]||'')}">`).join('')}<button class="btn" data-a="check" data-i="${i}">Controleer</button></div>`;
+  else h+=`<div class="rij"><input class="in" id="g-${i}" autocomplete="off" aria-label="antwoord" value="${esc(c.txt||'')}">${s.u?`<span>${s.u}</span>`:''}<button class="btn" data-a="check" data-i="${i}">Controleer</button></div>`;
+  if(c.mis>=2&&!c.toon)h+=`<button class="btn g klein" style="margin-top:8px" data-a="toon" data-i="${i}">Toon de uitwerking</button>`;
+  if(c.toon)h+=`<div class="uitw">${(r.trede===1?s.uitw:uitwerk(m,r,i)).map(x=>`<div>${x}</div>`).join('')}</div><button class="btn g klein" style="margin-top:8px" data-a="verder" data-i="${i}">Ik snap het, verder</button>`;
+  if(c.fb)h+=`<div class="fb ${c.fb[0]}">${c.fb[1]}</div>`;
+  return h+'</div></div></div>'}
+// bij trede 2 hoort de molaire massa bij de stap erna; bij trede 3 de hele uitwerking
+function uitwerk(m,r,i){if(r.trede===3)return m.steps.flatMap(s=>s.uitw);let u=[];for(let j=i-1;j>=0&&m.steps[j].mm;j--)u=m.steps[j].uitw.map(x=>`Molaire massa: ${x}`).concat(u);return u.concat(m.steps[i].uitw)}
+function klaarStap(m,r,i,txt){if(txt)(r.eigen=r.eigen||{})[i]=txt;T['s'+i]={};r.n++;if(r.n>=zicht(m,r).length){r.af=1;const k=key();if(k==='z')zlog(r);else S.prog[k]=1}save()}
 function check(i){
-  const o=O(),k=key(),s=o.steps[i],tk=k+'-'+i,cur=T[tk]=T[tk]||{};let ok=false,msg='Nog niet goed.';
-  if(s.t==='getal'){const inp=$('#g-'+i);cur.txt=inp.value;const x=parseNum(inp.value);
-    if(isNaN(x)){cur.fb=['hint','Dit getal kan ik niet lezen.'];render();return}
-    const okw=s.abs!=null?Math.abs(x-s.a)<=s.abs:Math.abs(x-s.a)/Math.abs(s.a)<=(s.rel||.012);
-    if(okw&&s.sig!=null&&sigOf(inp.value)!==s.sig){cur.fb=['hint',`De waarde klopt, maar let op de significantie: geef ${s.sig} significante cijfers.`];render();return}
-    ok=okw;if(!ok){cur.tries=(cur.tries||0)+1;const f=(s.fout||[]).find(([v])=>Math.abs(x-v)/Math.abs(v)<.02);
-      if(f)msg=f[1];else if(Math.abs(x*s.a-1)<.03||Math.abs(x/s.a/1e3-1)<.02||Math.abs(x*1e3/s.a-1)<.02)msg='Nog niet goed. Kijk naar de eenheden: vermenigvuldig je met de goede factor, en in de goede richting?';else msg='Nog niet goed.'+(s.h?' Tip: '+s.h:' Schrijf bij elke stap de eenheid op.')}}
-  if(s.t==='keuze'){if(cur.v==null){cur.fb=['hint','Kies eerst een antwoord.'];render();return}ok=cur.v===s.a;msg='Nog niet goed.'+(s.h?' Tip: '+s.h:'')}
-  if(ok){cur.fb=null;S.steps[k]=i+1;if(i+1>=o.steps.length)S.prog[k]=true;save()}else cur.fb=['fout',msg];
-  render()}
-document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a,v=el.dataset.v;
+  const k=key(),m=huidig(k),r=S.run[k],s=m.steps[i],c=T['s'+i]=T['s'+i]||{};
+  const fout=msg=>{c.mis=(c.mis||0)+1;r.mis++;c.fb=['fout',msg];save();render()},hint=msg=>{c.fb=['hint',msg];render()};
+  if(s.tab){const d=s.cel(m.v);c.cel=[];const g=[];for(let y=0;y<3;y++)for(let x=0;x<3;x++){const t=$(`#c-${y}-${x}`).value;c.cel.push(t);g.push(parseNum(t))}
+    if(g.some(isNaN))return hint('Vul alle vakjes in met een getal. Vul 0 in als er niets is.');
+    const mx=Math.max(...d.flat().map(Math.abs)),ok=(y,x,w=d[y][x])=>Math.abs(g[y*3+x]-w)<=Math.max(Math.abs(w)*.013,mx*.0035);
+    const som=x=>ok(2,x)||Math.abs(g[6+x]-g[x]-g[3+x])<=mx*.004;
+    if([0,1].every(y=>[0,1,2].every(x=>ok(y,x)))&&[0,1,2].every(som)){klaarStap(m,r,i);return render()}
+    if(!ok(0,2))return fout('Kijk naar rij B. Aan het begin is er nog geen product.');
+    if(!ok(0,0)||!ok(0,1))return fout('Kijk naar rij B. Daar staan de hoeveelheden van de beginstoffen in mol, aan het begin.');
+    if([0,1].some(x=>g[6+x]<-mx*.004))return fout('Er kan geen negatieve hoeveelheid overblijven. De andere beginstof is in ondermaat.');
+    if(g[3]>0&&g[4]>0)return fout('Beginstoffen verdwijnen. Gebruik in rij O een minteken.');
+    if(![0,1,2].every(x=>ok(1,x))){const [a,b,p]=s.kop.map(q=>q[0]);return fout(Math.abs(g[3]/a-g[4]/b)>Math.abs(g[3]/a)*.02||Math.abs(g[5]/p+g[3]/a)>Math.abs(g[3]/a)*.02?'Rij O klopt niet met de coëfficiënten uit de reactievergelijking.':'Kijk naar rij O. '+s.hint)}
+    return fout('Kijk naar rij E. Tel per kolom rij B en rij O bij elkaar op.')}
+  if(s.k){c.cel=[0,1].map(q=>$('#x-'+q).value.trim());const g=c.cel.map(Number);if(c.cel.some(q=>!/^\d+$/.test(q))||g.some(q=>q<1))return hint('Vul twee gehele getallen in. Vul ook een 1 in.');
+    const [a,b]=s.idx;if(g[0]===a&&g[1]===b){klaarStap(m,r,i);return render()}
+    if(g[0]*b===g[1]*a)return hint('De verhouding klopt. Gebruik nog de kleinste gehele getallen.');if(g[0]===b&&g[1]===a)return fout('Je hebt de twee getallen verwisseld.');return fout('Nog niet goed. '+s.hint)}
+  c.txt=$('#g-'+i).value;const x=parseNum(c.txt);if(isNaN(x))return hint('Dit getal kan ik niet lezen. Typ bijvoorbeeld 0,0125 of 1,25·10^-2.');
+  const eh=lees(c.txt).e;if(eh&&s.u&&canon(eh)!==canon(s.u))return hint(`Kijk naar je eenheid. Geef je antwoord in ${s.u==='%'?'procent':s.u}.`);
+  if(m.exact?x===s.a:dicht(x,s.a,s)){
+    if(s.sig){const [lo,hi]=sigs(c.txt);if(s.sig<lo||s.sig>hi){return hint(`De waarde klopt. Kijk nog naar de significantie: je antwoord heeft ${lo===hi?lo:'niet het juiste aantal'} significante cijfer${lo===1&&hi===1?'':'s'}.`)}}
+    klaarStap(m,r,i,c.txt);return render()}
+  if(s.strak&&Math.abs(x/s.a-1)<.012)return fout('Je bent er bijna. Kijk nog naar de afronding of het laatste cijfer.');
+  if(s.mm&&Math.abs(x/s.a-1)<.015)return fout('Je bent er bijna. Reken met de atoommassa’s precies zoals ze in de tabel staan, zonder ze af te ronden.');
+  const lijst=r.trede===3?m.eindmis.concat(s.mis):s.mis,f=lijst.find(([w])=>w&&Math.abs(x/w-1)<.008);
+  if(f)return fout('Nog niet goed. '+f[1]);
+  const e=Math.log10(Math.abs(x/s.a));if(x*s.a>0&&Math.abs(e)>.5&&Math.abs(e-Math.round(e))<.006)return fout('Je cijfers kloppen, maar de macht van tien niet. Kijk naar de eenheden.');
+  if(x*s.a<0)return fout('Nog niet goed. De uitkomst is positief.');
+  fout('Nog niet goed. '+(r.trede===3?'Schrijf je route op en controleer bij elke stap de eenheid.':s.hint||''))}
+/* ===== zelf oefenen ===== */
+const zsoorten=()=>S.z.wps.flatMap(i=>WP[i].soorten.map(g=>[i,g])).filter(([,g])=>(!S.klas||(KLASVAN[g]||4)<=S.klas)&&!(S.z.trede===2&&EENROUTE.includes(g)));
+function zstart(){const l=zsoorten();if(!l.length)return false;const vorig=S.run.z&&S.run.z.g;let q;do{q=l[Math.floor(Math.random()*l.length)]}while(l.length>1&&q[1]===vorig);start('z',q[1],EENTREDE.includes(q[1])?1:S.z.trede);S.run.z.wp=q[0];S.z.aan=true;save();return true}
+function zlog(r){const b=r.wp+'-'+r.trede;(S.z.log[b]=S.z.log[b]||[]).push(!r.hulp&&r.mis<=1?1:0);S.z.log[b]=S.z.log[b].slice(-20)}
+const behaald=b=>{const l=(S.z.log[b]||[]).slice(-3);return l.length===3&&l.reduce((a,x)=>a+x,0)>=2};
+function zelf(){
+  let t=`<div class="kicker">Werkplaats ${WP.length+1}</div><h2>Zelf oefenen</h2>`;const leeg=!zsoorten().length;
+  if(S.z.aan&&S.run.z){const r=S.run.z,o=opgave('z');
+    t+=`<div class="oknop"><button class="btn g klein" data-a="zstop">Andere onderwerpen kiezen</button><button class="btn g klein rechts" data-a="zvolg">${r.af?'Volgende opgave':'Sla over'}</button></div><div class="opdkop">${WP[r.wp].k} · ${SOORTNAAM[r.g]}${EENTREDE.includes(r.g)?'':` <span class="tr">${TREDE[r.trede]}</span>`}</div>${o.t}${r.af?`<button class="btn" data-a="zvolg">Volgende opgave</button>`:''}`;
+    return{t,sim:o.sim+kaart(WP[r.wp],0)+niveau()}}
+  t+=`<p>Kies wat je wilt oefenen. Elke opgave heeft nieuwe getallen. Je kunt links ook je klas kiezen; dan krijg je alleen stof die daarbij hoort.</p><h3>Onderwerpen</h3><div class="chips">${WP.map((w,i)=>`<button class="chip ${S.z.wps.includes(i)?'aan':''}" data-a="zwp" data-v="${i}">${w.k}</button>`).join('')}</div>
+   <h3>Hoeveel hulp?</h3><div class="opties">${[[1,'Alle tussenstappen staan er al.'],[2,'Je stelt eerst zelf de route op en rekent daarna stap voor stap.'],[3,'Je krijgt alleen de eindvraag, zoals op een toets.']].map(([n,u])=>`<button class="optie ${S.z.trede===n?'aan':''}" data-a="ztr" data-v="${n}"><b>${TREDE[n]}</b><br>${u}</button>`).join('')}</div>
+   ${S.z.trede>1&&!leeg&&zsoorten().some(([,g])=>EENTREDE.includes(g))?'<p class="legenda">Opgaven van één stap, zoals een voorvoegsel, tellen altijd mee bij Stap voor stap.</p>':''}${leeg?`<div class="fb hint">${S.z.wps.length?'Bij deze keuze zijn er geen opgaven. Kies een ander onderwerp of een andere klas.':'Kies minstens één onderwerp.'}</div>`:`<button class="btn" data-a="zstart">Start met oefenen</button>`}`;
+  return{t,sim:niveau()}}
+function niveau(){
+  const kan=(i,tr)=>WP[i].soorten.some(g=>(!S.klas||(KLASVAN[g]||4)<=S.klas)&&(tr===1||!EENTREDE.includes(g)&&!(tr===2&&EENROUTE.includes(g))));
+  const vak=(i,tr)=>{if(!kan(i,tr))return'<td>–</td>';const b=i+'-'+tr,l=(S.z.log[b]||[]).slice(-3);return `<td class="${behaald(b)?'ja':''}">${behaald(b)?'✓ ':''}<span class="bol">${[0,1,2].map(q=>l[q]==null?'○':l[q]?'●':'<i>●</i>').join('')}</span></td>`};
+  let n=0,tot=0;WP.forEach((w,i)=>[1,2,3].forEach(tr=>{if(!kan(i,tr))return;tot++;if(behaald(i+'-'+tr))n++}));
+  return `<div class="niv"><div class="simkop"><b>Mijn niveau</b><span>${n} van ${tot} behaald</span></div><table class="regels"><tr><th>onderwerp</th><th>stap voor stap</th><th>zelf de route</th><th>eindvraag</th></tr>${WP.map((w,i)=>`<tr><td>${w.k}</td>${[1,2,3].map(tr=>vak(i,tr)).join('')}</tr>`).join('')}</table><div class="legenda">Je ziet je laatste drie opgaven uit Zelf oefenen. ● goed, hooguit één keer fout · <span class="bol"><i>●</i></span>vaker fout of met de uitwerking. Een vak is behaald (✓) als er minstens twee van de drie goed zijn.</div></div>`}
+/* ===== bediening ===== */
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a,v=el.dataset.v,k=key(),r=S.run[k];let top=0;
+  // getypte invoer bewaren bij andere knoppen
+  document.querySelectorAll('input.in[id^="g-"]').forEach(x=>{const q='s'+x.id.slice(2);(T[q]=T[q]||{}).txt=x.value});
   switch(a){
-    case 'wp':S.wp=+v;S.tab='uitleg';T={};save();window.scrollTo(0,0);break;
-    case 'tab':S.tab=v;save();window.scrollTo(0,0);break;
-    case 'opd':S.opd[S.wp]=+v;T={};save();break;
-    case 'kies':{const tk=key()+'-'+el.dataset.i;T[tk]=T[tk]||{};T[tk].v=+v;T[tk].fb=null;break}
+    case 'wp':S.wp=+v;S.tab='uitleg';T={};top=1;break;
+    case 'tab':S.tab=v;top=1;break;
+    case 'klas':S.klas=+v;break;
+    case 'opd':S.opd[S.wp]=+v;T={};top=1;break;
+    case 'nieuw':start(k,r.g,r.trede);break;
     case 'check':check(+el.dataset.i);return;
-    case 'showw':{const tk=key()+'-'+el.dataset.i;T[tk]=T[tk]||{};T[tk].showW=true;break}
-    case 'vrij':location.href='Chemisch_Rekenen_Vrij.html';return;
+    case 'toon':T['s'+el.dataset.i].toon=1;r.hulp=1;break;
+    case 'verder':{const i=+el.dataset.i;klaarStap(huidig(k),r,i,(T['s'+i]||{}).txt);break}
+    case 'rk':r.route.push(+v);T.rfb=null;break;
+    case 'rkweg':r.route.splice(+v,1);T.rfb=null;break;
+    case 'checkroute':{const m=huidig(k),w=r.route.map(i=>m.pool[i]);if(!w.length){T.rfb=['hint','Klik eerst de stappen aan.'];break}
+      if(routeGoed(m,w)){r.rok=1;r.anders=w.join()!==m.route.join()?1:0;T={};break}r.rmis=(r.rmis||0)+1;r.mis++;const vreemd=w.filter(x=>!m.route.includes(x)).length;
+      T.rfb=['fout',r.rmis<2?'Deze route klopt nog niet. Begin bij wat je weet en ga na of elke stap aansluit op de vorige.':vreemd?`Er ${vreemd===1?'staat 1 stap':'staan '+vreemd+' stappen'} in je route die je niet nodig hebt of niet kunt uitvoeren.`:w.length<m.route.length?'Je stappen heb je nodig, maar er ontbreekt nog iets.':'Je hebt de goede stappen, maar de volgorde klopt nog niet.'];break}
+    case 'toonroute':r.rok=1;r.hulp=1;T={};break;
+    case 'zwp':{const i=+v;S.z.wps=S.z.wps.includes(i)?S.z.wps.filter(x=>x!==i):S.z.wps.concat(i).sort();break}
+    case 'ztr':S.z.trede=+v;break;
+    case 'zstart':case 'zvolg':if(!zstart())S.z.aan=false;top=1;break;
+    case 'zstop':S.z.aan=false;top=1;break;
     case 'beamer':document.body.classList.toggle('beamer');return;
-    case 'wis':if(el.dataset.c!=='1'){el.dataset.c='1';el.textContent='Zeker weten? Klik nogmaals';return}S.prog={};S.steps={};T={};save();el.dataset.c='';el.textContent='Voortgang wissen';break;
+    case 'wis':if(el.dataset.c!=='1'){el.dataset.c='1';el.textContent='Zeker weten? Klik nogmaals';return}S.prog={};S.run={};S.z.log={};S.z.aan=false;T={};el.dataset.c='';el.textContent='Voortgang wissen';break;
     default:return}
-  render()});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id&&e.target.id.startsWith('g-')){const b=e.target.parentNode.querySelector('[data-a=check]');if(b)b.click()}});
+  save();render();if(top)window.scrollTo(0,0)});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id&&/^[gcx]-/.test(e.target.id)){const b=e.target.closest('.inv').querySelector('[data-a=check]');if(b)b.click()}});
 render();
-window.__cr={WP,S:()=>S,check,render,sigOf,parseNum};
+window.__cr={WP,GEN,nieuw,S:()=>S,T:()=>T,huidig,start,check,render,sigs,parseNum,zicht,key,dec,rsig,zstart,EENTREDE,routeGoed};
 }
 </script>
 </body>
