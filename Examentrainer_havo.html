@@ -127,17 +127,18 @@ h3{font-family:var(--serif);font-size:19px;margin:22px 0 6px;font-weight:600}
 .ctx .huidq{border:2px solid var(--inkt);border-radius:9px;padding:8px 12px;margin:6px 0 12px;background:#fff;font-size:15px}
 .ctx .huidq .qn{font-weight:700;color:var(--goud);margin-right:6px}
 .ctx .later{color:#b8b2a6;font-style:italic;font-size:13px}
-.fr{border-radius:4px;padding:1px 2px;cursor:pointer;border-bottom:1.5px dotted #b9b1a0;transition:background .1s}
-.fr:hover{outline:1.5px solid var(--inkt2)}
-.fr.m-s{background:var(--c-s);border-bottom:2px solid var(--c-s2)}
-.fr.m-h{background:var(--c-h);border-bottom:2px solid var(--c-h2)}
-.fr.m-o{background:var(--c-o);border-bottom:2px solid var(--c-o2)}
-.fr.m-r{background:var(--c-r);border-bottom:2px solid var(--c-r2)}
-.fr.m-w{background:var(--c-w);border-bottom:2px solid var(--c-w2)}
-.fr.mis{outline:2px dashed var(--fout);outline-offset:1px}
-.fr.verk{outline:2px solid var(--fout);outline-offset:1px}
-.ctx.slot .fr{cursor:default;border-bottom-color:transparent}
-.ctx.slot .fr:hover{outline:none}
+.fr{border-radius:3px}
+.w{border-radius:3px;transition:background .08s}
+.ctx:not(.slot) .w{cursor:pointer}
+.ctx:not(.slot){user-select:none;-webkit-user-select:none}
+.ctx:not(.slot) .w:hover{box-shadow:0 0 0 1.5px var(--inkt2)}
+.w.m-s{background:var(--c-s);box-shadow:inset 0 -2px var(--c-s2)}
+.w.m-h{background:var(--c-h);box-shadow:inset 0 -2px var(--c-h2)}
+.w.m-o{background:var(--c-o);box-shadow:inset 0 -2px var(--c-o2)}
+.w.m-r{background:var(--c-r);box-shadow:inset 0 -2px var(--c-r2)}
+.w.m-w{background:var(--c-w);box-shadow:inset 0 -2px var(--c-w2)}
+.fr.mis{outline:2px dashed var(--fout);outline-offset:2px}
+.fr.verk{outline:2px solid var(--fout);outline-offset:2px}
 .ctx.dicht{filter:blur(0)}
 .dichtbord{border:1.5px dashed var(--rand2);border-radius:10px;padding:18px;text-align:center;color:var(--grijs);margin:10px 0}
 .paginaknop{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
@@ -296,7 +297,7 @@ const SORTNAAM = { nodig:'nodig', bruik:'bruikbaar', niet:'niet nodig' };
 /* ---------- opslag ---------- */
 const OPSLAG = CFG.opslag;
 let ST = (() => { try { return JSON.parse(localStorage.getItem(OPSLAG)) || {}; } catch (e){ return {}; } })();
-ST.marks = ST.marks || {}; ST.q = ST.q || {};
+ST.marks = ST.marks || {}; ST.q = ST.q || {}; ST.wm = ST.wm || {};
 function bewaar(){ try { localStorage.setItem(OPSLAG, JSON.stringify(ST)); } catch (e){} }
 
 /* ---------- index van fragmenten ---------- */
@@ -336,6 +337,7 @@ function herstel(ex, v, s){ // opgeslagen voortgang die niet meer bij de huidige
     if (s.s5){ s.s5.vink = (s.s5.vink || []).filter(i => i < v.cvb.length); if (s.s5.schat > v.p) delete s.s5; }
   } catch (e){ delete s.s1; delete s.s2; delete s.s3; delete s.s4; delete s.s5; }
 }
+function woordMarks(ex, v){ const k = ex.id + '|' + v.ctx; if (!ST.wm[k] || typeof ST.wm[k] !== 'object') ST.wm[k] = {}; return ST.wm[k]; }
 function marks(ex, v){ const k = ex.id + '|' + v.ctx; if (!ST.marks[k] || typeof ST.marks[k] !== 'object') ST.marks[k] = {}; return ST.marks[k]; }
 function demoMarks(ex, v){ const m = {}; ['nodig','bruik','niet'].flatMap(c => Object.keys(v.sort[c])).forEach(id => { const f = FR[ex.id + '|' + id]; if (f) m[id] = f.cats[0]; }); return m; } // voorbeelden: alleen tonen, niet bewaren
 const markVoor = (ex, v, demo) => demo ? demoMarks(ex, v) : marks(ex, v);
@@ -392,7 +394,7 @@ function tekenUitleg(){
   <div class="legenda">${Object.keys(CATS).map(c => `<span class="c-${c}"><b>${CATS[c]}</b> &nbsp;${CATVB[c]}</span>`).join('')}</div>
   <h3>Per vraag doe je vijf stappen</h3>
   <p><b>Stap 1 · Soort antwoord.</b> Je ziet alleen de vraag. Kies wat voor antwoord er gevraagd wordt. Bij ‘Voer de volgende opdrachten uit’ doe je dat per streepje: zo knip je de vraag op in deelopdrachten.</p>
-  <p><b>Stap 2 · Markeren.</b> De tekst gaat open. Kies een kleur en klik op stukken tekst om ze te markeren. Je markeringen blijven staan voor de volgende vragen uit dezelfde context.</p>
+  <p><b>Stap 2 · Markeren.</b> De tekst gaat open. Kies een kleur en markeer zelf: klik op een woord of sleep over meerdere woorden. Net als op het examen zie je vooraf niet wat een gegeven is; dat bepaal je zelf. Je markeringen blijven staan voor de volgende vragen uit dezelfde context.</p>
   <p><b>Stap 3 · Hoort het bij de vraag?</b> De gegevens uit de tekst staan op kaartjes. Sorteer ze: <i>nodig</i>, <i>bruikbaar maar niet nodig</i> (er is een omweg mee mogelijk) of <i>niet nodig</i>. Soms komt er een kaartje bij uit Binas, uit je voorkennis of uit een eerdere vraag.</p>
   <p><b>Stap 4 · Route.</b> Zet de stappen in een volgorde die naar het antwoord leidt. Op de kaartjes staat wát je doet, niet de uitkomst. Er zitten kaartjes tussen die je niet moet gebruiken. Soms zijn meer volgordes goed.</p>
   <p><b>Controleren.</b> Bij de eerste controle hoor je alleen hoeveel er nog niet klopt. Pas bij de tweede controle zie je wélke. De uitleg bij de kaartjes verschijnt als alles goed staat.</p>
@@ -412,7 +414,7 @@ function tekenUitleg(){
 function fragHTML(ex, v, html, actief, mk, opties){
   return html.replace(FRRE, (all, id, cats, t) => {
     if (!actief) return t;
-    const m = mk[id]; const cls = ['fr']; if (m) cls.push('m-' + m);
+    const cls = ['fr'];
     if (opties && opties.mis && opties.mis.includes(id)) cls.push('mis');
     if (opties && opties.verk && opties.verk.includes(id)) cls.push('verk');
     return `<span class="${cls.join(' ')}" data-fr="${id}">${t}</span>`;
@@ -448,14 +450,14 @@ function tekenContext(ex, v, el, opties){
       if (bi === st0 && open && st0 < v._blok) h += `<div class="bijlabel">Bij vraag ${v.n}</div>`;
       if (b.q){
         const q = vraag(ex, b.q); const qt = qtekst(q);
-        if (b.q === v.n) h += `<div class="huidq"><span class="qn">${q.p}p · ${q.n}</span>${fragHTML(ex, v, qt, open, mk, opties)}</div>`;
+        if (b.q === v.n) h += `<div class="huidq"><span class="qn">${q.p}p · ${q.n}</span><span data-b="q${q.n}">${fragHTML(ex, v, qt, open, mk, opties)}</span></div>`;
         else h += `<div class="oudq"><b>${q.p}p · ${q.n}</b> ${kaal(qt)}</div>`;
         return;
       }
       if (!open){ return; }
-      if (b.fig) h += `<div class="fig ${zone}"><span class="cap">${esc(b.fig)}</span>${heeftImg(ex, b) ? `<img class="figimg" src="${IMG[ex.id][b.img]}" alt="${esc(b.fig)}">` : ''}${heeftImg(ex, b) && !b.p.includes('⟦') ? '' : fragHTML(ex, v, b.p, true, mk, opties)}</div>`;
-      else if (b.tabel) h += `<table class="${zone}">${b.tabel.map(r => '<tr>' + r.map(x => `<td>${fragHTML(ex, v, x, true, mk, opties)}</td>`).join('') + '</tr>').join('')}</table>`;
-      else h += `<p class="${zone}">${fragHTML(ex, v, b.p, true, mk, opties)}</p>`;
+      if (b.fig) h += `<div class="fig ${zone}"><span class="cap">${esc(b.fig)}</span>${heeftImg(ex, b) ? `<img class="figimg" src="${IMG[ex.id][b.img]}" alt="${esc(b.fig)}">` : ''}${heeftImg(ex, b) && !b.p.includes('⟦') ? '' : `<div data-b="${bi}">${fragHTML(ex, v, b.p, true, mk, opties)}</div>`}</div>`;
+      else if (b.tabel) h += `<table class="${zone}" data-b="${bi}">${b.tabel.map(r => '<tr>' + r.map(x => `<td>${fragHTML(ex, v, x, true, mk, opties)}</td>`).join('') + '</tr>').join('')}</table>`;
+      else h += `<p class="${zone}" data-b="${bi}">${fragHTML(ex, v, b.p, true, mk, opties)}</p>`;
     });
     if (!open) h += `<div class="dichtbord">De tekst van de context gaat open na stap 1.<br>Lees eerst alleen de vraag.</div>`;
     else if (v._blok < c.blokken.length - 1) h += `<p class="later">De rest van de context komt bij de volgende vragen.</p>`;
@@ -467,12 +469,62 @@ function tekenContext(ex, v, el, opties){
   if (oudScroll !== null) el.scrollTop = oudScroll;
   else { const doel = el.querySelector('.bijlabel') || el.querySelector('.huidq'); if (doel){ const top = doel.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 70; el.scrollTop = Math.max(0, top); if (getComputedStyle(el).position !== 'sticky') {} } }
   el.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { VIEW.pg = b.dataset.pg || ''; tekenContext(ex, v, el, opties); });
-  if (markeerbaar) el.querySelectorAll('.fr').forEach(sp => sp.onclick = () => {
-    const id = sp.dataset.fr;
-    if (PALET === 'gum') delete mk[id]; else mk[id] = PALET;
-    sp.className = 'fr' + (mk[id] ? ' m-' + mk[id] : '');
-    bewaar();
+  if (open && !VIEW.pg) woordLaag(ex, v, el, mk, opties, markeerbaar);
+}
+/* Vrij markeren: elk woord is markeerbaar, zoals op het examen. Welke stukken gegevens zijn, ziet de leerling niet.
+   Een gegeven telt als gemarkeerd als minstens een derde van zijn woorden (minimaal 1) gemarkeerd is; de kleur is die van de meeste woorden. */
+function woordenVan(el){ const g = {}; el.querySelectorAll('.fr').forEach(f => { (g[f.dataset.fr] = g[f.dataset.fr] || []).push(...f.querySelectorAll('.w')); }); return g; }
+function afgeleid(ws, wm){
+  const t = {}; let n = 0; ws.forEach(w => { const c = wm[w.dataset.w]; if (c){ t[c] = (t[c] || 0) + 1; n++; } });
+  if (!n || n < Math.max(1, Math.ceil(ws.length / 3))) return null;
+  return Object.keys(t).sort((a, b) => t[b] - t[a])[0];
+}
+function woordLaag(ex, v, el, mk, opties, markeerbaar){
+  el.querySelectorAll('[data-b]').forEach(blok => {
+    const pre = blok.dataset.b; let i = 0;
+    const tw = document.createTreeWalker(blok, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('.cap,.qn') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    const nodes = []; while (tw.nextNode()) nodes.push(tw.currentNode);
+    nodes.forEach(n => {
+      const delen = n.nodeValue.split(/(\s+)/); if (delen.length === 1 && !delen[0].trim() && !delen[0]) return;
+      const frag = document.createDocumentFragment();
+      delen.forEach(d => {
+        if (!d) return;
+        if (/^\s+$/.test(d)){ frag.appendChild(document.createTextNode(d)); return; }
+        const s = document.createElement('span'); s.className = 'w'; s.dataset.w = pre + ':' + (i++); s.textContent = d; frag.appendChild(s);
+      });
+      n.parentNode.replaceChild(frag, n);
+    });
   });
+  const groepen = woordenVan(el);
+  const kleur = (w, c) => { w.className = 'w' + (c ? ' m-' + c : ''); };
+  if (opties.demo){
+    Object.entries(groepen).forEach(([id, ws]) => ws.forEach(w => kleur(w, mk[id])));
+    return;
+  }
+  const wm = woordMarks(ex, v);
+  // gelijktrekken: markeringen per gegeven (oude opslag, of de knop Toon) ↔ markeringen per woord
+  let veranderd = false;
+  Object.entries(groepen).forEach(([id, ws]) => {
+    const d = afgeleid(ws, wm);
+    if (mk[id] && d !== mk[id]){ ws.forEach(w => { wm[w.dataset.w] = mk[id]; }); veranderd = true; }
+    else if (!mk[id] && d){ mk[id] = d; veranderd = true; }
+  });
+  if (veranderd) bewaar();
+  el.querySelectorAll('.w').forEach(w => kleur(w, wm[w.dataset.w]));
+  if (!markeerbaar) return;
+  let verf = false;
+  const zet = w => {
+    if (PALET === 'gum') delete wm[w.dataset.w]; else wm[w.dataset.w] = PALET;
+    kleur(w, wm[w.dataset.w]);
+    const f = w.closest('.fr');
+    if (f){ const id = f.dataset.fr; const d = afgeleid(groepen[id], wm); if (d) mk[id] = d; else delete mk[id]; }
+  };
+  el.querySelectorAll('.w').forEach(w => {
+    w.onmousedown = e => { e.preventDefault(); verf = true; zet(w); };
+    w.onmouseenter = () => { if (verf) zet(w); };
+  });
+  const stop = () => { if (verf){ verf = false; bewaar(); } };
+  el.onmouseup = stop; el.onmouseleave = stop;
 }
 
 /* ---------- vraagweergave ---------- */
@@ -581,7 +633,7 @@ function stap2(ex, v, demo){
   const s = qst(ex, v); const st = s.s2 || { tries:0 };
   if (demo){ return `<div class="uitleg">Alle gegevens zijn gemarkeerd (rechts).</div>${toel(v, 2)}`; }
   if (st.ok) return `<div class="uitleg">Gemarkeerd. Je markeringen blijven staan bij de volgende vragen uit deze context.</div>`;
-  let h = `<div class="uitleg">Markeer in de tekst rechts alle gegevens, ook die je misschien niet nodig hebt. Gum: klik nog een keer met de gum.</div>
+  let h = `<div class="uitleg">Markeer in de tekst rechts alle gegevens, ook die je misschien niet nodig hebt: klik op een woord of sleep over meerdere woorden. Wat je markeert, bepaal je zelf; te veel markeren mag. Met de gum haal je een markering weg.</div>
   <div class="palet">${Object.keys(CATS).map(c => `<button class="c-${c} ${PALET === c ? 'on' : ''}" data-p="${c}">${CATS[c]}</button>`).join('')}<button class="gum ${PALET === 'gum' ? 'on' : ''}" data-p="gum">gum</button></div>`;
   if (st.fb) h += `<div class="fb ${st.fb[0]}">${st.fb[1]}</div>`;
   h += `<div class="acties"><button class="knop" id="c2">Controleer de markering</button>${st.tries >= 2 ? '<button class="stil" id="t2">Markeer het voor mij</button>' : ''}</div>`;
