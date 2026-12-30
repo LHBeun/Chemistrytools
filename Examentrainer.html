@@ -127,18 +127,18 @@ h3{font-family:var(--serif);font-size:19px;margin:22px 0 6px;font-weight:600}
 .ctx .huidq{border:2px solid var(--inkt);border-radius:9px;padding:8px 12px;margin:6px 0 12px;background:#fff;font-size:15px}
 .ctx .huidq .qn{font-weight:700;color:var(--goud);margin-right:6px}
 .ctx .later{color:#b8b2a6;font-style:italic;font-size:13px}
-.fr{border-radius:3px}
-.w{border-radius:3px;transition:background .08s}
-.ctx:not(.slot) .w{cursor:pointer}
-.ctx:not(.slot){user-select:none;-webkit-user-select:none}
-.ctx:not(.slot) .w:hover{box-shadow:0 0 0 1.5px var(--inkt2)}
-.w.m-s{background:var(--c-s);box-shadow:inset 0 -2px var(--c-s2)}
-.w.m-h{background:var(--c-h);box-shadow:inset 0 -2px var(--c-h2)}
-.w.m-o{background:var(--c-o);box-shadow:inset 0 -2px var(--c-o2)}
-.w.m-r{background:var(--c-r);box-shadow:inset 0 -2px var(--c-r2)}
-.w.m-w{background:var(--c-w);box-shadow:inset 0 -2px var(--c-w2)}
-.fr.mis{outline:2px dashed var(--fout);outline-offset:2px}
-.fr.verk{outline:2px solid var(--fout);outline-offset:2px}
+.fr{}
+.mkb{user-select:none;-webkit-user-select:none}
+.mkb .w{cursor:pointer}
+.mkb .w.hv{background:rgba(31,58,95,.10)}
+.w.m-s,.sp.m-s{background:var(--c-s)}
+.w.m-h,.sp.m-h{background:var(--c-h)}
+.w.m-o,.sp.m-o{background:var(--c-o)}
+.w.m-r,.sp.m-r{background:var(--c-r)}
+.w.m-w,.sp.m-w{background:var(--c-w)}
+.mkb .w.hv[class*=" m-"]{filter:brightness(.93)}
+.fr.mis{outline:2px dashed var(--fout);outline-offset:2px;border-radius:2px}
+.fr.verk{outline:2px solid var(--fout);outline-offset:2px;border-radius:2px}
 .ctx.dicht{filter:blur(0)}
 .dichtbord{border:1.5px dashed var(--rand2);border-radius:10px;padding:18px;text-align:center;color:var(--grijs);margin:10px 0}
 .paginaknop{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
@@ -253,7 +253,7 @@ body.beamer{zoom:1.25}
 .aanloop .afig img{display:block;max-width:100%;height:auto;margin:4px 0}
 .aanloop .atab{border-collapse:collapse;margin:0 0 10px;font-size:14px}.aanloop .atab td{border:1px solid #c9cdd3;padding:3px 8px}
 .aanloop + .vraagtekst{margin-top:0}
-.ctx .eerder{opacity:.5}
+.ctx .eerder{color:#a29c90}.ctx .eerder img{opacity:.55}
 .ctx .bij{border-left:3px solid #1f3a5f;padding-left:10px}
 .ctx .bijlabel{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1f3a5f;margin:14px 0 6px}
 </style>
@@ -297,7 +297,7 @@ const SORTNAAM = { nodig:'nodig', bruik:'bruikbaar', niet:'niet nodig' };
 /* ---------- opslag ---------- */
 const OPSLAG = CFG.opslag;
 let ST = (() => { try { return JSON.parse(localStorage.getItem(OPSLAG)) || {}; } catch (e){ return {}; } })();
-ST.marks = ST.marks || {}; ST.q = ST.q || {}; ST.wm = ST.wm || {};
+ST.q = ST.q || {}; ST.marks = {}; delete ST.wm; // markeringen staan sinds de vrije markeerstap per vraag (ST.q[k].wm, .fm); oude contextmarkeringen vervallen
 function bewaar(){ try { localStorage.setItem(OPSLAG, JSON.stringify(ST)); } catch (e){} }
 
 /* ---------- index van fragmenten ---------- */
@@ -327,7 +327,8 @@ const handtekening = v => ['nodig','bruik','niet'].map(c => c + ':' + Object.key
 const zelfde = (a, b) => a.length === b.length && a.slice().sort().join('|') === b.slice().sort().join('|');
 function herstel(ex, v, s){ // opgeslagen voortgang die niet meer bij de huidige vraag past, opnieuw laten beginnen
   try {
-    if (s._v && s._v !== handtekening(v)){ delete s.s1; delete s.s2; delete s.s3; delete s.s4; delete s.s5; }
+    if (s._v && s._v !== handtekening(v)){ delete s.s1; delete s.s2; delete s.s3; delete s.s4; delete s.s5; delete s.wm; delete s.fm; }
+    if (s.wm && !s.wv){ delete s.wm; delete s.fm; } s.wv = 2; // woordsleutels van versie 2
     s._v = handtekening(v);
     if (s.s1 && (!Array.isArray(s.s1.keuze) || s.s1.keuze.length !== v.delen.length && s.s1.ok)){ delete s.s1; delete s.s2; delete s.s3; delete s.s4; delete s.s5; }
     const ids = ['nodig','bruik','niet'].flatMap(c => Object.keys(v.sort[c]));
@@ -337,8 +338,8 @@ function herstel(ex, v, s){ // opgeslagen voortgang die niet meer bij de huidige
     if (s.s5){ s.s5.vink = (s.s5.vink || []).filter(i => i < v.cvb.length); if (s.s5.schat > v.p) delete s.s5; }
   } catch (e){ delete s.s1; delete s.s2; delete s.s3; delete s.s4; delete s.s5; }
 }
-function woordMarks(ex, v){ const k = ex.id + '|' + v.ctx; if (!ST.wm[k] || typeof ST.wm[k] !== 'object') ST.wm[k] = {}; return ST.wm[k]; }
-function marks(ex, v){ const k = ex.id + '|' + v.ctx; if (!ST.marks[k] || typeof ST.marks[k] !== 'object') ST.marks[k] = {}; return ST.marks[k]; }
+function woordMarks(ex, v){ const s = qst(ex, v); if (!s.wm || typeof s.wm !== 'object') s.wm = {}; return s.wm; }
+function marks(ex, v){ const s = qst(ex, v); if (!s.fm || typeof s.fm !== 'object') s.fm = {}; return s.fm; } // per vraag: welke gegevens (afgeleid uit de woorden) welke kleur hebben
 function demoMarks(ex, v){ const m = {}; ['nodig','bruik','niet'].flatMap(c => Object.keys(v.sort[c])).forEach(id => { const f = FR[ex.id + '|' + id]; if (f) m[id] = f.cats[0]; }); return m; } // voorbeelden: alleen tonen, niet bewaren
 const markVoor = (ex, v, demo) => demo ? demoMarks(ex, v) : marks(ex, v);
 function vraagKlaar(ex, v){ const s = ST.q[qkey(ex, v)]; return !!(s && s.s5 && s.s5.klaar); }
@@ -394,7 +395,7 @@ function tekenUitleg(){
   <div class="legenda">${Object.keys(CATS).map(c => `<span class="c-${c}"><b>${CATS[c]}</b> &nbsp;${CATVB[c]}</span>`).join('')}</div>
   <h3>Per vraag doe je vijf stappen</h3>
   <p><b>Stap 1 · Soort antwoord.</b> Je ziet alleen de vraag. Kies wat voor antwoord er gevraagd wordt. Bij ‘Voer de volgende opdrachten uit’ doe je dat per streepje: zo knip je de vraag op in deelopdrachten.</p>
-  <p><b>Stap 2 · Markeren.</b> De tekst gaat open. Kies een kleur en markeer zelf: klik op een woord of sleep over meerdere woorden. Net als op het examen zie je vooraf niet wat een gegeven is; dat bepaal je zelf. Je markeringen blijven staan voor de volgende vragen uit dezelfde context.</p>
+  <p><b>Stap 2 · Markeren.</b> De tekst gaat open. Kies een kleur en markeer zelf: klik op een woord of sleep over meerdere woorden. Net als op het examen zie je vooraf niet wat een gegeven is; dat bepaal je zelf. Je markeert steeds de tekst bij de vraag en de vraag zelf; gegevens uit de tekst daarvoor komen in stap 3 terug.</p>
   <p><b>Stap 3 · Hoort het bij de vraag?</b> De gegevens uit de tekst staan op kaartjes. Sorteer ze: <i>nodig</i>, <i>bruikbaar maar niet nodig</i> (er is een omweg mee mogelijk) of <i>niet nodig</i>. Soms komt er een kaartje bij uit Binas, uit je voorkennis of uit een eerdere vraag.</p>
   <p><b>Stap 4 · Route.</b> Zet de stappen in een volgorde die naar het antwoord leidt. Op de kaartjes staat wát je doet, niet de uitkomst. Er zitten kaartjes tussen die je niet moet gebruiken. Soms zijn meer volgordes goed.</p>
   <p><b>Controleren.</b> Bij de eerste controle hoor je alleen hoeveel er nog niet klopt. Pas bij de tweede controle zie je wélke. De uitleg bij de kaartjes verschijnt als alles goed staat.</p>
@@ -434,6 +435,7 @@ function aanloopHTML(ex, v){
 }
 function tekenContext(ex, v, el, opties){
   const s = qst(ex, v); const c = ctxVan(ex, v); const mk = markVoor(ex, v, opties.demo);
+  if (!opties.demo && !opties.mis && s.s2 && !s.s2.ok && s.s2.hint) opties = Object.assign({}, opties, s.s2.hint);
   const open = opties.demo || (s.s1 && s.s1.ok);
   const markeerbaar = !opties.demo && open && !(s.s2 && s.s2.ok);
   let h = `<div class="kicker">${esc(ex.titel)} · context</div><h3 style="font-family:var(--serif);font-size:22px;margin:2px 0 10px">${c.titel}</h3>`;
@@ -455,76 +457,85 @@ function tekenContext(ex, v, el, opties){
         return;
       }
       if (!open){ return; }
-      if (b.fig) h += `<div class="fig ${zone}"><span class="cap">${esc(b.fig)}</span>${heeftImg(ex, b) ? `<img class="figimg" src="${IMG[ex.id][b.img]}" alt="${esc(b.fig)}">` : ''}${heeftImg(ex, b) && !b.p.includes('⟦') ? '' : `<div data-b="${bi}">${fragHTML(ex, v, b.p, true, mk, opties)}</div>`}</div>`;
-      else if (b.tabel) h += `<table class="${zone}" data-b="${bi}">${b.tabel.map(r => '<tr>' + r.map(x => `<td>${fragHTML(ex, v, x, true, mk, opties)}</td>`).join('') + '</tr>').join('')}</table>`;
-      else h += `<p class="${zone}" data-b="${bi}">${fragHTML(ex, v, b.p, true, mk, opties)}</p>`;
+      if (b.fig) h += `<div class="fig ${zone}"><span class="cap">${esc(b.fig)}</span>${heeftImg(ex, b) ? `<img class="figimg" src="${IMG[ex.id][b.img]}" alt="${esc(b.fig)}">` : ''}${heeftImg(ex, b) && !b.p.includes('⟦') ? '' : `<div ${zone === 'bij' ? `data-b="${bi}"` : ''}>${fragHTML(ex, v, b.p, true, mk, opties)}</div>`}</div>`;
+      else if (b.tabel) h += `<table class="${zone}" ${zone === 'bij' ? `data-b="${bi}"` : ''}>${b.tabel.map(r => '<tr>' + r.map(x => `<td>${fragHTML(ex, v, x, true, mk, opties)}</td>`).join('') + '</tr>').join('')}</table>`;
+      else h += `<p class="${zone}" ${zone === 'bij' ? `data-b="${bi}"` : ''}>${fragHTML(ex, v, b.p, true, mk, opties)}</p>`;
     });
     if (!open) h += `<div class="dichtbord">De tekst van de context gaat open na stap 1.<br>Lees eerst alleen de vraag.</div>`;
     else if (v._blok < c.blokken.length - 1) h += `<p class="later">De rest van de context komt bij de volgende vragen.</p>`;
     h += `</div>`;
   }
   h += `<div class="bron">Bron: centraal examen ${CFG.bronvak} ${esc(ex.titel.replace(/^(vwo|havo) /,''))}, CvTE.</div>`;
-  const oudScroll = el.dataset.vk === qkey(ex, v) ? el.scrollTop : null;
-  el.innerHTML = h; el.dataset.vk = qkey(ex, v);
+  const vk = qkey(ex, v) + (open ? '|open' : '|dicht') + (VIEW.pg ? '|' + VIEW.pg : '');
+  const oudScroll = el.dataset.vk === vk ? el.scrollTop : null;
+  el.innerHTML = h; el.dataset.vk = vk;
   if (oudScroll !== null) el.scrollTop = oudScroll;
   else { const doel = el.querySelector('.bijlabel') || el.querySelector('.huidq'); if (doel){ const top = doel.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 70; el.scrollTop = Math.max(0, top); if (getComputedStyle(el).position !== 'sticky') {} } }
   el.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { VIEW.pg = b.dataset.pg || ''; tekenContext(ex, v, el, opties); });
   if (open && !VIEW.pg) woordLaag(ex, v, el, mk, opties, markeerbaar);
 }
-/* Vrij markeren: elk woord is markeerbaar, zoals op het examen. Welke stukken gegevens zijn, ziet de leerling niet.
-   Een gegeven telt als gemarkeerd als minstens een derde van zijn woorden (minimaal 1) gemarkeerd is; de kleur is die van de meeste woorden. */
-function woordenVan(el){ const g = {}; el.querySelectorAll('.fr').forEach(f => { (g[f.dataset.fr] = g[f.dataset.fr] || []).push(...f.querySelectorAll('.w')); }); return g; }
-function afgeleid(ws, wm){
-  const t = {}; let n = 0; ws.forEach(w => { const c = wm[w.dataset.w]; if (c){ t[c] = (t[c] || 0) + 1; n++; } });
-  if (!n || n < Math.max(1, Math.ceil(ws.length / 3))) return null;
-  return Object.keys(t).sort((a, b) => t[b] - t[a])[0];
-}
+/* Vrij markeren, per vraag. Alleen de tekst bij de vraag (zone 'bij') en de vraagtekst zijn markeerbaar en worden gecontroleerd.
+   Een woord = alles tussen twee spaties (H₃O⁺, "HClO." en 6,0·10⁻⁸ zijn elk één woord), zodat niets verraadt waar een gegeven begint.
+   Een gegeven telt als gemarkeerd zodra één van zijn woorden gemarkeerd is (te veel markeren mag); de kleur is die van de meeste woorden. */
 function woordLaag(ex, v, el, mk, opties, markeerbaar){
+  const spans = {}; const volgorde = []; const spaties = [];
   el.querySelectorAll('[data-b]').forEach(blok => {
-    const pre = blok.dataset.b; let i = 0;
+    const pre = blok.dataset.b; let i = 0, plak = false, vorigeCel = null, laatste = null;
     const tw = document.createTreeWalker(blok, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('.cap,.qn') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
     const nodes = []; while (tw.nextNode()) nodes.push(tw.currentNode);
     nodes.forEach(n => {
-      const delen = n.nodeValue.split(/(\s+)/); if (delen.length === 1 && !delen[0].trim() && !delen[0]) return;
+      const cel = n.parentElement.closest('td,th,div,p'); if (cel !== vorigeCel){ plak = false; vorigeCel = cel; }
       const frag = document.createDocumentFragment();
-      delen.forEach(d => {
+      n.nodeValue.split(/(\s+)/).forEach(d => {
         if (!d) return;
-        if (/^\s+$/.test(d)){ frag.appendChild(document.createTextNode(d)); return; }
-        const s = document.createElement('span'); s.className = 'w'; s.dataset.w = pre + ':' + (i++); s.textContent = d; frag.appendChild(s);
+        if (/^\s+$/.test(d)){ const sp = document.createElement('span'); sp.className = 'sp'; sp.textContent = d; sp._voor = laatste; spaties.push(sp); frag.appendChild(sp); plak = false; return; }
+        if (!plak){ laatste = pre + ':' + (i++); volgorde.push(laatste); spaties.forEach(sp => { if (sp._na === undefined && sp._voor !== laatste) sp._na = laatste; }); }
+        const s = document.createElement('span'); s.className = 'w'; s.dataset.w = laatste; s.textContent = d; frag.appendChild(s);
+        (spans[laatste] = spans[laatste] || []).push(s); plak = true;
       });
       n.parentNode.replaceChild(frag, n);
     });
   });
-  const groepen = woordenVan(el);
-  const kleur = (w, c) => { w.className = 'w' + (c ? ' m-' + c : ''); };
-  if (opties.demo){
-    Object.entries(groepen).forEach(([id, ws]) => ws.forEach(w => kleur(w, mk[id])));
-    return;
+  // welke woorden horen bij welk gegeven
+  const groepen = {};
+  el.querySelectorAll('.fr').forEach(f => f.querySelectorAll('.w').forEach(w => { const g = groepen[f.dataset.fr] = groepen[f.dataset.fr] || []; if (!g.includes(w.dataset.w)) g.push(w.dataset.w); }));
+  const wm = opties.demo ? {} : woordMarks(ex, v);
+  const afleiden = (id, m) => { const t = {}; (groepen[id] || []).forEach(k => { if (m[k]) t[m[k]] = (t[m[k]] || 0) + 1; }); const c = Object.keys(t); if (!c.length) return null; const cats = (FR[ex.id + '|' + id] || {}).cats || []; return c.sort((a, b) => (t[b] - t[a]) || (cats.includes(b) - cats.includes(a)))[0]; };
+  if (opties.demo) Object.entries(groepen).forEach(([id, ks]) => { if (mk[id]) ks.forEach(k => { wm[k] = mk[id]; }); });
+  else {
+    // de knop 'Markeer het voor mij' zet gegevens in mk: die woorden ook kleuren
+    let veranderd = false; const toon = !!(qst(ex, v).s2 && qst(ex, v).s2.getoond);
+    Object.keys(groepen).forEach(id => { const d = afleiden(id, wm); if (mk[id] && d !== mk[id] && (!d || toon)){ groepen[id].forEach(k => { wm[k] = mk[id]; }); veranderd = true; } else if ((d || null) !== (mk[id] || null)){ if (d) mk[id] = d; else delete mk[id]; veranderd = true; } });
+    if (veranderd) bewaar();
   }
-  const wm = woordMarks(ex, v);
-  // gelijktrekken: markeringen per gegeven (oude opslag, of de knop Toon) ↔ markeringen per woord
-  let veranderd = false;
-  Object.entries(groepen).forEach(([id, ws]) => {
-    const d = afgeleid(ws, wm);
-    if (mk[id] && d !== mk[id]){ ws.forEach(w => { wm[w.dataset.w] = mk[id]; }); veranderd = true; }
-    else if (!mk[id] && d){ mk[id] = d; veranderd = true; }
-  });
-  if (veranderd) bewaar();
-  el.querySelectorAll('.w').forEach(w => kleur(w, wm[w.dataset.w]));
-  if (!markeerbaar) return;
-  let verf = false;
-  const zet = w => {
-    if (PALET === 'gum') delete wm[w.dataset.w]; else wm[w.dataset.w] = PALET;
-    kleur(w, wm[w.dataset.w]);
-    const f = w.closest('.fr');
-    if (f){ const id = f.dataset.fr; const d = afgeleid(groepen[id], wm); if (d) mk[id] = d; else delete mk[id]; }
+  const kleur = () => {
+    Object.entries(spans).forEach(([k, ss]) => ss.forEach(s => { s.className = 'w' + (wm[k] ? ' m-' + wm[k] : ''); }));
+    spaties.forEach(sp => { const c = sp._voor && sp._na && wm[sp._voor] && wm[sp._voor] === wm[sp._na] ? wm[sp._voor] : ''; sp.className = 'sp' + (c ? ' m-' + c : ''); });
   };
-  el.querySelectorAll('.w').forEach(w => {
-    w.onmousedown = e => { e.preventDefault(); verf = true; zet(w); };
-    w.onmouseenter = () => { if (verf) zet(w); };
-  });
-  const stop = () => { if (verf){ verf = false; bewaar(); } };
-  el.onmouseup = stop; el.onmouseleave = stop;
+  kleur();
+  if (!markeerbaar) return;
+  el.querySelectorAll('[data-b]').forEach(b => b.classList.add('mkb'));
+  const bijwerken = () => { Object.keys(groepen).forEach(id => { const d = afleiden(id, wm); if (d) mk[id] = d; else delete mk[id]; }); };
+  let sleep = null;
+  const sleutelVan = e => { const w = e.target.closest && e.target.closest('.w'); return w && spans[w.dataset.w] ? w.dataset.w : null; };
+  el.onpointerdown = e => {
+    const k = sleutelVan(e); if (!k) return; e.preventDefault();
+    const waarde = PALET === 'gum' || wm[k] === PALET ? null : PALET; // nog een keer klikken met dezelfde kleur = weghalen
+    sleep = { start:volgorde.indexOf(k), waarde, oud:Object.assign({}, wm) };
+    pas(volgorde.indexOf(k));
+  };
+  const pas = eind => {
+    const a = Math.min(sleep.start, eind), b = Math.max(sleep.start, eind);
+    volgorde.forEach((k, i) => { const v2 = (i >= a && i <= b) ? sleep.waarde : sleep.oud[k]; if (v2) wm[k] = v2; else delete wm[k]; });
+    kleur();
+  };
+  el.onpointerover = e => {
+    const k = sleutelVan(e);
+    el.querySelectorAll('.w.hv').forEach(w => w.classList.remove('hv')); if (k) spans[k].forEach(s => s.classList.add('hv'));
+    if (sleep && k) pas(volgorde.indexOf(k));
+  };
+  const klaar = () => { if (sleep){ sleep = null; bijwerken(); bewaar(); } };
+  el.onpointerup = klaar; el.onpointerleave = e => { el.querySelectorAll('.w.hv').forEach(w => w.classList.remove('hv')); klaar(); };
 }
 
 /* ---------- vraagweergave ---------- */
@@ -626,14 +637,15 @@ function koppel1(ex, v, demo){
 function alertFb(el, tekst){ let f = el.parentNode.querySelector('.fb.info'); if (!f){ f = document.createElement('span'); f.className = 'fb info'; el.parentNode.appendChild(f); } f.textContent = tekst; }
 
 /* stap 2: markeren */
-function tekstFrags(ex, v){ // fragmenten uit de sorteerset die in de tekst staan
-  return ['nodig','bruik','niet'].flatMap(k => Object.keys(v.sort[k])).filter(id => { const f = FR[ex.id + '|' + id]; return f && (!f.q || f.q === v.n); }); // tekst van een eerdere vraag is niet markeerbaar
+function tekstFrags(ex, v){ // te controleren: gegevens uit de sorteerset in de tekst bij deze vraag of in de vraagtekst zelf
+  const st0 = aanloopStart(ex, v);
+  return ['nodig','bruik','niet'].flatMap(k => Object.keys(v.sort[k])).filter(id => { const f = FR[ex.id + '|' + id]; return f && f.ctx === v.ctx && (f.q ? f.q === v.n : (f.blok >= st0 && f.blok < v._blok)); });
 }
 function stap2(ex, v, demo){
   const s = qst(ex, v); const st = s.s2 || { tries:0 };
   if (demo){ return `<div class="uitleg">Alle gegevens zijn gemarkeerd (rechts).</div>${toel(v, 2)}`; }
-  if (st.ok) return `<div class="uitleg">Gemarkeerd. Je markeringen blijven staan bij de volgende vragen uit deze context.</div>`;
-  let h = `<div class="uitleg">Markeer in de tekst rechts alle gegevens, ook die je misschien niet nodig hebt: klik op een woord of sleep over meerdere woorden. Wat je markeert, bepaal je zelf; te veel markeren mag. Met de gum haal je een markering weg.</div>
+  if (st.ok) return `<div class="uitleg">Gemarkeerd.</div>`;
+  let h = `<div class="uitleg">Markeer rechts alle gegevens in de tekst bij deze vraag (met de blauwe streep) en in de vraag zelf, ook die je misschien niet nodig hebt. Klik op een woord of sleep over meerdere woorden; nog een keer klikken of de gum haalt een markering weg. Gegevens uit de tekst daarvoor komen in stap 3 terug als kaartje.</div>
   <div class="palet">${Object.keys(CATS).map(c => `<button class="c-${c} ${PALET === c ? 'on' : ''}" data-p="${c}">${CATS[c]}</button>`).join('')}<button class="gum ${PALET === 'gum' ? 'on' : ''}" data-p="gum">gum</button></div>`;
   if (st.fb) h += `<div class="fb ${st.fb[0]}">${st.fb[1]}</div>`;
   h += `<div class="acties"><button class="knop" id="c2">Controleer de markering</button>${st.tries >= 2 ? '<button class="stil" id="t2">Markeer het voor mij</button>' : ''}</div>`;
@@ -645,19 +657,25 @@ function koppel2(ex, v, demo){
   const s = qst(ex, v); s.s2 = s.s2 || { tries:0 };
   document.querySelectorAll('.palet button').forEach(b => b.onclick = () => { PALET = b.dataset.p; document.querySelectorAll('.palet button').forEach(x => x.classList.toggle('on', x === b)); });
   const c = $('#c2'); if (c) c.onclick = () => {
+    const zone = [...document.querySelectorAll('#rechts [data-b] .w')].map(w => w.dataset.w); const uniek = [...new Set(zone)];
+    const wm = woordMarks(ex, v); const gem = uniek.filter(k => wm[k]).length;
+    const nodigW = new Set(tekstFrags(ex, v).flatMap(id => [...document.querySelectorAll('#rechts [data-b] .fr[data-fr="' + id + '"] .w')].map(w => w.dataset.w)));
+    if (uniek.length >= 20 && gem >= 0.85 * uniek.length && nodigW.size < 0.7 * uniek.length){ s.s2.fb = ['nee', 'Je hebt bijna alle tekst gemarkeerd. Markeren is kiezen: markeer alleen de gegevens.']; bewaar(); tekenStappen(ex, v, demo); return; }
     s.s2.tries++;
     const nodig = tekstFrags(ex, v);
     const mis = nodig.filter(id => !mk[id]);
     const verk = nodig.filter(id => mk[id] && !FR[ex.id + '|' + id].cats.includes(mk[id]));
-    if (!mis.length && !verk.length){ s.s2.ok = true; s.s2.fb = null; bewaar(); herteken(ex, v, demo); return; }
+    if (!mis.length && !verk.length){ s.s2.ok = true; s.s2.fb = null; delete s.s2.hint; bewaar(); herteken(ex, v, demo); return; }
+    s.s2.hint = s.s2.tries >= 2 ? { mis, verk } : null;
     let t = [];
     if (mis.length) t.push(`Je mist nog ${mis.length} ${mis.length === 1 ? 'gegeven' : 'gegevens'}${s.s2.tries >= 2 ? ' (rood gestippeld)' : ''}.`);
     if (verk.length) t.push(`${verk.length} ${verk.length === 1 ? 'markering heeft' : 'markeringen hebben'} een andere kleur nodig${s.s2.tries >= 2 ? ' (rood omrand)' : ''}.`);
     s.s2.fb = ['nee', t.join(' ')]; bewaar();
     tekenStappen(ex, v, demo);
     tekenContext(ex, v, $('#rechts'), { mis: s.s2.tries >= 2 ? mis : [], verk: s.s2.tries >= 2 ? verk : [] });
+    const eerste = document.querySelector('#rechts .fr.mis, #rechts .fr.verk'); if (eerste){ const r = $('#rechts'); r.scrollTop += eerste.getBoundingClientRect().top - r.getBoundingClientRect().top - 120; }
   };
-  const t = $('#t2'); if (t) t.onclick = () => { tekstFrags(ex, v).forEach(id => { const f = FR[ex.id + '|' + id]; if (!mk[id] || !f.cats.includes(mk[id])) mk[id] = f.cats[0]; }); s.s2.ok = true; s.s2.getoond = true; s.s2.fb = null; bewaar(); herteken(ex, v, demo); };
+  const t = $('#t2'); if (t) t.onclick = () => { tekstFrags(ex, v).forEach(id => { const f = FR[ex.id + '|' + id]; if (!mk[id] || !f.cats.includes(mk[id])) mk[id] = f.cats[0]; }); s.s2.ok = true; s.s2.getoond = true; s.s2.fb = null; delete s.s2.hint; bewaar(); herteken(ex, v, demo); };
 }
 
 /* stap 3: sorteren */
@@ -827,7 +845,7 @@ function teken(){
 }
 $('#vgknop').onclick = () => { VIEW = { mode:'voortgang' }; teken(); };
 $('#beamerknop').onclick = () => document.body.classList.toggle('beamer');
-$('#resetknop').onclick = () => { if (confirm('Weet je zeker dat je al je voortgang en markeringen wilt wissen?')){ ST = { marks:{}, q:{} }; bewaar(); VIEW = { mode:'uitleg' }; teken(); } };
+$('#resetknop').onclick = () => { if (confirm('Weet je zeker dat je al je voortgang en markeringen wilt wissen?')){ ST = { marks:{}, q:{} }; HERSTELD.clear(); bewaar(); VIEW = { mode:'uitleg' }; teken(); } };
 teken();
 })();
 </script>
